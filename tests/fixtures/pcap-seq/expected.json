@@ -1,0 +1,58 @@
+{
+ "s01-limpo": {},
+ "s02-reordenacao-ts": {
+  "ooo": 1
+ },
+ "s03-reordenacao-ipid": {
+  "ooo": 1
+ },
+ "s04-reordenacao-fraca": {
+  "ooo": 1
+ },
+ "s05-retransmissao-rto": {
+  "retr": 1
+ },
+ "s06-retransmissao-rapida-sack": {
+  "fast": 1,
+  "retr": 1
+ },
+ "s07-retransmissao-lado-receptor": {
+  "fast": 1,
+  "lost": 1,
+  "retr": 1
+ },
+ "s08-retransmissao-parcial": {
+  "partial": 1,
+  "retr": 1
+ },
+ "s09-retransmissao-espuria": {
+  "retr": 1,
+  "spurious": 1
+ },
+ "s10-wraparound-limpo": {},
+ "s10b-wraparound-retransmissao": {
+  "retr": 1,
+  "spurious": 1
+ },
+ "s11-duplicata-de-captura": {
+  "capDup": 10
+ },
+ "s12-reutilizacao-de-conexao": {
+  "reused": 1
+ },
+ "s13-assimetrica": {
+  "oneWay": 1
+ },
+ "s14-reordenacao-frequente": {
+  "ooo": 15
+ },
+ "s15-reordenacao-e-perda": {
+  "ooo": 2,
+  "retr": 1,
+  "spurious": 1
+ },
+ "s16-lacuna-indeterminada": {
+  "holeUnknown": 1,
+  "lost": 1
+ }
+}
