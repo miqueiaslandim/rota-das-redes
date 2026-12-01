@@ -1,3 +1,6 @@
 .DS_Store
 node_modules/
 *.bak
+tests/.out/
+tests/fixtures/pcap-scenarios/saudavel.*
+__pycache__/

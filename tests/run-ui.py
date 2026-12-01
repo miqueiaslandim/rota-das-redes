@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Executa os testes de interface (Playwright). Uso: python3 tests/run-ui.py [filtro]
+Variaveis: RR_URL, RR_BROWSER (chromium|firefox|webkit), RR_CHROME_PATH. Ver tests/ui/_rr.py."""
+import subprocess, sys, pathlib, re, time
+d = pathlib.Path(__file__).parent / "ui"
+filtro = sys.argv[1] if len(sys.argv) > 1 else ""
+arqs = sorted(p for p in d.glob("*_test.py") if filtro in p.name)
+falhas = 0
+for p in arqs:
+    t0 = time.time()
+    r = subprocess.run([sys.executable, str(p)], capture_output=True, text=True, timeout=900)
+    out = r.stdout + r.stderr
+    ruins = [l for l in out.splitlines() if re.match(r"^(FAIL|Traceback)", l)]
+    ok = r.returncode == 0 and not ruins
+    print(("PASS " if ok else "FAIL ") + p.name + "  (%.0f s)" % (time.time() - t0))
+    if not ok:
+        falhas += 1
+        print("\n".join(out.splitlines()[-30:]))
+print("\n%d/%d arquivos de UI passaram" % (len(arqs) - falhas, len(arqs)))
+sys.exit(1 if falhas else 0)

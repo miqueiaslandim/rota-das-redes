@@ -1,0 +1,17 @@
+{
+  "name": "rota-das-redes",
+  "version": "0.0.0-dev",
+  "private": true,
+  "description": "Rota das Redes: site estatico (HTML/CSS/JS puro). Este package.json existe so para rodar os testes.",
+  "license": "MIT",
+  "scripts": {
+    "fixtures": "node tests/ensure-fixtures.js",
+    "test:node": "node tests/ensure-fixtures.js && node tests/run-node.js",
+    "test:ui": "python3 tests/run-ui.py",
+    "test": "npm run test:node && npm run test:ui",
+    "serve": "python3 -m http.server 8000"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
+  }
+}

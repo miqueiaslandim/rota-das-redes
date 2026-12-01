@@ -1,0 +1,47 @@
+const assert = require('assert'), fs = require('fs'), P = require(__dirname + '/../../js/pcap.js');
+let n = 0, f = 0; const t = (name, fn) => { try { fn(); n++; console.log('PASS', name); } catch (e) { f++; console.log('FAIL', name, e.message); } };
+const load = x => P.analyze(new Uint8Array(fs.readFileSync(__dirname + '/../fixtures/pcap-basic/' + x)));
+const dg = (x, o) => P.diagnose(load(x), o);
+const ids = (x, o) => dg(x, o).diagnoses.map(d => d.id);
+const get = (x, id, o) => dg(x, o).diagnoses.find(d => d.id === id);
+t('limpa: sem falha', () => { const d = dg('clean.pcap').diagnoses; assert.strictEqual(d.length, 1); assert.strictEqual(d[0].id, 'sem-falha'); assert.strictEqual(d[0].confidence, 'info'); assert.ok(d[0].steps.length >= 3); });
+t('loop L2 alta', () => { assert.strictEqual(ids('loop.pcap')[0], 'loop2'); assert.strictEqual(get('loop.pcap', 'loop2').confidence, 'alta'); assert.ok(get('loop.pcap', 'loop2').caution.includes('SPAN')); assert.ok(!ids('loop.pcap').includes('alcance-arp'), 'ARP sem resposta é efeito do loop'); });
+t('STP', () => { const d = get('stp.pcap', 'stp'); assert.ok(d); assert.ok(d.steps.some(s => /portfast/i.test(s) || /prioridade|priority/i.test(s))); });
+t('IP duplicado', () => { const d = get('arp.pcap', 'ip-dup'); assert.ok(d && d.confidence === 'alta'); assert.ok(d.steps.some(s => /mac address-table/.test(s))); });
+t('FHRP reconhecido e rebaixado', () => { const d = get('fhrp.pcap', 'arp-fhrp'); assert.ok(d, ids('fhrp.pcap')); assert.strictEqual(d.confidence, 'baixa'); assert.ok(d.title.includes('GLBP')); assert.ok(!ids('fhrp.pcap').includes('ip-dup')); });
+t('ARP spoof: um MAC, vários IPs', () => { const d = get('poison.pcap', 'arp-spoof'); assert.ok(d && d.confidence === 'alta'); assert.ok(d.why.some(w => /4 IPs/.test(w)), d.why.join('|')); });
+t('perda: par único vs espalhada', () => { assert.ok(get('retrans.pcap', 'perda').title.includes('um único par')); assert.ok(get('spread.pcap', 'perda').title.includes('espalhada')); });
+t('perda: RTO sem dupack é explicado', () => { assert.ok(get('retrans.pcap', 'perda').why.some(w => /timeout \(RTO\)/.test(w))); });
+t('perda: dupack sobe a confiança e não fala de RTO', () => { const d = get('dupack.pcap', 'perda'); assert.strictEqual(d.confidence, 'alta'); assert.ok(!d.why.some(w => /RTO/.test(w))); assert.ok(d.why.some(w => /duplicados/.test(w))); });
+t('perda: passos incluem isolar, erros físicos, congestionamento, QoS e iperf3', () => { const s = get('retrans.pcap', 'perda').steps.join(' '); ['Isolar', 'CRC', 'Congestionamento', 'Policiamento', 'iperf3'].forEach(k => assert.ok(s.includes(k), k)); });
+t('janela zero aponta o receptor', () => { const d = get('zerowin.pcap', 'janela'); assert.ok(d && /não é a rede|receptor/.test(d.steps.join(' ') + d.cause)); });
+t('MTU: alta e vem antes da perda', () => { const d = dg('mtu.pcap').diagnoses; assert.strictEqual(d[0].id, 'mtu'); assert.strictEqual(d[0].confidence, 'alta'); assert.ok(d[0].steps.join(' ').includes('df-bit')); assert.ok(d[1].why.some(w => /MTU/.test(w))); });
+t('SYN sem resposta', () => { const d = get('synretr.pcap', 'alcance-syn'); assert.ok(d && d.steps[0].includes('capture no servidor')); });
+t('varredura suprime porta fechada', () => { const i = ids('scan.pcap'); assert.ok(i.includes('reconhecimento')); assert.ok(!i.includes('alcance-rst')); });
+t('SYN flood', () => { assert.ok(get('synflood.pcap', 'dos')); assert.ok(!ids('synflood.pcap').includes('alcance-syn')); });
+t('RST em conexões abertas', () => assert.ok(get('rst.pcap', 'rst')));
+t('DHCP', () => { const i = ids('dhcp.pcap'); assert.ok(i.includes('dhcp-rogue')); assert.ok(i.includes('dhcp-sem-oferta')); });
+t('DNS', () => { const i = ids('dns.pcap'); assert.ok(i.includes('dns')); assert.ok(i.includes('dns-tunel')); });
+t('IPv6 RA', () => assert.ok(ids('ra.pcap').includes('ra')));
+t('ICMP: alcance e TTL', () => { const i = ids('icmp.pcap'); assert.ok(i.includes('alcance-icmp')); assert.ok(i.includes('rota-loop')); });
+t('sintoma reordena e marca', () => {
+  const a = dg('icmp.pcap', { symptom: 'seg' }).diagnoses; assert.ok(a[0].match || a[0].confidence === 'alta', a.map(x => x.id));
+  const b = dg('dhcp.pcap', { symptom: 'semip' }).diagnoses; assert.ok(b[0].tags.includes('semip')); assert.ok(b[0].match);
+  const c = dg('stp.pcap', { symptom: 'semip' }); assert.ok(c.symptomNote.includes('Nenhum diagnóstico explica'));
+  assert.strictEqual(dg('stp.pcap', {}).symptomNote, '');
+});
+t('limitações', () => { assert.ok(dg('loop.pcap').limits.some(l => /0[.,]9 s/.test(l))); assert.ok(dg('truncated.pcap').limits.some(l => /cortado/.test(l))); assert.ok(dg('clean.pcap').limits.length >= 2); });
+t('todas as capturas: sem exceção, textos íntegros', () => {
+  fs.readdirSync(__dirname + '/../fixtures/pcap-basic').filter(x => /\.pcapng?$/.test(x)).forEach(file => {
+    const R = load(file); if (R.error) return;
+    const D = P.diagnose(R, { symptom: 'lento' });
+    const all = JSON.stringify(D) + P.toText(R, file, { symptom: 'cai' });
+    ['undefined', 'NaN', '{n}', '[object', 'null'].forEach(bad => assert.ok(!all.includes(bad), file + ' contém ' + bad));
+    D.diagnoses.forEach(d => { assert.ok(d.title && d.cause && d.steps.length >= 1, file + ' ' + d.id); assert.ok(['alta', 'media', 'baixa', 'info'].includes(d.confidence)); assert.ok(Array.isArray(d.why) && Array.isArray(d.confirm)); });
+    const ids2 = D.diagnoses.map(d => d.id); assert.strictEqual(new Set(ids2).size, ids2.length, file + ' ids repetidos');
+    const sc = D.diagnoses.map(d => d.score); assert.deepStrictEqual(sc.slice().sort((a, b) => b - a), sc, 'ordenação');
+  });
+});
+t('toText inclui diagnóstico e limites', () => { const x = P.toText(load('retrans.pcap'), 'r.pcap', { symptom: 'lento' }); ['DIAGNÓSTICO PROVÁVEL', 'sintoma informado: Lentidão', 'O QUE ESTA ANÁLISE NÃO ENXERGA', 'EVIDÊNCIAS DETALHADAS', 'Causa provável'].forEach(k => assert.ok(x.includes(k), k)); });
+t('lista de sintomas', () => { assert.ok(P.SYMPTOMS.length >= 6); assert.strictEqual(P.SYMPTOMS[0][0], ''); });
+console.log(`${n}/${n + f}`); process.exit(f ? 1 : 0);

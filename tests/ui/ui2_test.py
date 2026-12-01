@@ -1,0 +1,234 @@
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _rr
+import json, sys
+from playwright.sync_api import sync_playwright
+URL = _rr.URL
+errors = []; checks = []
+PC = _rr.FIX_BASIC
+def ok(name, cond, extra=""):
+    checks.append((name, bool(cond), extra)); print(("PASS " if cond else "FAIL ") + name + (" :: " + str(extra)[:300] if (extra and not cond) else ""))
+def watch(pg):
+    pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+    pg.on("console", lambda m: errors.append("console." + m.type + ": " + m.text) if m.type == "error" and "fonts.g" not in m.text and "net::ERR" not in m.text and "Failed to load resource" not in m.text else None)
+def xp(pg): return int(pg.inner_text(".xp-n").split()[0])
+def click_opt(pg, text, scope=".opt"):
+    for k in range(pg.locator(scope).count()):
+        tt = pg.locator(scope).nth(k).inner_text().split("\n", 1)[-1].strip()
+        if tt == text: pg.locator(scope).nth(k).click(); return True
+    return False
+
+with sync_playwright() as p:
+    b = _rr.launch(p)
+    ctx = b.new_context(viewport={"width": 1280, "height": 900}); pg = ctx.new_page(); watch(pg)
+    pg.goto(URL); pg.wait_for_selector(".hero h1")
+    quiz = pg.evaluate("window.QUIZ"); labs = pg.evaluate("window.LABS")
+
+    # ---- créditos ----
+    ok("abas Recursos e PCAP", pg.locator("button.tab:has-text('Recursos')").count() == 1 and pg.locator("button.tab:has-text('PCAP')").count() == 1)
+    LI = "https://www.linkedin.com/in/miqueias-landim-507817291"
+    ok("byline no hero", "ideia de Miqueias Landim" in pg.inner_text(".byline") and pg.get_attribute(".byline a", "href") == LI)
+    ok("rodapé com crédito", pg.get_attribute(".foot a", "href") == LI and "Miqueias Landim" in pg.inner_text(".foot"))
+    ok("sem utm no link", all("utm_" not in (a.get_attribute("href") or "") for a in pg.locator("a").all()))
+    ok("links externos com rel", all("noopener" in (a.get_attribute("rel") or "") for a in pg.locator("a[target=_blank]").all()))
+    ok("faixa de XP inicial", "Nv 1" in pg.inner_text(".xp-in") and xp(pg) == 0)
+    ok("conquistas listadas", pg.locator(".bd").count() == 16 and pg.locator(".bd.on").count() == 0)
+
+    # ---- quiz com recompensa ----
+    pg.goto(URL + "#treinar"); pg.click("button.seg-btn:has-text('Quiz')")
+    pg.click("button.seg-btn:has-text('Fundamentos')"); pg.click(".seg-btn:text-is('5')"); pg.click("text=Começar")
+    pg.wait_for_selector(".opt")
+    def ans(correct):
+        prompt = pg.inner_text("#qq"); item = [x for x in quiz if x["q"] == prompt][0]
+        if correct: click_opt(pg, item["opts"][0])
+        else: click_opt(pg, item["opts"][1])
+        return item
+    ans(True); pg.wait_for_selector(".fb.ok")
+    fb = pg.inner_text(".fb")
+    ok("acerto mostra +10 XP e frase", fb.startswith("Correto.") and "+10 XP" in fb, fb)
+    ok("XP sobe na faixa", xp(pg) == 10, pg.inner_text(".xp-in"))
+    ok("opção certa destacada", pg.locator(".opt.right").count() == 1)
+    pg.click("#next-q"); ans(True); pg.wait_for_selector(".fb.ok")
+    ok("segunda seguida +12 XP e chip", "+12 XP" in pg.inner_text(".fb") and "2 seguidas" in pg.inner_text(".fb"), pg.inner_text(".fb"))
+    pg.click("#next-q"); ans(False); pg.wait_for_selector(".fb.no")
+    fbn = pg.inner_text(".fb")
+    ok("erro: resposta correta + consolo + +2 XP", fbn.startswith("Resposta correta:") and "+2 XP" in fbn and len(fbn) > 60, fbn)
+    ok("XP 10+12+2=24", xp(pg) == 24, pg.inner_text(".xp-in"))
+    pg.click("#next-q"); ans(True); pg.click("#next-q"); ans(True)
+    pg.wait_for_selector(".fb.ok"); pg.click("#next-q")
+    pg.wait_for_selector(".result")
+    res = pg.inner_text(".result")
+    ok("resultado 4/5 80% e 2 estrelas", "4/5" in res and "80%" in res and pg.locator(".result .stars svg.on").count() == 2, res)
+    ok("resultado mostra XP e nível", "XP desta rodada" in res and "Nível" in res, res)
+    ok("bônus 80% = +10", "bônus de conclusão de +10" in res, res)
+    ok("revisão dos erros continua", pg.locator(".wlist li").count() == 1)
+    # redenção
+    pg.click("text=Refazer só as erradas"); pg.wait_for_selector(".opt")
+    before = xp(pg); ans(True); pg.wait_for_selector(".fb.ok")
+    ok("redenção +20 XP", "+20 XP" in pg.inner_text(".fb") and "Redenção" in pg.inner_text(".fb") and xp(pg) == before + 20, pg.inner_text(".fb"))
+    pg.click("#next-q"); pg.wait_for_selector(".result")
+    pg.goto(URL + "#trilha"); pg.wait_for_selector(".conq")
+    names = [e.inner_text() for e in pg.locator(".bd.on b").all()]
+    ok("medalhas conquistadas", "Primeiro acerto" in names and "Redenção" in names, names)
+    # quiz perfeito
+    pg.goto(URL + "#treinar"); pg.click("button.seg-btn:has-text('Quiz')")
+    pg.click("text=Novo quiz")
+    pg.click("button.seg-btn:has-text('Fundamentos')"); pg.click(".seg-btn:text-is('5')"); pg.click("text=Começar"); pg.wait_for_selector(".opt")
+    for i in range(5):
+        ans(True); pg.wait_for_selector(".fb.ok"); pg.click("#next-q")
+    pg.wait_for_selector(".result")
+    ok("100%: 3 estrelas, bônus 40", pg.locator(".result .stars svg.on").count() == 3 and "+40" in pg.inner_text(".result"), pg.inner_text(".result"))
+    ok("confete aparece", pg.locator(".confetti").count() >= 1)
+    pg.goto(URL + "#trilha"); pg.wait_for_selector(".conq")
+    names = [e.inner_text() for e in pg.locator(".bd.on b").all()]
+    ok("medalhas perfeito e sequência de 5", "Quiz perfeito" in names and "Sequência de 5" in names, names)
+    ok("XP persiste no reload", (pg.reload(), pg.wait_for_selector(".xp-n"), xp(pg) > 100)[2], pg.inner_text(".xp-in"))
+    ok("subiu de nível", "Nv 2" in pg.inner_text(".xp-in") or "Nv 3" in pg.inner_text(".xp-in"), pg.inner_text(".xp-in"))
+
+    # ---- treino: XP e frase ----
+    pg.goto(URL + "#treinar"); pg.wait_for_selector("#qp")
+    x0 = xp(pg); q = pg.evaluate("window.__lastQ") if False else None
+    pg.fill("#ans", "zzz"); pg.click("button:has-text('Verificar')"); pg.wait_for_selector(".fb.no")
+    ok("treino erro +1 XP e consolo", "+1 XP" in pg.inner_text(".fb") and xp(pg) == x0 + 1, pg.inner_text(".fb"))
+
+    # ---- ticket: XP uma vez ----
+    pg.click("button.seg-btn:has-text('Tickets')"); pg.click(".acc-h >> nth=0"); pg.wait_for_selector(".acc-b")
+    tk = [x for x in pg.evaluate("window.TICKETS") if x["lv"] == 1][0]; x0 = xp(pg)
+    click_opt(pg, tk["opts"][0], ".acc-b .opt"); pg.wait_for_selector(".fb.ok")
+    xt = xp(pg); ok("ticket +25 XP (mais 30 se a estação passar de 80%)", xt in (x0 + 25, x0 + 55), (x0, xt))
+    pg.click("text=Tentar de novo"); click_opt(pg, tk["opts"][0], ".acc-b .opt"); pg.wait_for_selector(".fb.ok")
+    ok("ticket repetido não dá XP", xp(pg) == xt)
+
+    # ---- labs com diagrama ----
+    pg.goto(URL + "#labs"); pg.wait_for_selector(".acc")
+    all_ok = True; x0 = xp(pg)
+    for l in labs:
+        pg.click("#lh-" + l["id"]); pg.wait_for_selector("#lab-" + l["id"] + " svg.topo")
+        svg = pg.locator("#lab-" + l["id"] + " svg.topo")
+        txt = svg.text_content()
+        if svg.count() != 1 or "undefined" in txt or "NaN" in svg.evaluate("e=>e.outerHTML"): all_ok = False; print("  problema topo", l["id"])
+        if not pg.get_attribute("#lab-" + l["id"] + " svg.topo", "aria-label"): all_ok = False
+        pg.screenshot(path=_rr.shot(f"topo-{l['id']}.png"), clip=pg.locator("#lab-" + l["id"] + " .topofig").bounding_box())
+    ok("10 labs com diagrama, sem NaN/undefined e com aria-label", all_ok)
+    lid = labs[0]["id"]; right = labs[0]["check"]["opts"][0] if "check" in labs[0] else None
+    pg.click("#lh-" + lid); pg.wait_for_selector("#lc-" + lid + " .opt")
+    def pick(text_ok):
+        n = pg.locator("#lc-" + lid + " .opt").count()
+        for k in range(n):
+            t = pg.locator("#lc-" + lid + " .opt").nth(k).inner_text().split("\n", 1)[-1].strip()
+            if (t == right) == text_ok:
+                pg.locator("#lc-" + lid + " .opt").nth(k).click(); return
+    x1 = xp(pg)
+    pick(False); pg.wait_for_selector("#lc-" + lid + " .fb.no")
+    ok("resposta errada no lab não dá XP nem conclui", xp(pg) == x1 and "Concluído" not in pg.inner_text("#lh-" + lid))
+    pg.click("#lc-" + lid + " button:has-text('Responder de novo')"); pg.wait_for_selector("#lc-" + lid + " .opt:not([disabled])")
+    pick(True); pg.wait_for_selector("#lc-" + lid + " .fb.ok")
+    x2 = xp(pg); ok("lab concluído +40 XP (mais 30 se a estação passar de 80%)", x2 in (x1 + 40, x1 + 70), (x1, x2))
+    pg.click("#lc-" + lid + " button:has-text('Responder de novo')"); pg.wait_for_selector("#lc-" + lid + " .opt:not([disabled])")
+    pick(True); pg.wait_for_selector("#lc-" + lid + " .fb.ok")
+    ok("lab refeito não repete XP", xp(pg) == x2)
+    ok("ASCII como alternativa", pg.locator("#lab-" + labs[0]["id"] + " details pre").count() == 1)
+
+    # ---- recursos ----
+    pg.goto(URL + "#recursos"); pg.wait_for_selector(".rcard")
+    ok("cursos listados", pg.locator(".rcard").count() >= 8)
+    pg.click(".chipbtn:has-text('Com desconto')")
+    t = pg.inner_text(".rgrid")
+    ok("filtro desconto: Juniper e NetAcad, sem NIC", "Juniper" in t and "NetAcad" in t and "NIC.br" not in t, t[:200])
+    pg.click(".chipbtn:has-text('Todos')")
+    nic = pg.locator(".rcard:has-text('NIC.br')").first.inner_text()
+    ok("NIC.br: certificado sim, voucher não confirmado", "Voucher não confirmado" in nic and "certificado" in nic.lower(), nic)
+    ok("tag de verificação com data", "30/11/2026" in pg.inner_text(".rgrid"))
+    pg.click("button.seg-btn:has-text('Canais')"); pg.wait_for_selector(".rcard")
+    t = pg.inner_text("#app")
+    nm = pg.locator(".rcard h3").all_inner_texts()
+    ok("canais: Gustavo Kalau 1º e Café com Redes 2º", nm[0].startswith("Gustavo Kalau") and nm[1].startswith("Café com Redes"), nm[:3])
+    ok("canais PT e EN e podcasts", "Em português" in t and "Em inglês" in t and "Podcasts" in t and pg.locator(".rcard").count() >= 10, pg.locator(".rcard").count())
+    pg.click("button.seg-btn:has-text('Simuladores')"); pg.wait_for_selector(".rcard")
+    t = pg.inner_text("#app")
+    ok("simuladores e ferramentas pedidos", all(k in t for k in ["EVE-NG", "PNETLab", "GNS3", "Packet Tracer", "Wireshark", "iperf"]), [k for k in ["EVE-NG", "PNETLab", "GNS3", "Packet Tracer", "Wireshark", "iperf"] if k not in t])
+    ok("aviso de licença de imagens", "licença" in t)
+    ok("marca orientação geral", "Orientação geral" in t)
+
+    # ---- PCAP ----
+    pg.goto(URL + "#pcap"); pg.wait_for_selector(".drop")
+    x0 = xp(pg)
+    pg.click("#pc-sample"); pg.wait_for_selector("#pc-result .finding")
+    r = pg.inner_text("#pc-result")
+    ok("exemplo: retrans, scan, IP duplicado, recusadas", all(k in r for k in ["Retransmiss", "varredura", "mais de um MAC", "recusadas"]), r[:400])
+    ok("exemplo não dá XP", xp(pg) == x0)
+    ok("diagnóstico provável aparece primeiro", pg.locator("#pc-result .dx").count() >= 2 and pg.locator("#pc-result h2").nth(1).inner_text() == "Diagnóstico provável", pg.locator("#pc-result h2").all_inner_texts())
+    d0 = pg.locator("#pc-result .dx").first.inner_text()
+    ok("card: confiança, causa, por quê, passos", all(k in d0 for k in ["Confiança", "Causa provável", "Por que eu penso assim", "O que fazer, em ordem", "Hipótese principal"]), d0[:300])
+    ok("passos numerados", pg.locator("#pc-result .dx ol.steps li").count() >= 3)
+    pg.select_option("#pc-sym", "seg")
+    ok("sintoma 'ataque' põe reconhecimento no topo", "Reconhecimento" in pg.locator("#pc-result .dx").first.inner_text() and "Combina com o sintoma" in pg.locator("#pc-result .dx").first.inner_text(), pg.locator("#pc-result .dx").first.inner_text()[:120])
+    pg.select_option("#pc-sym", "semip")
+    ok("sintoma sem relação mostra aviso", "Nenhum diagnóstico explica" in pg.inner_text("#pc-result"))
+    pg.select_option("#pc-sym", "")
+    ok("seção 'não enxerga' e evidências", "O que esta análise não enxerga" in pg.inner_text("#pc-result") and "Evidências detalhadas" in pg.inner_text("#pc-result"))
+    ok("filtro do Wireshark copiável", pg.locator(".finding .codewrap").count() >= 3)
+    pg.set_input_files("#pc-file", PC + "retrans.pcap"); pg.wait_for_selector("#pc-result h2:has-text('retrans.pcap')")
+    ok("upload real +30 XP", xp(pg) == x0 + 30, (x0, xp(pg)))
+    ok("retransmissão detectada em arquivo", "Retransmiss" in pg.inner_text("#pc-result"))
+    pg.set_input_files("#pc-file", PC + "scan.pcap"); pg.wait_for_selector("#pc-result h2:has-text('scan.pcap')")
+    ok("segundo upload não repete XP", xp(pg) == x0 + 30)
+    for f, key in [("loop.pcap", "loop"), ("synflood.pcap", "SYN"), ("clean.pcapng", None), ("truncated.pcap", "truncad")]:
+        pg.set_input_files("#pc-file", PC + f); pg.wait_for_selector(f"#pc-result h2:has-text('{f}')")
+        ok("analisa " + f, pg.locator("[role=alert]").count() == 0 and (key is None or key.lower() in pg.inner_text("#pc-result").lower()), pg.inner_text("#pc-result")[:300])
+    pg.set_input_files("#pc-file", PC + "garbage.pcap"); pg.wait_for_selector("[role=alert]")
+    ok("arquivo inválido: erro claro", "Formato não reconhecido" in pg.inner_text("[role=alert]") or "pequeno" in pg.inner_text("[role=alert]"), pg.inner_text("[role=alert]"))
+    pg.set_input_files("#pc-file", PC + "clean.pcap"); pg.wait_for_selector("#pc-result h2:has-text('clean.pcap')")
+    ok("captura limpa: sem achados graves", pg.locator(".finding.alta").count() == 0, pg.inner_text("#pc-result")[:300])
+    with pg.expect_download() as d: pg.click("text=Baixar relatório")
+    ok("relatório baixa", d.value.suggested_filename == "relatorio-captura.txt")
+    pg.goto(URL + "#trilha"); pg.wait_for_selector(".conq")
+    ok("medalha Caçador de pacotes", "Caçador de pacotes" in [e.inner_text() for e in pg.locator(".bd.on b").all()])
+
+    # ---- sobre ----
+    pg.goto(URL + "#sobre"); pg.wait_for_selector(".prose")
+    t = pg.inner_text(".prose")
+    ok("sobre: quem teve a ideia", "Quem teve a ideia" in t and "ideia de Miqueias Landim" in t and "Claude" in t)
+    ok("sobre: link linkedin", pg.locator(f".prose a[href='{LI}']").count() >= 1)
+    # reset
+    pg.click("text=Apagar meu progresso"); pg.click("text=Clique de novo")
+    ok("reset zera XP", xp(pg) == 0, pg.inner_text(".xp-in"))
+    ok("sem erros desktop", not errors, errors)
+
+    # ---- mobile ----
+    ctx2 = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2); m = ctx2.new_page(); watch(m)
+    m.goto(URL); m.wait_for_selector(".hero h1")
+    def noover(name):
+        w = m.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+        ok("mobile sem rolagem lateral em " + name, w[0] <= w[1], w)
+    for tab in ["trilha", "recursos", "pcap", "labs", "sobre", "treinar", "comandos"]:
+        m.goto(URL + "#" + tab); m.wait_for_selector("#app > *"); noover(tab)
+    m.goto(URL + "#recursos"); m.wait_for_selector(".rcard"); m.screenshot(path=_rr.shot("mob-recursos.png"), full_page=False)
+    for s in ["Canais", "Simuladores"]:
+        m.click(f"button.seg-btn:has-text('{s}')"); m.wait_for_selector(".rcard"); noover("recursos/" + s)
+    m.goto(URL + "#labs"); m.click(".acc-h >> nth=1"); m.wait_for_selector("svg.topo"); noover("labs aberto")
+    m.screenshot(path=_rr.shot("mob-lab.png"))
+    m.goto(URL + "#pcap"); m.click("#pc-sample"); m.wait_for_selector("#pc-result .finding"); noover("pcap resultado")
+    m.screenshot(path=_rr.shot("mob-pcap.png"), full_page=True)
+    m.goto(URL + "#treinar"); m.click("button.seg-btn:has-text('Quiz')"); m.click("text=Começar"); m.wait_for_selector(".opt")
+    prompt = m.inner_text("#qq"); item = [x for x in quiz if x["q"] == prompt][0]; click_opt(m, item["opts"][0]); m.wait_for_selector(".fb.ok"); noover("quiz feedback")
+    m.screenshot(path=_rr.shot("mob-quiz-ok.png"))
+    ok("faixa de XP cabe no celular", m.locator(".xp-in").bounding_box()["width"] <= 390)
+    ok("sem erros mobile", not errors, errors)
+
+    # ---- escuro ----
+    ctx3 = b.new_context(viewport={"width": 1280, "height": 900}, color_scheme="dark"); d = ctx3.new_page(); watch(d)
+    d.goto(URL + "#pcap"); d.wait_for_selector(".drop"); d.click("#pc-sample"); d.wait_for_selector("#pc-result .finding")
+    d.screenshot(path=_rr.shot("dark-pcap.png"), full_page=True)
+    d.goto(URL + "#labs"); d.click(".acc-h >> nth=4"); d.wait_for_selector("svg.topo"); d.screenshot(path=_rr.shot("dark-lab.png"))
+    d.goto(URL + "#recursos"); d.wait_for_selector(".rcard"); d.screenshot(path=_rr.shot("dark-recursos.png"))
+    ok("sem erros escuro", not errors, errors)
+    # movimento reduzido: sem confete
+    ctx4 = b.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="reduce"); r4 = ctx4.new_page(); watch(r4)
+    r4.goto(URL + "#treinar"); r4.click("button.seg-btn:has-text('Quiz')"); r4.click("button.seg-btn:has-text('Fundamentos')"); r4.click(".seg-btn:text-is('5')"); r4.click("text=Começar"); r4.wait_for_selector(".opt")
+    for i in range(5):
+        prompt = r4.inner_text("#qq"); item = [x for x in quiz if x["q"] == prompt][0]; click_opt(r4, item["opts"][0]); r4.wait_for_selector(".fb.ok"); r4.click("#next-q")
+    r4.wait_for_selector(".result"); ok("movimento reduzido: sem confete", r4.locator(".confetti").count() == 0)
+    b.close()
+bad = [c for c in checks if not c[1]]
+print("\nErros de console/página:", errors if errors else "nenhum"); print(f"\n{len(checks)-len(bad)}/{len(checks)} checks ok")
+sys.exit(1 if bad or errors else 0)
