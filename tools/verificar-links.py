@@ -20,7 +20,10 @@ IGNORAR = {
     "http://www.w3.org/2000/svg",            # namespace de SVG, não é link
     "https://fonts.googleapis.com",          # preconnect
     "https://fonts.gstatic.com",             # preconnect
+    "http://www.cisco.com/techsupport",      # texto da saída simulada de "show version", não é link
 }
+# endereços de laboratório (RFC 1918, documentação) aparecem em comandos de exemplo, não são links
+PRIVADO = re.compile(r"^https?://(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|127\.|localhost)")
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -30,7 +33,7 @@ def coletar():
     for a in arqs:
         for m in re.finditer(r"https?://[^\s\"'`<>)\\]+", a.read_text(encoding="utf-8")):
             u = m.group(0).rstrip(".,;")
-            if u in IGNORAR or "{" in u:
+            if u in IGNORAR or "{" in u or PRIVADO.match(u):
                 continue
             urls.setdefault(u, set()).add(a.relative_to(ROOT).as_posix())
     return urls
@@ -95,16 +98,54 @@ def verificar(url):
     return url, ultimo[0], ultimo[1], ""
 
 
+def no_navegador(res):
+    """Segunda opinião para BLOQUEADO/QUEBRADO/INSTÁVEL: abre num Chromium de verdade (Playwright)."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("(--navegador pedido, mas o Playwright não está instalado)")
+        return res
+    novos = []
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ctx = b.new_context(locale="pt-BR", user_agent=UA)
+        for u, sit, det, fim in res:
+            if sit not in ("BLOQUEADO", "QUEBRADO", "INSTÁVEL"):
+                novos.append((u, sit, det, fim)); continue
+            pg = ctx.new_page()
+            try:
+                r = pg.goto(u, wait_until="domcontentloaded", timeout=30000)
+                pg.wait_for_timeout(1500)
+                st = r.status if r else 0
+                tit = (pg.title() or "").strip().replace("|", "/")[:70]
+                desafio = any(k in tit.lower() for k in ("just a moment", "access denied", "attention required", "captcha", "security check"))
+                if 200 <= st < 400 and not desafio:
+                    novos.append((u, "OK", "navegador: HTTP %d · %s (antes: %s)" % (st, tit, det), pg.url if pg.url != u else ""))
+                elif st in (404, 410) and not desafio:
+                    novos.append((u, "QUEBRADO", "navegador: HTTP %d · %s" % (st, tit), pg.url))
+                else:
+                    novos.append((u, sit, det + " · navegador: HTTP %d · %s" % (st, tit), fim))
+            except Exception as e:
+                novos.append((u, sit, det + " · navegador: " + type(e).__name__, fim))
+            finally:
+                pg.close()
+        b.close()
+    return novos
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--extra", nargs="*", default=[], help="endereços adicionais (ex.: formulário da beta)")
     ap.add_argument("--saida", default="", help="grava o relatório em Markdown")
+    ap.add_argument("--navegador", action="store_true", help="confere BLOQUEADO/QUEBRADO/INSTÁVEL num Chromium (Playwright)")
     a = ap.parse_args()
     urls = coletar()
     for u in a.extra:
         urls.setdefault(u, set()).add("(extra)")
     with ThreadPoolExecutor(max_workers=8) as ex:
         res = list(ex.map(verificar, sorted(urls)))
+    if a.navegador:
+        res = no_navegador(res)
     ordem = {"QUEBRADO": 0, "INSTÁVEL": 1, "BLOQUEADO": 2, "REDIRECIONA": 3, "OK": 4}
     res.sort(key=lambda r: (ordem[r[1]], r[0]))
     cont = {}

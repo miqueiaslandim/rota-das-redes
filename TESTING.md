@@ -30,7 +30,7 @@ Evidências de antes/depois ficam em `docs/evidencias/`.
 ## Pacote da beta e links
 
 - `tools/empacotar-beta.sh [URL_DO_FORMULARIO]` monta `dist/` com só o site, `noindex` e `_headers`; o `.zip` é reprodutível. Para testar o pacote: descompacte, sirva a pasta e rode `RR_URL=http://127.0.0.1:PORTA/index.html python3 tests/run-ui.py`.
-- `python3 tools/verificar-links.py --saida links.md` confere todos os links externos (precisa de internet; no GitHub, rode o workflow manual **Links**). Classifica em OK, REDIRECIONA, BLOQUEADO, INSTÁVEL e QUEBRADO; só QUEBRADO falha.
+- `python3 tools/verificar-links.py --saida links.md` confere todos os links externos (precisa de internet; no GitHub, rode o workflow manual **Links**). Classifica em OK, REDIRECIONA, BLOQUEADO, INSTÁVEL e QUEBRADO; só QUEBRADO falha. Com `--navegador` (Playwright), os bloqueados e quebrados são abertos de novo num Chromium antes do veredito.
 
 ## CI
 
