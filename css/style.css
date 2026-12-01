@@ -465,3 +465,14 @@ svg.spark text { font: 500 11px var(--font-mono); fill: var(--muted); }
 .group-cta p { margin: 0; font-size: 0.95rem; max-width: 56ch; }
 .group-cta .btn { white-space: normal; text-align: center; }
 .labcheck h2 { font-size: 1rem; margin: 0; }
+
+/* ---------- método de estudo ---------- */
+.metodo-grande { font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 800; letter-spacing: -0.02em; margin: 4px 0 8px; }
+.metodo-passos { list-style: none; padding: 0; margin: 14px 0; display: flex; flex-direction: column; gap: 10px; counter-reset: mp; }
+.metodo-passos li { counter-increment: mp; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 12px 52px; position: relative; display: flex; flex-direction: column; gap: 4px; }
+.metodo-passos li::before { content: counter(mp); position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: var(--on-brand); font-weight: 800; display: grid; place-items: center; }
+.metodo-passos li span { color: var(--muted); font-size: 0.95rem; }
+.metodo-timer { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.metodo-tempo { font-family: var(--mono, monospace); font-size: 3rem; font-weight: 800; letter-spacing: 0.02em; }
+.metodo-semana { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 10px 0 18px; }
+.metodo-semana .card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; }

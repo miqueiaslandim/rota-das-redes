@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var TABS = [['trilha', 'Trilha'], ['treinar', 'Treinar'], ['labs', 'Labs'], ['recursos', 'Recursos'], ['comandos', 'Comandos'], ['pcap', 'PCAP'], ['sobre', 'Sobre']];
+  var TABS = [['trilha', 'Trilha'], ['treinar', 'Treinar'], ['labs', 'Labs'], ['recursos', 'Recursos'], ['comandos', 'Comandos'], ['pcap', 'PCAP'], ['metodo', 'Método'], ['sobre', 'Sobre']];
   var SUBS = [['subnet', 'Subnetting'], ['calc', 'Calculadora'], ['vlsm', 'VLSM'], ['ipv6', 'IPv6'], ['quiz', 'Quiz'], ['tickets', 'Tickets']];
   var LVNAME = { 1: 'Fundamentos', 2: 'CCNA', 3: 'CCNP', 4: 'CCIE' };
   var LVINFO = { 1: 'Para quem está começando: o que é rede, endereços, switch, roteador e o básico do dia a dia.',
@@ -244,8 +244,8 @@
     page.append(h('section', { class: 'hero' },
       h('div', null,
         h('p', { class: 'eyebrow' }, 'Gratuito · em português · sem cadastro'),
-        h('h1', null, 'Do cabo ao CCIE.'),
-        h('p', { class: 'lead' }, 'Uma trilha em quatro linhas: fundamentos, CCNA, ENCOR e especialista. Com treino de subnetting, quiz com recompensas, laboratórios com diagramas, tickets de troubleshooting, cursos gratuitos e um analisador de capturas. Seu progresso fica salvo neste navegador.'),
+        h('h1', null, 'Estude redes no seu ritmo.'),
+        h('p', { class: 'lead' }, 'Uma trilha gratuita em quatro linhas, dos fundamentos ao nível especialista: fundamentos, CCNA, ENCOR e CCIE. Com treino de subnetting, quiz com recompensas, laboratórios com diagramas, tickets de troubleshooting, cursos gratuitos e um analisador de capturas. Seu progresso fica salvo neste navegador.'),
         h('p', { class: 'byline' }, 'Uma iniciativa e ideia de ', h('a', { href: AUTHOR.url, target: '_blank', rel: 'noopener noreferrer' }, AUTHOR.name), ', profissional de redes, para ajudar a comunidade brasileira a crescer.'),
         h('div', { class: 'row cta' }, btn('Fazer o teste de nivelamento', startPlacement, 'primary'), btn('Treinar subnetting', function () { go('treinar', 'subnet'); }))
       ), prog_));
@@ -928,7 +928,7 @@
       state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, AUTHOR: AUTHOR };
   }
   function extView(name) { return function () { var v = window.RR_VIEWS && window.RR_VIEWS[name]; return v ? v(viewCtx()) : h('div', { class: 'page' }, h('p', null, 'Esta seção não carregou. Recarregue a página.')); }; }
-  var VIEWS = { trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, recursos: extView('recursos'), comandos: viewComandos, pcap: extView('pcap'), sobre: viewSobre };
+  var VIEWS = { trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, recursos: extView('recursos'), comandos: viewComandos, pcap: extView('pcap'), metodo: extView('metodo'), sobre: viewSobre };
 
   ui.tab = parseHash();
   render(false);

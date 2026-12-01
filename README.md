@@ -1,6 +1,6 @@
 # Rota das Redes
 
-Trilha gratuita de estudos de redes em português, do zero ao nível especialista. Uma iniciativa de **Miqueias Landim** ([LinkedIn](https://www.linkedin.com/in/miqueias-landim-507817291)) para a comunidade brasileira de redes, feita com o Claude, da Anthropic.
+Trilha gratuita de estudos de redes em português, dos fundamentos ao nível especialista. Uma iniciativa de **Miqueias Landim** ([LinkedIn](https://www.linkedin.com/in/miqueias-landim-507817291)) para a comunidade brasileira de redes, feita com o Claude, da Anthropic.
 
 A ideia é acessibilidade: quem não pode pagar curso ou livro deve conseguir estudar. Por isso a trilha aponta, sempre que possível, para conteúdo gratuito e diz com honestidade o limite de cada fonte.
 
@@ -11,6 +11,7 @@ A ideia é acessibilidade: quem não pode pagar curso ou livro deve conseguir es
 - **Treino de subnetting e VLSM**, calculadora IPv4/IPv6.
 - **10 laboratórios com diagramas** e checkpoints, e **11 tickets de troubleshooting**.
 - **Analisador de capturas (.pcap e .pcapng):** lê o arquivo no próprio navegador, sem enviar nada a servidor, e aponta retransmissões, servidor lento, varredura de portas, ARP e DNS estranhos, com o filtro do Wireshark para conferir.
+- **Método de estudo:** hábito, técnicas que funcionam, semana-modelo e um temporizador de foco.
 - **Recursos:** cursos gratuitos (com a situação de certificado e voucher), canais, ferramentas de laboratório (Packet Tracer, CML-Free, DevNet Sandbox) e uma aba só com fontes oficiais para o CCIE.
 
 O progresso fica salvo no navegador (localStorage). Não há conta, servidor nem rastreamento.
