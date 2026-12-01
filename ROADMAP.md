@@ -14,7 +14,7 @@ Estado em 01/12/2026. A versão publicada (`main`, commit `d26cf7a`) não foi al
 
 ## Pendências da estabilização
 
-Registradas na aprovação de 01/12/2026. Nenhuma foi resolvida ainda.
+Registradas na aprovação de 01/12/2026 (o item 9 foi encontrado depois). Nenhuma foi resolvida ainda.
 
 1. **XP em abas simultâneas:** a mesclagem usa o maior valor e pode perder XP ganho ao mesmo tempo em duas abas.
 2. **Gravações concorrentes com a mesma revisão** de armazenamento.
@@ -24,6 +24,7 @@ Registradas na aprovação de 01/12/2026. Nenhuma foi resolvida ainda.
 6. **Desempenho e memória** no navegador com capturas grandes.
 7. **CI:** `actions/checkout@v4`, `setup-node@v4` e `setup-python@v5` geram aviso de que visam Node.js 20 (depreciado, hoje forçado para Node 24). Atualizar quando houver versões novas das actions.
 8. **GitHub Pages e proteção da `main`:** configuração definitiva (ver `TESTING.md`).
+9. **Teste intermitente no Firefox:** `ui2_test.py` falhou uma vez no CI do PR #1 (commit `43c2fed`, run 46587823327) e o mesmo commit passou no push. A investigar; o `run-ui.py` só mostra as últimas 30 linhas de um arquivo que falha, então a verificação exata não ficou registrada.
 
 Para a persistência, avaliar no futuro um modelo de **eventos identificados individualmente**, que contabilize atividades independentes sem duplicar. Não será implementado sem demonstrar a necessidade (por exemplo, com um teste que mostre perda de XP real em uso normal).
 
@@ -31,7 +32,6 @@ Para a persistência, avaliar no futuro um modelo de **eventos identificados ind
 
 1. **Validação em laboratório real** (CML ou equipamento) das saídas e dos comportamentos simulados, junto com o mantenedor. Até lá, as saídas seguem a documentação pública e podem divergir em detalhes.
 2. **Firefox e WebKit** da Central só rodam no CI (localmente só o Chromium foi executado). No commit `399eaee` os três navegadores passaram (run 46596077869).
-7. **Teste intermitente no Firefox (anterior à Central):** `ui2_test.py` falhou uma vez no CI do PR #1 (commit `43c2fed`, run 46587823327), e o mesmo commit passou no push. A investigar; o `run-ui.py` só mostra as últimas 30 linhas, então a verificação que falhou não ficou registrada.
 3. **Atendimento em andamento não sobrevive a recarregar a página** (fica na memória). Opção futura: regravar a sessão a partir do registro de comandos, que é determinístico.
 4. **Documentação do aluno** é avaliada por presença e palavra-chave, uma heurística aproximada.
 5. **Leitores de tela:** a saída do terminal é uma região `role="log"`; ainda não foi testada com NVDA/VoiceOver reais.
