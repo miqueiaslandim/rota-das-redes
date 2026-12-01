@@ -22,7 +22,9 @@ def ok(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name + ((" :: " + str(extra)) if extra and not cond else ""))
 
 import re, pathlib
-VERSAO = re.search(r"var VERSAO = '([^']+)'", (_rr.ROOT / "js" / "app.js").read_text(encoding="utf-8")).group(1)
+APP = (_rr.ROOT / "js" / "app.js").read_text(encoding="utf-8")
+VERSAO = re.search(r"var VERSAO = '([^']+)'", APP).group(1)
+FORM = re.search(r"var FORMULARIO_BETA = '([^']*)'", APP).group(1)
 if not re.search(r"-(rc|beta)\b", VERSAO):
     # versão final: o selo e a seção beta não podem aparecer
     with sync_playwright() as p:
@@ -91,6 +93,12 @@ with sync_playwright() as p:
             ok(tag + ": URL de relato com tamanho seguro", len(gh[0][1]) < 6000, len(gh[0][1]))
         form = [h for h in hrefs if "opinião" in h[0]]
         ok(tag + ": formulário só aparece com endereço https", all(h[1].startswith("https://") for h in form))
+        if FORM:
+            ok(tag + ": botão Dar minha opinião aponta para o formulário oficial", len(form) == 1 and form[0][1] == FORM, form)
+            ok(tag + ": formulário abre em nova aba sem opener", form and form[0][2] == "_blank" and "noopener" in form[0][3])
+            ok(tag + ": texto do formulário coerente com ele (8 perguntas, sem identificação)", "8 perguntas" in txt and "não pede identificação" in txt)
+        else:
+            ok(tag + ": sem formulário configurado, sem botão", not form)
 
         # copiar dados técnicos
         btn = pg.locator("#beta button:has-text('Copiar dados técnicos')")

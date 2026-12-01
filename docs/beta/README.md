@@ -17,7 +17,7 @@ O objetivo desta etapa não é construir mais: é descobrir se o que foi constru
 | Instrumentos: pré/pós-teste, transferência, ficha, gabarito | [`instrumentos/`](instrumentos/) |
 | Roteiro para quem vai testar | [roteiro-participante.md](roteiro-participante.md) |
 | **Colocar a beta no ar** (endereço separado, conferência, atualização, volta atrás) | [disponibilizar-beta.md](disponibilizar-beta.md) |
-| Formulário curto da beta aberta (8 perguntas, ~3 min) | [formulario-beta.md](formulario-beta.md) e `tools/formulario-beta.gs` |
+| Formulário oficial da beta (8 perguntas, ~3 min): estrutura conferida e como ler a P4 | [formulario-beta.md](formulario-beta.md) |
 | Organizar e classificar o que chegar | [triagem-feedback.md](triagem-feedback.md) |
 | Links e funcionalidades conferidos antes de divulgar | [verificacao-pre-divulgacao.md](verificacao-pre-divulgacao.md) |
 | Formulário longo (sessões guiadas) | [formulario-feedback.md](formulario-feedback.md) e o modelo de issue "Feedback da beta" |

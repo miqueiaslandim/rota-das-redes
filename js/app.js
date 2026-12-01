@@ -19,8 +19,8 @@
   /* canal: versão de teste (0.5.0-rc.1, 0.6.0-beta.2...) mostra o selo discreto "beta" no topo e a seção "Versão beta" em Sobre.
      Ao promover para versão final (ex.: 0.5.0), selo e seção somem sozinhos: não há outra chave para lembrar */
   var CANAL = /-(rc|beta)\b/.test(VERSAO) ? 'beta' : 'oficial';
-  /* endereço do formulário de opinião da beta (Google Forms, Tally...). Vazio: o botão não aparece (nenhum link quebrado) */
-  var FORMULARIO_BETA = '';
+  /* formulário oficial de opinião da beta (Google Forms, 8 perguntas). Vazio: o botão não aparece (nenhum link quebrado) */
+  var FORMULARIO_BETA = 'https://docs.google.com/forms/d/e/1FAIpQLSeo8rkZP3-FXoLO3NzOweFTBU8hu70VC8luq4tu-McniWsbXw/viewform';
   var REPO = 'https://github.com/miqueiaslandim/rota-das-redes';
   var LINES = window.LINES, RES = window.RES, QUIZ = window.QUIZ, TICKETS = window.TICKETS, LABS = window.LABS, CMDS = window.CMDS;
 
@@ -1012,7 +1012,7 @@
     return h('section', { class: 'card beta-box', id: 'beta', 'aria-labelledby': 'beta-h' },
       h('h2', { id: 'beta-h' }, 'Versão beta ' + VERSAO),
       h('p', null, 'Esta é uma versão de teste, aberta à comunidade antes de virar a versão oficial. Pode ter erros. O endereço da beta é separado do site oficial: o progresso de um não aparece no outro (para levar, use Baixar e Restaurar em "Meu progresso", abaixo).'),
-      h('p', null, 'Sua opinião ajuda a decidir o que fica e o que muda.' + (FORMULARIO_BETA ? ' O formulário leva uns 3 minutos e não pede nome nem e-mail.' : '')),
+      h('p', null, 'Sua opinião ajuda a decidir o que fica e o que muda.' + (FORMULARIO_BETA ? ' O formulário tem 8 perguntas, leva uns 3 minutos e não pede identificação.' : '')),
       h('p', { class: 'beta-actions' },
         FORMULARIO_BETA ? h('a', { class: 'btn primary', href: FORMULARIO_BETA, target: '_blank', rel: 'noopener noreferrer' }, 'Dar minha opinião') : null,
         h('a', { class: 'btn', href: issue, target: '_blank', rel: 'noopener noreferrer' }, 'Relatar um erro no GitHub'),

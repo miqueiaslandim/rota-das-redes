@@ -3,12 +3,13 @@
 # NÃO publica nada: só gera a pasta e o .zip em dist/.
 #
 # Uso:   tools/empacotar-beta.sh [ENDERECO_DO_FORMULARIO]
-# Ex.:   tools/empacotar-beta.sh https://forms.gle/AbCdEf123
+# Sem argumento, usa o formulário já configurado em js/app.js (FORMULARIO_BETA). Com argumento, troca só no pacote.
 #
 # O pacote leva somente o site (index.html, css/, js/) e acrescenta, só na beta:
 #   - <meta name="robots" content="noindex"> no index.html (a beta não compete com o site oficial nas buscas);
 #   - _headers (Cloudflare Pages/Netlify): X-Robots-Tag: noindex e X-Content-Type-Options: nosniff;
-#   - o endereço do formulário, se informado (sem ele, o botão "Dar minha opinião" não aparece).
+#   - outro endereço de formulário, se informado (o padrão é o de js/app.js; vazio, o botão "Dar minha opinião" não aparece).
+# Saem do pacote: testes, documentação, ferramentas, node_modules, .git e qualquer outro arquivo fora do site.
 # O .zip é reprodutível: mesmo commit + mesmo formulário = mesmos bytes (datas fixadas na data do commit).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -42,8 +43,9 @@ if form:
         sys.exit("ERRO: endereço do formulário inválido (use https://... sem aspas nem espaços)")
     app = out / "js" / "app.js"
     a = app.read_text(encoding="utf-8")
-    assert a.count("var FORMULARIO_BETA = '';") == 1, "js/app.js: não achei FORMULARIO_BETA"
-    app.write_text(a.replace("var FORMULARIO_BETA = '';", "var FORMULARIO_BETA = '%s';" % form), encoding="utf-8")
+    novo, n = re.subn(r"var FORMULARIO_BETA = '[^']*';", lambda m: "var FORMULARIO_BETA = '%s';" % form, a)
+    assert n == 1, "js/app.js: não achei FORMULARIO_BETA"
+    app.write_text(novo, encoding="utf-8")
 PY
 
 printf '/*\n  X-Robots-Tag: noindex\n  X-Content-Type-Options: nosniff\n' > "$OUT/_headers"
@@ -58,4 +60,5 @@ find "$OUT" -exec touch -h -d "$DATA" {} +
 echo "Pacote: dist/$NOME.zip ($(du -h "dist/$NOME.zip" | cut -f1), $(find "$OUT" -type f | wc -l) arquivos)"
 echo "SHA-256: $(sha256sum "dist/$NOME.zip" | cut -d' ' -f1)"
 echo "Commit:  $(git rev-parse --short HEAD)"
-echo "Formulário: ${FORM:-(não configurado: o botão 'Dar minha opinião' fica oculto)}"
+USADO=$(grep -o "var FORMULARIO_BETA = '[^']*'" "$OUT/js/app.js" | cut -d"'" -f2)
+echo "Formulário: ${USADO:-(nenhum: o botão 'Dar minha opinião' fica oculto)}"

@@ -7,7 +7,7 @@ Objetivo: transformar respostas soltas em decisões. Cada relato vira **um ou ma
 
 | Canal | Onde ler | O que copiar para a triagem |
 |---|---|---|
-| Formulário curto | Planilha de respostas do Google Forms | Perguntas 6, 7 e 8 viram itens; 3, 4 e 5 vão para a aba **Compreensão** |
+| Formulário oficial | Planilha de respostas do Google Forms | Copie as linhas (colunas A a I) para a aba **Respostas**; as perguntas 6 e 8 (e um "Outro" na 7) que trouxerem erro, dificuldade ou sugestão viram itens no **Registro** |
 | GitHub | Issues com título `[Beta]` | Resumo + link da issue |
 | Café com Redes / LinkedIn | Mensagens e comentários | Só o resumo, **sem nome nem @** da pessoa |
 | Central de Operações | Relatos do botão "Reportar problema" (chegam por um dos canais acima) | Chamado, comando, o que aconteceu |
@@ -51,14 +51,15 @@ Objetivo: transformar respostas soltas em decisões. Cada relato vira **um ou ma
 - Para cada relato novo: dividir em itens, classificar, procurar duplicado, reproduzir S1/S2, abrir issue para S1/S2 aceitos.
 - **Semanal:** olhar a aba **Resumo**, escolher no máximo 5 correções para a próxima atualização e responder no grupo o que mudou.
 
-## Compreensão (impacto educacional)
+## Respostas e compreensão (impacto educacional)
 
-Na aba **Compreensão**, cada resposta do formulário ocupa uma linha: perfil (P1), até onde chegou na Central (P3),
-o texto da P4, o **nível atribuído** (0, 1 ou 2, critério em `formulario-beta.md`) e a nota da P5 (1 a 5).
-Leia assim:
+A aba **Respostas** tem as colunas na mesma ordem da planilha do Google Forms (carimbo de data/hora e P1 a P8).
+Copie as linhas de lá e cole em `Respostas!A2`. A única coluna a preencher à mão é a **J, nível da P4**
+(2, 1, 0 ou "não respondeu", critério em `formulario-beta.md`). A aba **Resumo** calcula sozinha: perfis (P1),
+funcionalidades usadas (P2), contribuição percebida (P3), nível da P4 cruzado com a P3, facilidade (P5) e prioridades (P7).
 
-- **Nível 2 na P4** é a melhor evidência disponível de que a pessoa investigou e entendeu; a P5 é só percepção.
-- Compare P5 com P4: notas altas na P5 com nível 0 na P4 indicam sensação de aprendizado sem compreensão.
+- **Nível 2 na P4** é a melhor evidência disponível de que a pessoa investigou e entendeu; P3 e P5 são percepção.
+- Compare P3 com P4: contribuição alta com nível 0 indica sensação de aprendizado sem compreensão.
 - Estes dados são de quem quis responder (amostra voluntária). Não generalize para todos os usuários.
   Medição mais forte (pré e pós-teste) continua em `avaliacao-educacional.md`.
 

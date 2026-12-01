@@ -1,63 +1,48 @@
-# Formulário curto da beta (8 perguntas, ~3 minutos)
+# Formulário da beta (oficial)
 
-Este é o formulário para a divulgação aberta (Café com Redes, depois LinkedIn). A versão longa,
-com 30 perguntas, continua em `formulario-feedback.md` para sessões guiadas com pré e pós-teste.
+Endereço: https://docs.google.com/forms/d/e/1FAIpQLSeo8rkZP3-FXoLO3NzOweFTBU8hu70VC8luq4tu-McniWsbXw/viewform
 
-Princípios: só três perguntas obrigatórias; nenhuma pede nome, e-mail ou dado de empresa;
-uma pergunta aberta (a 4) serve para avaliar se a pessoa **entendeu** o incidente, não só se gostou.
+Ligado ao botão **Dar minha opinião** (Sobre > Versão beta), pela constante `FORMULARIO_BETA` em `js/app.js`.
+A versão longa, de 30 perguntas, continua em `formulario-feedback.md` para sessões guiadas com pré e pós-teste.
 
-## Texto de abertura (descrição do formulário)
+## Estrutura conferida (01/12/2026)
 
-> Leva uns 3 minutos. Só a primeira, a segunda e a quinta pergunta são obrigatórias.
-> Não pedimos nome nem e-mail. Por favor, não cole dados reais de empresa (IPs, configurações, nomes de clientes).
-> As respostas servem para melhorar o projeto; trechos podem ser citados sem identificar quem escreveu.
-> Versão avaliada: 0.5.0-rc.1.
+Lida da própria página do formulário, sem login e **sem enviar nenhuma resposta**: a página abriu sem pedir
+conta Google e não tem campo de e-mail. Título: "Rota das Redes — Feedback da comunidade | Beta". A descrição diz que é
+voluntário, não pede identificação, leva cerca de 3 minutos e pede para não incluir dados pessoais ou corporativos.
 
-## Perguntas
-
-| # | Pergunta | Tipo | Obrig. | O que mede |
+| # | Pergunta | Tipo | Obrig. | Opções / escala |
 |---|---|---|---|---|
-| 1 | Qual é o seu momento em redes? (Começando a estudar · Estudando para o CCNA · Estudando para ENCOR/CCNP ou acima · Trabalho com redes há até 3 anos · Trabalho com redes há mais de 3 anos · Outro) | Múltipla escolha | Sim | Perfil, para separar as respostas |
-| 2 | O que você usou? (Trilha e estações · Treinar · Labs · Central de Operações · Analisador de PCAP · Comandos ou Recursos · Só dei uma olhada) | Caixas de seleção | Sim | Alcance de cada área |
-| 3 | Na Central de Operações, até onde você chegou? (Não usei · Abri um chamado, mas não resolvi · Resolvi usando dicas · Resolvi sem dicas · Resolvi mais de um chamado) | Múltipla escolha | Não | Autonomia na investigação |
-| 4 | Escolha um incidente que você atendeu: qual era a causa e qual comando ou evidência mostrou isso? | Parágrafo | Não | **Compreensão** (causa + evidência) |
-| 5 | Depois de usar, você se sente mais capaz de investigar um problema de rede? (1 Nada … 5 Muito) | Escala 1–5 | Sim | Percepção de impacto |
-| 6 | Onde você travou ou ficou confuso? | Parágrafo | Não | Dificuldades de uso e de conteúdo |
-| 7 | Encontrou algum erro? Conte o que fez e o que aconteceu. (Dica: Sobre > Versão beta > Copiar dados técnicos) | Parágrafo | Não | Bugs de quem não usa GitHub |
-| 8 | O que faria você voltar a usar ou recomendar o Rota das Redes? | Parágrafo | Não | Sugestões e valor percebido |
+| 1 | Qual opção melhor representa seu perfil atual na área de redes? | Múltipla escolha | Sim | Iniciante, sem experiência profissional · Estudante de redes ou TI · Profissional de suporte ou NOC · Analista de redes júnior · pleno · sênior · Especialista ou arquiteto de redes · Outro |
+| 2 | Quais funcionalidades você utilizou? | Caixas de seleção | Sim | Trilha de aprendizado · Treinamento e quizzes · Laboratórios · Central de Operações (troubleshooting) · Recursos de estudo · Comandos de redes · Analisador PCAP · Calculadoras e ferramentas · Métodos de estudo · Apenas explorei a plataforma |
+| 3 | Quanto a plataforma contribuiu para seu aprendizado ou revisão de conhecimentos? | Múltipla escolha | Sim | 1 — Não contribuiu … 5 — Contribuiu muito · Ainda não utilizei o suficiente para avaliar |
+| 4 | Caso tenha utilizado a Central de Operações, qual incidente investigou, qual foi sua conclusão e quais evidências sustentaram seu diagnóstico? | Parágrafo | Não | Aberta |
+| 5 | Como você avalia a facilidade de utilização da plataforma? | Escala linear | Não | 1 (Muito difícil) a 5 (Muito fácil) |
+| 6 | Encontrou algum erro técnico, bug ou dificuldade durante a utilização? | Parágrafo | Não | Pede funcionalidade, dispositivo, navegador, versão (em Sobre) e passos |
+| 7 | Qual melhoria deveria receber prioridade nas próximas versões? | Múltipla escolha | Não | 10 opções · Outro |
+| 8 | O que faria você voltar a utilizar o Rota das Redes? | Parágrafo | Não | Aberta, com críticas e sugestões |
 
-Mensagem de confirmação: "Obrigado! Sua resposta ajuda a decidir o que melhora na próxima versão."
+### Observações da conferência
 
-### Como ler a pergunta 4 (impacto educacional)
+- As oito perguntas cobrem o que a beta precisa medir: perfil (1), alcance (2), percepção (3, 5), **compreensão** (4),
+  problemas (6), prioridades (7) e retenção (8). Nada a mudar antes da divulgação.
+- A pergunta 3 é percepção. A melhor evidência de aprendizagem é a 4, classificada na triagem (abaixo).
+- A pergunta 2 tem "Métodos de estudo": é onde aparece quem usou a Fixação Ativa com IA.
+- Não foi possível conferir de fora duas configurações. Confira em **Configurações**: "Coletar endereços de e-mail"
+  deve estar em **Não coletar** e **Ver resumo dos resultados** deve estar **desligado** (ligado, quem responde vê as respostas abertas dos outros).
+
+## Como ler a pergunta 4 (na aba Respostas da planilha de triagem, coluna J)
 
 | Nível | Critério | Exemplo |
 |---|---|---|
-| 2 | Causa correta **e** evidência que a comprova | "A VLAN 20 não estava permitida no tronco; o `show interfaces trunk` não listava a 20." |
-| 1 | Causa correta sem evidência, ou evidência sem causa | "Era o tronco." |
-| 0 | Causa errada, vaga ou ausente | "Era problema de rede." |
+| 2 · causa e evidência | Causa correta **e** evidência que a comprova | "A VLAN 20 não estava permitida no tronco; o `show interfaces trunk` não listava a 20." |
+| 1 · parcial | Causa correta sem evidência, ou evidência sem causa | "Era o tronco." |
+| 0 · não explica | Causa errada, vaga ou ausente | "Era problema de rede." |
+| – não respondeu | Pulou a pergunta (não usou a Central) | |
 
-A pergunta 5 é percepção (o que a pessoa sente); a 4 é evidência (o que ela consegue explicar).
-Não trate a média da 5 como prova de aprendizagem.
+Compare com a pergunta 3: contribuição alta com nível 0 indica sensação de aprendizado sem compreensão.
+As respostas são voluntárias: não generalize para todos os usuários.
 
-## Criar no Google Forms
+## Trocar o formulário
 
-**Opção A: script (2 minutos).** Use `tools/formulario-beta.gs` (instruções no topo do arquivo). Ele cria
-o formulário, a planilha de respostas, publica e mostra o link curto. *O script foi escrito a partir da
-documentação do Apps Script, mas não foi executado aqui: confira o resultado com a lista abaixo.*
-
-**Opção B: à mão (10 minutos).** forms.google.com > Em branco > copie título, descrição e as 8 perguntas acima. Depois:
-
-1. **Configurações > Respostas > Coletar endereços de e-mail: Não coletar.** ("Verificado" obriga login.)
-2. **Configurações > Respostas > Limitar a 1 resposta: desligado.** (Ligado, obriga login.)
-3. **Configurações > Apresentação > Ver resumo dos resultados: desligado.** (Ligado, quem responde vê as respostas abertas dos outros.)
-4. **Respostas > Vincular ao Planilhas** (cria a planilha de respostas).
-5. **Publicar > Gerenciar > Acesso geral: Qualquer pessoa com o link.**
-6. **Enviar > Link > Encurtar URL > Copiar.**
-
-## Conferência antes de divulgar (obrigatória nas duas opções)
-
-- [ ] O link curto abre numa **janela anônima** sem pedir login.
-- [ ] Uma resposta de teste chega à planilha; depois apague essa linha.
-- [ ] A tela final não mostra respostas de outras pessoas.
-- [ ] O pacote foi gerado com o link: `tools/empacotar-beta.sh https://forms.gle/...`
-      (o botão "Dar minha opinião" aparece em Sobre > Versão beta e abre o formulário).
+Mude `FORMULARIO_BETA` em `js/app.js` (ou passe outro endereço para `tools/empacotar-beta.sh`). Vazio, o botão some.
