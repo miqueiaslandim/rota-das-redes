@@ -1,0 +1,34 @@
+# Fase 1 — persistência: reprodução antes/depois (tests/repro/persistencia_repro.py)
+# 2026-12-01T05:49Z | Chromium local (google-chrome)
+
+## ANTES (baseline d26cf7a)
+gm-xp-string     texto_ruim_ao_carregar=['NaN'] acao=respondeu texto_ruim_depois=[] erros=[]
+gm-xp-negativo   texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+gm-xp-enorme     texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+qh-string        texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=["Cannot create property 'q118' on string 'x'"]
+labs-array       texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+tickets-null     texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=['Cannot convert undefined or null to object']
+pcapN-string     texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+qh-null          texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=["Cannot set properties of null (setting 'q119')"]
+quiz-null        texto_ruim_ao_carregar=[] acao=nao-conseguiu(Locator.click: Timeout 1500ms exceeded.
+) texto_ruim_depois=[] erros=["Cannot read properties of null (reading 'best')"]
+trainer-null     texto_ruim_ao_carregar=[] acao=nao-conseguiu(Locator.click: Timeout 1500ms exceeded.
+) texto_ruim_depois=[] erros=["Cannot read properties of null (reading 'correct')"]
+JSON corrompido antes: {"labs":{"lab1":true},"gm":{"xp":900},CORRUPTO
+depois da ação: {"labs":{},"tickets":{},"qh":{"q109":0},"trlv":{},"pcapN":0,"trainer":{"answered | original preservado no mesmo lugar: False | copia de seguranca com o original: False
+aviso exibido: ['navegador bloqueou']
+
+## DEPOIS (claude/evolution @ 91d5e67 + Fase 2 em andamento)
+gm-xp-string     texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+gm-xp-negativo   texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+gm-xp-enorme     texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+qh-string        texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+labs-array       texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+tickets-null     texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+pcapN-string     texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+qh-null          texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+quiz-null        texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+trainer-null     texto_ruim_ao_carregar=[] acao=respondeu texto_ruim_depois=[] erros=[]
+JSON corrompido antes: {"labs":{"lab1":true},"gm":{"xp":900},CORRUPTO
+depois da ação: {"labs":{"lab1":true},"gm":{"xp":900},CORRUPTO | original preservado no mesmo lugar: True | copia de seguranca com o original: True
+aviso exibido: ['ilegíveis']

@@ -1,0 +1,71 @@
+# Fase 2 — classificação de sequência TCP: evidência antes/depois
+# Data: 2026-12-01T05:49Z  | commit base: 91d5e67
+# ANTES = js/pcap.js do commit base (mesmos testes e capturas, analisador antigo).
+# DEPOIS = js/pcap.js com a Fase 2.
+# Gabarito = construção dos geradores (tests/gen/gen_tcp_seq.py -> expected.json). NÃO foi comparado com TShark (não disponível neste ambiente).
+
+## ANTES
+PASS s01-limpo
+FAIL s02-reordenacao-ts {"esperado":{"retr":0,"ooo":1,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0},"obtido":{"retr":1,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+FAIL s03-reordenacao-ipid {"esperado":{"retr":0,"ooo":1,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0},"obtido":{"retr":1,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+FAIL s04-reordenacao-fraca {"esperado":{"retr":0,"ooo":1,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0},"obtido":{"retr":1,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+PASS s05-retransmissao-rto
+PASS s06-retransmissao-rapida-sack
+FAIL s07-retransmissao-lado-receptor {"esperado":{"retr":1,"ooo":0,"lost":1,"spurious":0,"fast":1,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0},"obtido":{"retr":1,"ooo":0,"lost":0,"spurious":0,"fast":1,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+FAIL s08-retransmissao-parcial {"esperado":{"retr":1,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":1,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0},"obtido":{"retr":1,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+FAIL s09-retransmissao-espuria {"esperado":{"retr":1,"ooo":0,"lost":0,"spurious":1,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0},"obtido":{"retr":1,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+PASS s10-wraparound-limpo
+FAIL s10b-wraparound-retransmissao {"esperado":{"retr":1,"ooo":0,"lost":0,"spurious":1,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0},"obtido":{"retr":1,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+FAIL s11-duplicata-de-captura {"esperado":{"retr":0,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":10,"reused":0,"oneWay":0},"obtido":{"retr":10,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+FAIL s12-reutilizacao-de-conexao {"esperado":{"retr":0,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":1,"oneWay":0},"obtido":{"retr":0,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+FAIL s13-assimetrica {"esperado":{"retr":0,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":1},"obtido":{"retr":0,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+FAIL s14-reordenacao-frequente {"esperado":{"retr":0,"ooo":15,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0},"obtido":{"retr":15,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+FAIL s15-reordenacao-e-perda {"esperado":{"retr":1,"ooo":2,"lost":0,"spurious":1,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0},"obtido":{"retr":3,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+FAIL s16-lacuna-indeterminada {"esperado":{"retr":0,"ooo":0,"lost":1,"spurious":0,"fast":0,"partial":0,"holeUnknown":1,"capDup":0,"reused":0,"oneWay":0},"obtido":{"retr":1,"ooo":0,"lost":0,"spurious":0,"fast":0,"partial":0,"holeUnknown":0,"capDup":0,"reused":0,"oneWay":0}}
+PASS sem diagnóstico de perda: s02-reordenacao-ts
+PASS sem diagnóstico de perda: s03-reordenacao-ipid
+FAIL sem diagnóstico de perda: s14-reordenacao-frequente ["perda"]
+FAIL reordenação frequente gera achado e diagnóstico de reordenação ["perda"]
+PASS perda real continua diagnosticada (RTO com 250 ms)
+
+7/22 verificações de sequência TCP
+
+## DEPOIS
+PASS s01-limpo
+PASS s02-reordenacao-ts
+PASS s03-reordenacao-ipid
+PASS s04-reordenacao-fraca
+PASS s05-retransmissao-rto
+PASS s06-retransmissao-rapida-sack
+PASS s07-retransmissao-lado-receptor
+PASS s08-retransmissao-parcial
+PASS s09-retransmissao-espuria
+PASS s10-wraparound-limpo
+PASS s10b-wraparound-retransmissao
+PASS s11-duplicata-de-captura
+PASS s12-reutilizacao-de-conexao
+PASS s13-assimetrica
+PASS s14-reordenacao-frequente
+PASS s15-reordenacao-e-perda
+PASS s16-lacuna-indeterminada
+PASS sem diagnóstico de perda: s02-reordenacao-ts
+PASS sem diagnóstico de perda: s03-reordenacao-ipid
+PASS sem diagnóstico de perda: s14-reordenacao-frequente
+PASS reordenação frequente gera achado e diagnóstico de reordenação
+PASS perda real continua diagnosticada (RTO com 250 ms)
+
+22/22 verificações de sequência TCP
+
+## Regressão (testes Node completos)
+PASS diag.test.js  (104 ms)
+PASS expect.test.js  (142 ms)
+PASS game.test.js  (28 ms)
+PASS net.test.js  (96 ms)
+PASS pcap.test.js  (237 ms)
+PASS progress.test.js  (32 ms)
+PASS recursos.test.js  (26 ms)
+PASS sample.test.js  (40 ms)
+PASS store.test.js  (33 ms)
+PASS tcpseq.test.js  (57 ms)
+PASS topo.test.js  (29 ms)
+11/11 arquivos de teste passaram
