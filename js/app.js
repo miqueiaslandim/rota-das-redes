@@ -15,7 +15,7 @@
   var TRLEVELS = { 1: [1, 2], 2: [2, 3] };
   var AUTHOR = window.AUTHOR || { name: 'Miqueias Landim', url: 'https://www.linkedin.com/in/miqueias-landim-507817291' };
   /* versão do site: aparece em Sobre e nos relatos de erro, para saber qual versão a pessoa usava */
-  var VERSAO = '0.5.0-rc.1';
+  var VERSAO = '0.5.0-rc.2';
   /* canal: versão de teste (0.5.0-rc.1, 0.6.0-beta.2...) mostra o selo discreto "beta" no topo e a seção "Versão beta" em Sobre.
      Ao promover para versão final (ex.: 0.5.0), selo e seção somem sozinhos: não há outra chave para lembrar */
   var CANAL = /-(rc|beta)\b/.test(VERSAO) ? 'beta' : 'oficial';
@@ -1046,7 +1046,7 @@
         h('li', null, 'A Linha 4 é orientação geral de estudo. O blueprint oficial do laboratório CCIE é a fonte de verdade e muda com o tempo.')),
       h('h2', null, 'Encontrou um erro?'),
       h('p', null, 'Redes é uma área em que um detalhe errado vira incidente. Se achar uma imprecisão em pergunta, laboratório ou comando, avise pelo canal onde você encontrou este projeto ou abra uma ', h('a', { href: 'https://github.com/miqueiaslandim/rota-das-redes/issues', target: '_blank', rel: 'noopener noreferrer' }, 'issue no GitHub'), '. Na Central de Operações, o botão "Reportar problema" monta o texto com o contexto do chamado para você revisar; nada é enviado automaticamente. Correções são bem-vindas e entram na próxima revisão.'),
-      h('p', { class: 'muted', id: 'versao' }, 'Versão do site: ' + VERSAO + (CANAL === 'beta' ? ' (beta)' : '') + '. Última revisão do conteúdo: 30/11/2026.'),
+      h('p', { class: 'muted', id: 'versao' }, 'Versão do site: ' + VERSAO + (CANAL === 'beta' ? ' (beta)' : '') + '. Última revisão do conteúdo: 01/12/2026.'),
       btn('Apagar meu progresso neste navegador', function () {
         if (!window.__confirmReset) { window.__confirmReset = true; this.textContent = 'Clique de novo para confirmar'; var b = this; setTimeout(function () { window.__confirmReset = false; b.textContent = 'Apagar meu progresso neste navegador'; }, 4000); return; }
         window.__confirmReset = false; var r = store.reset(S); pstatus = r.status; if (!r.ok) { toast(r.error); return; } try { if (window.RR_VIEWS && window.RR_VIEWS.noc && window.RR_VIEWS.noc.clearSaved) window.RR_VIEWS.noc.clearSaved(); } catch (e) { /* nada */ } Game.ensure(S); ui.open = null; toast('Progresso apagado. Uma cópia ficou guardada em Meu progresso.'); render(false);

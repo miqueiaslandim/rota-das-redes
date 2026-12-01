@@ -1,6 +1,6 @@
 {
   "name": "rota-das-redes",
-  "version": "0.5.0-rc.1",
+  "version": "0.5.0-rc.2",
   "private": true,
   "description": "Rota das Redes: site estatico (HTML/CSS/JS puro). Este package.json existe so para rodar os testes.",
   "license": "MIT",

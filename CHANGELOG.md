@@ -4,9 +4,17 @@ Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua
 
 ## Em desenvolvimento (branch `claude/evolution`, não publicado)
 
+### 0.5.0-rc.2 — fechamento da beta (01/12/2026)
+Última implementação planejada antes da primeira rodada com a comunidade Café com Redes. Depois dela, funcionalidades congeladas.
+- **Método Fixação Ativa com IA** (exceção pontual ao congelamento, pedida pelo mantenedor): a aba Método passa a ter dois métodos complementares. Bundinha na Cadeira continua igual e abre por padrão. A Fixação Ativa explica o ciclo de 8 passos, a diferença entre reconhecer, memorizar, compreender e aplicar, sessão de estudo x avaliação, os cuidados (erros da IA, dados da empresa, voz e direção), a experiência do autor com o prompt dele e as referências (com DOI). A adaptação com IA é apresentada como prática do autor, sem comprovação própria.
+- **Gerador de prompts** (`js/fixacao.js`): perfil, certificações (opcional), objetivo, assuntos, 5 a 20 perguntas, dificuldade, foco, voz ou texto e tipo de sessão. Roda só no navegador: sem API, sem chave, sem armazenamento e sem envio. Na sessão de avaliação, a IA não corrige, não dá pista nem revela respostas até o fim. Links para ChatGPT, Gemini e Claude só abrem o site.
+- **Formulário oficial** ligado a "Dar minha opinião"; planilha de triagem adaptada às 8 perguntas reais; `tools/formulario-beta.gs` removido.
+- Testes novos: `fixacao.test.js` (500 combinações) e `metodo_test.py` (interface, privacidade, acessibilidade, celular).
+- Pacote `rota-das-redes-beta-0.5.0-rc.2.zip`; o da rc.1 continua reproduzível a partir do commit `a18c1a8`, para voltar atrás.
+
 ### 0.5.0-rc.1 — preparação da beta aberta
 - Selo discreto "beta" ao lado do nome, que leva a **Sobre > Versão beta**: o que é a beta, progresso separado do site oficial, "Dar minha opinião" (só aparece com o endereço do formulário configurado), "Relatar um erro no GitHub" (issue pré-preenchida com versão e navegador, revisável) e "Copiar dados técnicos". Nada é enviado automaticamente. Selo e seção somem sozinhos quando a versão deixa de ser `-rc`/`-beta`.
-- `tools/empacotar-beta.sh`: pacote reprodutível para envio direto a um host estático, com `noindex` e `_headers`; `tools/verificar-links.py` e workflow manual **Links**; `tools/formulario-beta.gs` cria o formulário curto no Google Forms.
+- `tools/empacotar-beta.sh`: pacote reprodutível para envio direto a um host estático, com `noindex` e `_headers`; `tools/verificar-links.py` e workflow manual **Links**; `tools/formulario-beta.gs` criava um formulário curto (removido na rc.2: o formulário oficial foi criado à mão).
 - Documentação: `docs/beta/disponibilizar-beta.md` (Cloudflare Pages, conferência, atualização, volta atrás), `formulario-beta.md` (8 perguntas), `triagem-feedback.md` (classificação e rotina).
 
 ### 0.5.0-rc.1 — versão candidata à beta

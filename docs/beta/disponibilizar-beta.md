@@ -1,4 +1,4 @@
-# Disponibilizar a beta 0.5.0-rc.1 (sem tocar no site oficial)
+# Disponibilizar a beta 0.5.0-rc.2 (sem tocar no site oficial)
 
 Nada aqui foi publicado. A `main` e o site oficial (`https://miqueiaslandim.github.io/rota-das-redes/`)
 continuam como estão. A beta vai para **outro endereço**, gratuito, aberto sem login.
@@ -21,9 +21,9 @@ domínio** do site oficial, e o progresso dos dois se misturaria no navegador. S
 1. **Gere o pacote** (ou use o `.zip` entregue):
    ```bash
    git checkout claude/evolution
-   tools/empacotar-beta.sh https://forms.gle/SEU-LINK   # sem argumento: sai sem o botão do formulário
+   tools/empacotar-beta.sh        # já leva o formulário oficial de js/app.js
    ```
-   Saída: `dist/rota-das-redes-beta-0.5.0-rc.1.zip` (o `index.html` fica na raiz do zip) e a lista de hashes.
+   Saída: `dist/rota-das-redes-beta-0.5.0-rc.2.zip` (o `index.html` fica na raiz do zip) e a lista de hashes.
 2. **Crie uma conta gratuita** em `dash.cloudflare.com` (e-mail e senha; confirme o e-mail). Não precisa de domínio nem de cartão.
 3. No painel: **Workers & Pages > Create application > Get started > Drag and drop your files**.
    (Os nomes dos botões podem mudar; procure "Pages" e "upload"/"drag and drop".)
@@ -38,8 +38,9 @@ domínio** do site oficial, e o progresso dos dois se misturaria no navegador. S
 Numa **janela anônima** no computador e depois no celular:
 
 - [ ] O endereço abre sem pedir login; a página inicial aparece com o selo **beta** ao lado do nome.
-- [ ] Clicar no selo leva a **Sobre > Versão beta 0.5.0-rc.1**; a linha "Versão do site" termina em "(beta)".
-- [ ] **Dar minha opinião** abre o formulário (se configurado); **Relatar um erro no GitHub** abre a página de nova issue com o texto preenchido.
+- [ ] Clicar no selo leva a **Sobre > Versão beta 0.5.0-rc.2**; a linha "Versão do site" termina em "(beta)".
+- [ ] **Dar minha opinião** abre o formulário oficial (sem pedir login); **Relatar um erro no GitHub** abre a página de nova issue com o texto preenchido. Não envie resposta de teste ao formulário real.
+- [ ] Método: as abas **Bundinha na Cadeira** e **Fixação Ativa com IA**; na segunda, preencher o gerador, **Gerar prompt** e **Copiar prompt**.
 - [ ] **Copiar dados técnicos** mostra "Copiado".
 - [ ] Central: abrir um chamado, digitar `show ip interface brief`, voltar à fila. Recarregar a página e continuar o atendimento.
 - [ ] PCAP: **Ver com uma captura de exemplo**.
@@ -57,6 +58,10 @@ Numa **janela anônima** no computador e depois no celular:
 
 No projeto: **Deployments**, no menu "..." da implantação boa, **Rollback to this deployment** e confirme.
 A troca é imediata. O progresso dos participantes não é afetado (fica no navegador de cada um).
+
+Se precisar reenviar a versão anterior do zero, o pacote da rc.1 é reproduzível a partir do commit `a18c1a8`
+(`git checkout a18c1a8 && tools/empacotar-beta.sh`) e sai com o mesmo SHA-256:
+`464509b67e1af4037581d2cdfeb884694676329698fe452729d7785668b0f9c9`.
 
 ## Encerrar a beta
 
