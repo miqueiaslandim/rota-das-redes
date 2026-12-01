@@ -379,6 +379,7 @@
     var ctx = newCtx(cli), pipeAt = line.indexOf('|'), spec = null;
     if (pipeAt >= 0) { spec = line.slice(pipeAt + 1); line = line.slice(0, pipeAt); }
     var tokens = tokenize(line); if (!tokens.length) return { out: '', ctx: ctx };
+    if (tokens[0].s.charAt(0) === '!') return { out: '', ctx: ctx }; /* comentário do IOS (linhas "!" de um running-config colado) */
     ctx.rest = function (at) { return line.slice(at).trim(); };
     var tree = treeFor(cli.mode()), r = walk(tree, tokens, ctx, 0);
     /* no modo config, comandos do exec acessíveis só via 'do'; em modos de interface, 'interface' etc. também valem (IOS permite) */

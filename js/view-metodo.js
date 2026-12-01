@@ -3,6 +3,25 @@
 (function () {
   'use strict';
   window.RR_VIEWS = window.RR_VIEWS || {};
+  var FOCO = 25 * 60, PAUSA = 5 * 60;
+  var TM = { modo: 'foco', resta: FOCO, fim: null, id: null, ui: null };
+  var MODO = { foco: 'Foco: 25 minutos. Celular longe, uma aba só.', pausa: 'Pausa: 5 minutos. Levante, beba água, olhe para longe.' };
+  function fmt(sec) { var m = Math.floor(sec / 60), r = sec % 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r; }
+  function restante() { return TM.fim ? Math.max(0, Math.ceil((TM.fim - Date.now()) / 1000)) : TM.resta; }
+  function visivel() { return TM.ui && document.body.contains(TM.ui.tempo); }
+  function desenhar(montando) { if (!TM.ui || (!montando && !visivel())) return; TM.ui.tempo.textContent = fmt(restante()); TM.ui.modoTxt.textContent = MODO[TM.modo]; TM.ui.bIni.textContent = TM.fim ? 'Pausar' : 'Iniciar'; }
+  function pausar() { if (TM.fim) TM.resta = restante(); TM.fim = null; if (TM.id) { clearInterval(TM.id); TM.id = null; } desenhar(); }
+  function iniciar(ctx) {
+    TM.fim = Date.now() + TM.resta * 1000; desenhar();
+    TM.id = setInterval(function () {
+      if (restante() > 0) { desenhar(); return; }
+      var fimFoco = TM.modo === 'foco'; pausar();
+      TM.modo = fimFoco ? 'pausa' : 'foco'; TM.resta = fimFoco ? PAUSA : FOCO;
+      if (visivel()) TM.ui.aviso.textContent = fimFoco ? 'Foco concluído. Hora da pausa.' : 'Pausa concluída. Volte ao foco.';
+      ctx.toast(fimFoco ? 'Bloco de foco concluído. Pausa de 5 minutos.' : 'Pausa concluída. Volte ao foco.');
+      desenhar();
+    }, 1000);
+  }
   window.RR_VIEWS.metodo = function (ctx) {
     var h = ctx.h;
 
@@ -28,37 +47,15 @@
       ['Domingo', 'Folga. Sem culpa']
     ];
 
-    /* temporizador de foco */
-    var FOCO = 25 * 60, PAUSA = 5 * 60;
-    var st = { modo: 'foco', resta: FOCO, id: null };
-    var tempo = h('div', { class: 'metodo-tempo', role: 'timer', 'aria-label': 'Tempo restante' }, '25:00');
-    var modoTxt = h('p', { class: 'muted metodo-modo' }, 'Foco: 25 minutos. Celular longe, uma aba só.');
+    /* temporizador de foco: o estado fica fora da tela (TM) e o tempo é contado pelo relógio do sistema, então ir a outra aba
+       do site (para estudar) não zera o bloco, e o navegador desacelerar a página em segundo plano não atrasa a contagem */
+    var tempo = h('div', { class: 'metodo-tempo', role: 'timer', 'aria-label': 'Tempo restante' });
+    var modoTxt = h('p', { class: 'muted metodo-modo' });
     var aviso = h('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' }, '');
-    var fmt = function (s) { var m = Math.floor(s / 60), r = s % 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r; };
-    var draw = function () { tempo.textContent = fmt(st.resta); };
-    var parar = function () { if (st.id) { clearInterval(st.id); st.id = null; } bIni.textContent = 'Iniciar'; };
-    var tick = function () {
-      if (!document.body.contains(tempo)) { parar(); return; }
-      st.resta -= 1; draw();
-      if (st.resta <= 0) {
-        parar();
-        if (st.modo === 'foco') {
-          st.modo = 'pausa'; st.resta = PAUSA; modoTxt.textContent = 'Pausa: 5 minutos. Levante, beba água, olhe para longe.';
-          aviso.textContent = 'Foco concluído. Hora da pausa.'; ctx.toast('Bloco de foco concluído. Pausa de 5 minutos.');
-        } else {
-          st.modo = 'foco'; st.resta = FOCO; modoTxt.textContent = 'Foco: 25 minutos. Celular longe, uma aba só.';
-          aviso.textContent = 'Pausa concluída. Volte ao foco.';
-        }
-        draw();
-      }
-    };
-    var bIni = ctx.btn('Iniciar', function () {
-      if (st.id) { parar(); return; }
-      bIni.textContent = 'Pausar'; st.id = setInterval(tick, 1000);
-    }, 'primary');
-    var bZer = ctx.btn('Reiniciar', function () {
-      parar(); st.modo = 'foco'; st.resta = FOCO; modoTxt.textContent = 'Foco: 25 minutos. Celular longe, uma aba só.'; draw();
-    });
+    var bIni = ctx.btn('Iniciar', function () { if (TM.fim) pausar(); else iniciar(ctx); }, 'primary');
+    var bZer = ctx.btn('Reiniciar', function () { pausar(); TM.modo = 'foco'; TM.resta = FOCO; desenhar(true); });
+    TM.ui = { tempo: tempo, modoTxt: modoTxt, aviso: aviso, bIni: bIni };
+    desenhar(true);
 
     return h('div', { class: 'page' }, h('div', { class: 'prose' },
       h('h1', { class: 'page-title' }, 'Método de estudo infalível'),

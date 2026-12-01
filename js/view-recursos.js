@@ -36,6 +36,7 @@
         return true;
       });
       var grid = h('div', { class: 'rgrid' });
+      box.append(h('h2', { class: 'sr-only' }, 'Cursos gratuitos')); /* ordem dos títulos para leitores de tela (h1 → h2 → h3) */
       list.forEach(function (c) {
         var vTag = c.voucher === 'desconto' ? h('span', { class: 'tagc good' }, 'Desconto em prova') : c.voucher === 'nao' ? h('span', { class: 'tagc' }, 'Sem voucher') : h('span', { class: 'tagc warn' }, 'Voucher não confirmado');
         grid.append(h('article', { class: 'rcard' },

@@ -14,6 +14,8 @@
   var SUBNAME = { subnet: 'Subnetting', calc: 'Calculadora', vlsm: 'VLSM', ipv6: 'IPv6', quiz: 'Quiz', tickets: 'Tickets' };
   var TRLEVELS = { 1: [1, 2], 2: [2, 3] };
   var AUTHOR = window.AUTHOR || { name: 'Miqueias Landim', url: 'https://www.linkedin.com/in/miqueias-landim-507817291' };
+  /* versão do site: aparece em Sobre e nos relatos de erro, para saber qual versão a pessoa usava */
+  var VERSAO = '0.5.0-rc.1';
   var LINES = window.LINES, RES = window.RES, QUIZ = window.QUIZ, TICKETS = window.TICKETS, LABS = window.LABS, CMDS = window.CMDS;
 
   /* ---------- utilidades ---------- */
@@ -222,7 +224,17 @@
     nav.replaceChildren.apply(nav, TABS.map(function (t) {
       return h('button', { type: 'button', class: 'tab', 'aria-current': ui.tab === t[0] ? 'page' : null, onClick: function () { go(t[0]); } }, t[1]);
     }));
+    /* em telas estreitas a barra de abas rola na horizontal: mostra a aba atual e indica que há mais abas (borda esmaecida) */
+    var cur = nav.querySelector('[aria-current]');
+    if (cur && nav.scrollWidth > nav.clientWidth) {
+      var nr = nav.getBoundingClientRect(), cr = cur.getBoundingClientRect();
+      var pad = 40; /* fora da borda esmaecida */
+      if (cr.left < nr.left + pad && nav.scrollLeft > 0) nav.scrollLeft -= nr.left + pad - cr.left; else if (cr.right > nr.right - pad) nav.scrollLeft += cr.right - (nr.right - pad);
+    }
+    if (!nav.__edges) { nav.__edges = true; nav.addEventListener('scroll', function () { navEdges(nav); }, { passive: true }); window.addEventListener('resize', function () { navEdges(nav); }); }
+    navEdges(nav);
   }
+  function navEdges(nav) { var max = nav.scrollWidth - nav.clientWidth; nav.classList.toggle('more-l', max > 2 && nav.scrollLeft > 2); nav.classList.toggle('more-r', max > 2 && nav.scrollLeft < max - 2); }
   function render(keepScroll) {
     var y = window.scrollY;
     var view;
@@ -267,7 +279,7 @@
       h('div', null,
         h('p', { class: 'eyebrow' }, 'Gratuito · em português · sem cadastro'),
         h('h1', null, 'Estude redes no seu ritmo.'),
-        h('p', { class: 'lead' }, 'Uma trilha gratuita em quatro linhas, dos fundamentos ao nível especialista: fundamentos, CCNA, ENCOR e CCIE. Com treino de subnetting, quiz com recompensas, laboratórios com diagramas, tickets de troubleshooting, cursos gratuitos e um analisador de capturas. Seu progresso fica salvo neste navegador.'),
+        h('p', { class: 'lead' }, 'Uma trilha gratuita em quatro linhas, dos fundamentos ao nível especialista: fundamentos, CCNA, ENCOR e CCIE. Com treino de subnetting, quiz com recompensas, laboratórios com diagramas, tickets de troubleshooting, uma Central de Operações para atender incidentes numa rede simulada (beta), cursos gratuitos e um analisador de capturas. Seu progresso fica salvo neste navegador.'),
         h('p', { class: 'byline' }, 'Uma iniciativa e ideia de ', h('a', { href: AUTHOR.url, target: '_blank', rel: 'noopener noreferrer' }, AUTHOR.name), ', profissional de redes, para ajudar a comunidade brasileira a crescer.'),
         h('div', { class: 'row cta' }, btn('Fazer o teste de nivelamento', startPlacement, 'primary'), btn('Treinar subnetting', function () { go('treinar', 'subnet'); }))
       ), prog_));
@@ -574,13 +586,16 @@
   }
 
   /* ---------- IPv6 ---------- */
+  /* aceita "endereço/prefixo" nos campos de IPv6 (é como a maioria das pessoas escreve) */
+  function v6Split(v) { var m = /^\s*([^\/\s]*)\s*(?:\/\s*(\d{1,3}))?\s*$/.exec(v || ''); return m ? { addr: m[1], len: m[2] === undefined ? null : +m[2] } : { addr: v, len: null }; }
   function toolIpv6() {
     var wrap = h('div', { class: 'grid2' });
     // 1) abreviar / expandir
     var o1 = h('div', { 'aria-live': 'polite' }), i1 = h('input', { id: 'v6a', class: 'field', type: 'text', spellcheck: 'false', autocomplete: 'off', value: ui.v6a });
     var u1 = function () {
-      ui.v6a = i1.value; var g = Net.v6Parse(i1.value);
-      o1.replaceChildren(g ? h('div', { class: 'stack' }, h('div', null, h('b', null, 'Abreviado'), h('p', { class: 'mono' }, Net.v6Compress(g))), h('div', null, h('b', null, 'Expandido'), h('p', { class: 'mono', style: 'word-break:break-all' }, Net.v6Expand(g))))
+      ui.v6a = i1.value; var sp = v6Split(i1.value), g = Net.v6Parse(sp.addr), pl = sp.len === null ? '' : '/' + sp.len;
+      if (g && sp.len !== null && sp.len > 128) { o1.replaceChildren(h('p', { class: 'err' }, 'O prefixo IPv6 vai de /0 a /128.')); return; }
+      o1.replaceChildren(g ? h('div', { class: 'stack' }, h('div', null, h('b', null, 'Abreviado'), h('p', { class: 'mono' }, Net.v6Compress(g) + pl)), h('div', null, h('b', null, 'Expandido'), h('p', { class: 'mono', style: 'word-break:break-all' }, Net.v6Expand(g) + pl)))
         : h('p', { class: 'err' }, 'Endereço IPv6 inválido. Use grupos de 1 a 4 dígitos hexadecimais e no máximo um "::".'));
     };
     i1.addEventListener('input', u1);
@@ -601,8 +616,10 @@
     var o3 = h('div', { 'aria-live': 'polite' }), i3 = h('input', { id: 'v6p', class: 'field', type: 'text', spellcheck: 'false', autocomplete: 'off', value: ui.v6p });
     var sl = h('select', { id: 'v6l', class: 'field', style: 'max-width:160px' }, [32, 48, 56, 64].map(function (l) { return h('option', { value: String(l), selected: ui.v6len === l }, '/' + l); }));
     var u3 = function () {
-      ui.v6p = i3.value; ui.v6len = +sl.value; var g = Net.v6Parse(i3.value), len = +sl.value;
-      if (!g) { o3.replaceChildren(h('p', { class: 'err' }, 'Endereço IPv6 inválido.')); return; }
+      var sp = v6Split(i3.value);
+      if (sp.len !== null) { if ([32, 48, 56, 64].indexOf(sp.len) < 0) { o3.replaceChildren(h('p', { class: 'err' }, 'Aqui o tamanho do prefixo vem do seletor (/32, /48, /56 ou /64). Apague o "/' + sp.len + '" ou escolha um desses tamanhos.')); return; } sl.value = String(sp.len); }
+      ui.v6p = i3.value; ui.v6len = +sl.value; var g = Net.v6Parse(sp.addr), len = +sl.value;
+      if (!g) { o3.replaceChildren(h('p', { class: 'err' }, 'Endereço IPv6 inválido. Use grupos de 1 a 4 dígitos hexadecimais e no máximo um "::".')); return; }
       var n = Net.v6Network(g, len), subs = len < 64 ? (BigInt(2) ** BigInt(64 - len)).toLocaleString('pt-BR') : '1';
       o3.replaceChildren(h('div', { class: 'stack' }, h('div', null, h('b', null, 'Prefixo de rede'), h('p', { class: 'mono' }, Net.v6Compress(n) + '/' + len)),
         h('div', null, h('b', null, 'Sub-redes /64 dentro dele'), h('p', null, subs))));
@@ -998,7 +1015,7 @@
         h('li', null, 'A Linha 4 é orientação geral de estudo. O blueprint oficial do laboratório CCIE é a fonte de verdade e muda com o tempo.')),
       h('h2', null, 'Encontrou um erro?'),
       h('p', null, 'Redes é uma área em que um detalhe errado vira incidente. Se achar uma imprecisão em pergunta, laboratório ou comando, avise pelo canal onde você encontrou este projeto ou abra uma ', h('a', { href: 'https://github.com/miqueiaslandim/rota-das-redes/issues', target: '_blank', rel: 'noopener noreferrer' }, 'issue no GitHub'), '. Na Central de Operações, o botão "Reportar problema" monta o texto com o contexto do chamado para você revisar; nada é enviado automaticamente. Correções são bem-vindas e entram na próxima revisão.'),
-      h('p', { class: 'muted' }, 'Última revisão do conteúdo: 30/11/2026.'),
+      h('p', { class: 'muted', id: 'versao' }, 'Versão do site: ' + VERSAO + ' (candidata à beta). Última revisão do conteúdo: 30/11/2026.'),
       btn('Apagar meu progresso neste navegador', function () {
         if (!window.__confirmReset) { window.__confirmReset = true; this.textContent = 'Clique de novo para confirmar'; var b = this; setTimeout(function () { window.__confirmReset = false; b.textContent = 'Apagar meu progresso neste navegador'; }, 4000); return; }
         window.__confirmReset = false; var r = store.reset(S); pstatus = r.status; if (!r.ok) { toast(r.error); return; } try { if (window.RR_VIEWS && window.RR_VIEWS.noc && window.RR_VIEWS.noc.clearSaved) window.RR_VIEWS.noc.clearSaved(); } catch (e) { /* nada */ } Game.ensure(S); ui.open = null; toast('Progresso apagado. Uma cópia ficou guardada em Meu progresso.'); render(false);
@@ -1007,7 +1024,7 @@
 
   function viewCtx() {
     return { h: h, btn: btn, copyBtn: copyBtn, codeBlock: codeBlock, pct: pct, go: go, award: award, toast: toast, confetti: confetti, sfx: sfx, save: save,
-      state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, AUTHOR: AUTHOR };
+      state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, AUTHOR: AUTHOR, VERSAO: VERSAO };
   }
   function extView(name) { return function () { var v = window.RR_VIEWS && window.RR_VIEWS[name]; return v ? v(viewCtx()) : h('div', { class: 'page' }, h('p', null, 'Esta seção não carregou. Recarregue a página.')); }; }
   var VIEWS = { trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, noc: extView('noc'), recursos: extView('recursos'), comandos: viewComandos, pcap: extView('pcap'), metodo: extView('metodo'), sobre: viewSobre };

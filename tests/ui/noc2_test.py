@@ -115,6 +115,8 @@ with sync_playwright() as p:
     pg.fill('#fb-desc', 'Saída de teste para o relato.')
     prev = pg.input_value('#fb-prev'); href = pg.get_attribute('dialog a', 'href')
     ok('relato: prévia com descrição e contexto do chamado', 'Saída de teste para o relato.' in prev and 'INC-4821' in prev and 'R2-WAN' in prev)
+    import re as _re
+    ok('relato: informa a versão do site', _re.search(r'Versão do site: \d+\.\d+\.\d+', prev) is not None, prev[-200:])
     ok('relato: anotações do aluno não vão para o texto', 'suspeita de MTU' not in prev)
     ok('relato: link do GitHub pré-preenchido', href.startswith('https://github.com/miqueiaslandim/rota-das-redes/issues/new?title=') and '&body=' in href)
     pg.uncheck('#fb-ctx'); ok('relato: contexto pode ser retirado', 'INC-4821' not in pg.input_value('#fb-prev'))
@@ -146,9 +148,21 @@ with sync_playwright() as p:
     ok('avaliação: fila registra a avaliação', 'Avaliado 1x' in pg.locator('.noc-q').nth(2).inner_text())
     ok('modo escolhido é lembrado', pg.get_attribute('.noc-modes button:has-text("Avaliação às cegas")', 'aria-pressed') == 'true')
 
+    # ---------- colar um bloco de configuração executa linha a linha ----------
+    pg.click('.noc-modes button:has-text("Treino")'); pg.click('.noc-q >> nth=1 >> button:has-text("Atender")'); pg.wait_for_selector('#noc-cmd')
+    pg.click('.noc-devs button:has-text("SW-CORE")'); n0 = pg.locator('.term-out .tblock').count()
+    pg.evaluate("""() => { const i = document.getElementById('noc-cmd'), dt = new DataTransfer();
+      dt.setData('text/plain', 'enable\\nconfigure terminal\\ninterface gi0/2\\n switchport trunk allowed vlan add 20\\n!\\nend\\nshow interfaces trunk');
+      i.focus(); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""")
+    blocks = pg.locator('.term-out .tblock').all_inner_texts()[n0:]
+    ok('colar: cada linha vira um comando (6 linhas executadas)', len(blocks) == 6, len(blocks))
+    ok('colar: sem erro e "!" tratado como comentário', not any('% Invalid' in x for x in blocks), blocks)
+    ok('colar: a última linha sem quebra fica digitada', pg.input_value('#noc-cmd') == 'show interfaces trunk' and prompt(pg) == 'SW-CORE#', (pg.input_value('#noc-cmd'), prompt(pg)))
+    pg.press('#noc-cmd', 'Enter'); ok('colar: a correção colada vale', '10,20,30' in last_block(pg).inner_text())
+    pg.click('button:has-text("← Fila de chamados")')
+
     # ---------- apagar progresso apaga atendimentos em andamento ----------
-    pg.click('.noc-modes button:has-text("Treino")')
-    ok('antes de apagar: atendimento em andamento existe', pg.locator('.noc-inprog').count() == 1)
+    ok('antes de apagar: atendimentos em andamento existem', pg.locator('.noc-inprog').count() == 2)
     pg.evaluate("location.hash='#sobre'"); pg.wait_for_selector("text=Apagar meu progresso neste navegador")
     pg.click("text=Apagar meu progresso neste navegador"); pg.click("text=Clique de novo para confirmar"); pg.wait_for_timeout(300)
     go_noc(pg); ok('apagar progresso também apaga atendimentos em andamento', pg.locator('.noc-inprog').count() == 0)
@@ -165,6 +179,12 @@ with sync_playwright() as p:
         cmd(pg, 'ping 10.20.20.1'); ok('celular (%s): comando funciona com o terminal expandido' % theme, 'Destination Host Unreachable' in last_block(pg).inner_text())
         pg.keyboard.press('Escape')
         sw = pg.evaluate('document.documentElement.scrollWidth'); ok('celular (%s): sem rolagem horizontal' % theme, sw <= 391, str(sw))
+        # barra de abas: a aba atual fica visível e a borda indica abas escondidas
+        vis = []
+        for tab in ['sobre', 'pcap', 'noc', 'trilha']:
+            pg.evaluate("location.hash='#%s'" % tab); pg.wait_for_timeout(250)
+            vis.append(pg.evaluate("() => { const n = document.querySelector('#tabs'), c = n.querySelector('[aria-current]'), a = n.getBoundingClientRect(), b = c.getBoundingClientRect(); return b.left >= a.left - 1 && b.right <= a.right + 1 && (n.classList.contains('more-l') || n.classList.contains('more-r')); }"))
+        ok('celular (%s): aba atual visível na barra e indicação de mais abas' % theme, all(vis), str(vis))
         run_axe(pg, 'celular %s' % theme)
         if errs: ok('sem erros de página (celular)', False, errs)
         c2.close()

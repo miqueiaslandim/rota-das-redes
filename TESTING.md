@@ -12,6 +12,8 @@ pip install playwright scapy && playwright install chromium
 python3 tests/run-ui.py     # 10 arquivos de interface (usa RR_URL, RR_BROWSER, RR_CHROME_PATH)
 ```
 
+Quando um arquivo de interface falha, o `run-ui.py` lista **todas** as verificações que falharam (linhas `>>`) e depois as últimas 30 linhas da saída.
+
 Variáveis do `run-ui.py`: `RR_URL` (padrão: o `index.html` local, via `file://`; o CI usa `http://127.0.0.1:8000/index.html`), `RR_BROWSER` (`chromium`, `firefox` ou `webkit`) e `RR_CHROME_PATH` (para usar um Chrome já instalado).
 
 ## O que cada grupo cobre

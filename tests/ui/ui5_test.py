@@ -23,6 +23,10 @@ with sync_playwright() as p:
         pg.click('button:has-text("Pausar")'); pg.wait_for_timeout(1500); v2=pg.inner_text('.metodo-tempo'); pg.wait_for_timeout(1200)
         ok(f'{t} pausa congela', pg.inner_text('.metodo-tempo')==v2)
         pg.click('button:has-text("Reiniciar")'); ok(f'{t} reinicia', pg.inner_text('.metodo-tempo')=='25:00')
+        # o bloco de foco continua contando enquanto a pessoa estuda em outra aba do site
+        pg.click('button:has-text("Iniciar")'); pg.evaluate("location.hash='#trilha'"); pg.wait_for_timeout(2300); pg.evaluate("location.hash='#metodo'"); pg.wait_for_selector('.metodo-tempo')
+        v3 = pg.inner_text('.metodo-tempo'); ok(f'{t} timer continua ao trocar de aba', v3 in ('24:58', '24:57', '24:56') and pg.locator('.metodo-timer button:has-text("Pausar")').count() == 1, v3)
+        pg.click('button:has-text("Reiniciar")'); ok(f'{t} reinicia depois de trocar de aba', pg.inner_text('.metodo-tempo')=='25:00' and pg.locator('.metodo-timer button:text-is("Iniciar")').count() == 1)
         pg.goto(U); pg.wait_for_selector('.hero h1')
         ok(f'{t} título sóbrio', pg.inner_text('.hero h1')=='Estude redes no seu ritmo.')
         ok(f'{t} sem erros', not errs, errs)

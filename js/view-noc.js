@@ -256,6 +256,18 @@
       function font(dlt) { P.font = Math.min(20, Math.max(11, P.font + dlt)); el.style.setProperty('--term-font', P.font + 'px'); savePrefs(); }
       /* altura escolhida pela alça de redimensionamento fica lembrada */
       if (W.ResizeObserver) { var rzT = null, lastH = null; new W.ResizeObserver(function () { if (M.max === 'term') return; var hh = Math.round(screen.getBoundingClientRect().height); if (lastH === null) { lastH = hh; return; } if (Math.abs(hh - lastH) < 4) return; lastH = hh; clearTimeout(rzT); rzT = setTimeout(function () { P.h = hh; savePrefs(); }, 300); }).observe(screen); }
+      /* colar várias linhas (um bloco de configuração, por exemplo) executa linha a linha, como num console real;
+         a última linha sem quebra fica digitada esperando Enter */
+      input.addEventListener('paste', function (ev) {
+        var cd = ev.clipboardData || W.clipboardData, t = cd && cd.getData('text');
+        if (!t || !/[\r\n]/.test(t)) return;
+        ev.preventDefault();
+        var a = input.selectionStart == null ? input.value.length : input.selectionStart, z = input.selectionEnd == null ? a : input.selectionEnd;
+        var lines = (input.value.slice(0, a) + t + input.value.slice(z)).split(/\r\n|\r|\n/), rest = lines.pop();
+        if (lines.length > 60) { ctx.toast('Colagem limitada às primeiras 60 linhas.'); lines = lines.slice(0, 60); rest = ''; }
+        lines.forEach(function (l) { exec(l); });
+        input.value = rest; input.focus();
+      });
       input.addEventListener('keydown', function (ev) {
         var c = s.cli(M.dev), hs = M.hist[M.dev] = M.hist[M.dev] || { i: -1 };
         if (ev.key === '?' && s.lab.devices[M.dev].kind !== 'host') { ev.preventDefault(); var v = input.value; exec(v + '?', true); input.value = v; return; }
@@ -534,9 +546,9 @@
         var tt = TIPOS.filter(function (x) { return x[0] === tipo; })[0][1].replace(/ \(.*\)$/, ''), L = ['**Tipo:** ' + tt, '', '**Descrição**', desc.value.trim() || '(escreva aqui o que aconteceu ou a sugestão)'];
         if (M.sess && cbCtx.checked) {
           var s = M.sess, cmds = s.log.filter(function (e) { return e.kind === 'cmd' && e.dev === M.dev; }).slice(-5);
-          L.push('', '**Contexto** (gerado pela Central; revise antes de enviar)', '- Chamado: ' + s.def.chamado.id + ' (' + s.def.id + '), modo ' + s.mode, '- Versão da simulação: ' + SESS.ENGINE, '- Equipamento selecionado: ' + s.devLabel(M.dev));
+          L.push('', '**Contexto** (gerado pela Central; revise antes de enviar)', '- Chamado: ' + s.def.chamado.id + ' (' + s.def.id + '), modo ' + s.mode, '- Versão do site: ' + (ctx.VERSAO || '?') + ' · simulação ' + SESS.ENGINE, '- Equipamento selecionado: ' + s.devLabel(M.dev));
           if (cmds.length) L.push('- Últimos comandos neste equipamento:', '```', cmds.map(function (e) { return e.prompt + e.line + (e.out ? '\n' + e.out : ''); }).join('\n'), '```');
-        } else L.push('', '- Versão da simulação: ' + SESS.ENGINE);
+        } else L.push('', '- Versão do site: ' + (ctx.VERSAO || '?') + ' · simulação ' + SESS.ENGINE);
         if (cbNav.checked) L.push('- Navegador: ' + (navigator.userAgent || '?') + ' · tela ' + W.innerWidth + '×' + W.innerHeight);
         return L.join('\n');
       }

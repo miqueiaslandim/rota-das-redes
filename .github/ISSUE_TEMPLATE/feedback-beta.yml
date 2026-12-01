@@ -1,0 +1,79 @@
+name: Feedback da beta
+description: Conte como foi testar a Rota das Redes (respostas públicas; não use nome nem dados da sua empresa)
+title: "[Beta] Feedback: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por testar. **Esta issue é pública.** Não escreva seu nome, e-mail nem dados da sua empresa.
+        Se preferir responder de forma privada, use o formulário enviado junto com o convite.
+  - type: checkboxes
+    id: consentimento
+    attributes:
+      label: Consentimento
+      options:
+        - label: Concordo que estas respostas sejam usadas, sem identificação, para melhorar o projeto.
+          required: true
+  - type: dropdown
+    id: perfil
+    attributes:
+      label: Perfil
+      options:
+        - Estudante sem experiência profissional
+        - Analista de redes júnior
+        - Analista de redes experiente
+        - Professor(a)
+        - Outro
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do site
+      description: Aparece em Sobre ("Versão do site").
+      placeholder: 0.5.0-rc.1
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Antes de explorar, para que você achou que o site serve?
+  - type: dropdown
+    id: chamado
+    attributes:
+      label: Chamado atendido na Central
+      options:
+        - INC-4821 (filial sem ERP) — treino
+        - INC-4821 (filial sem ERP) — avaliação às cegas
+        - INC-5530 (Financeiro do 2º andar) — treino
+        - INC-5530 (Financeiro do 2º andar) — avaliação às cegas
+        - INC-6114 (portal do parceiro) — treino
+        - INC-6114 (portal do parceiro) — avaliação às cegas
+        - Não atendi nenhum
+  - type: input
+    id: relatorio
+    attributes:
+      label: Do relatório da Central
+      description: Nota, quadrante, dicas usadas e tipo de correção.
+  - type: textarea
+    id: causa
+    attributes:
+      label: Qual era a causa e qual evidência mostrou isso?
+  - type: textarea
+    id: validacao
+    attributes:
+      label: Como você confirmou que o serviço voltou?
+  - type: textarea
+    id: erros
+    attributes:
+      label: O que você errou ou faria diferente depois de ler o relatório?
+  - type: dropdown
+    id: dicas
+    attributes:
+      label: "Consegui investigar sem depender das dicas (1 = discordo totalmente, 5 = concordo totalmente)"
+      options: ["1", "2", "3", "4", "5"]
+  - type: dropdown
+    id: fidelidade
+    attributes:
+      label: "As saídas e o comportamento pareceram fiéis ao IOS (1 a 5)"
+      options: ["1", "2", "3", "4", "5", "Não sei"]
+  - type: textarea
+    id: problemas
+    attributes:
+      label: Erros encontrados e sugestões

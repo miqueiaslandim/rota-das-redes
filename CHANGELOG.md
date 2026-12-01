@@ -4,6 +4,17 @@ Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua
 
 ## Em desenvolvimento (branch `claude/evolution`, não publicado)
 
+### 0.5.0-rc.1 — versão candidata à beta
+- Versão visível em Sobre e nos relatos de erro da Central (`0.5.0-rc.1`).
+- Página inicial cita a Central de Operações (beta).
+- Corrigido: no celular, a barra de abas escondia a aba atual e não indicava que havia mais abas.
+- Corrigido: o cronômetro do Método zerava ao ir para outra aba do site e atrasava com a página em segundo plano.
+- Corrigido: os campos de IPv6 recusavam "endereço/prefixo"; o de prefixo agora explica que o tamanho vem do seletor.
+- Corrigido: colar várias linhas no terminal da Central juntava tudo numa linha; agora cada linha vira um comando. Linhas `!` são comentário, como no IOS.
+- Acessibilidade: ordem dos títulos na aba Recursos.
+- Testes: a falha intermitente "do Firefox" foi explicada (não dependia de navegador) e o teste passou a conferir a regra exata; `run-ui.py` lista todas as verificações que falharam. Novos testes para o cronômetro, a barra de abas, colar no terminal e o cenário determinístico do bônus de estação.
+- Documentação da beta em `docs/beta/`: pendências bloqueantes e não bloqueantes, relatório de testes, guia de validação em CML/EVE-NG/GNS3, protocolo de avaliação educacional com instrumentos (pré/pós-teste, tarefas de transferência, ficha de observação, gabarito), roteiro para participantes, formulário de feedback, publicação e volta atrás, configurações do GitHub. Modelo de issue "Feedback da beta".
+
 ### Fase 4.1 — Consolidação da Central de Operações
 - **Retomada:** o atendimento em andamento é salvo no navegador (registro de ações reproduzido de forma determinística) e continua de onde parou depois de recarregar ou fechar a página. Aviso quando a versão mudou, quando a reprodução diverge ou quando o registro é inválido; pausa após 30 min sem interação; "Apagar meu progresso" apaga também os atendimentos.
 - **Terminal:** expandir (Esc para sair), altura ajustável, tamanho da letra, histórico refeito na retomada; no treino, dicas para comando privilegiado sem `enable` e comando de rede no host Linux.
