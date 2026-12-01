@@ -18,7 +18,7 @@ window.CURSOS = [
     voucher: 'desconto', voucherTxt: 'Existe um processo oficial de pedido de desconto em exame Cisco pelo próprio NetAcad. Regras e percentual variam conforme o curso e a época: confira no portal. Não é voucher gratuito.',
     desc: 'Cursos oficiais de redes, segurança, programação e mais, no seu ritmo, com atividades no Packet Tracer. É a porta de entrada do Packet Tracer gratuito.',
     note: 'No Brasil, a ABRedes é parceira do programa e faz aulas ao vivo de apresentação.',
-    links: [['NetAcad', 'https://www.netacad.com'], ['Skills for All (cursos gratuitos, versão simplificada)', 'https://www.skillsforall.com']] },
+    links: [['NetAcad', 'https://www.netacad.com'], ['Cursos de redes no NetAcad (o antigo Skills for All foi incorporado em 2024)', 'https://www.netacad.com/networking']] },
   { id: 'encor-gratis', name: "ENCOR gratuito: Networking Academy + vídeos no YouTube", by: "Cisco · Jeremy's IT Lab · David Bombal", cost: 'Gratuito (conteúdo). A prova ENCOR é paga.', ok: true,
     cert: 'A Networking Academy costuma emitir certificado de conclusão: confira no curso. A certificação Cisco só vem com a prova.',
     voucher: 'nao-confirmado', voucherTxt: 'Não confirmei voucher gratuito para o ENCOR. O NetAcad tem um processo oficial de pedido de desconto em exame; confira as regras no portal.',
@@ -68,7 +68,7 @@ window.CANAIS = {
     { name: 'Bóson Treinamentos: Curso de Redes', desc: 'Curso de redes do básico ao avançado, em playlist.', note: 'A playlist tem alguns anos. Confira a data dos vídeos.', url: 'https://www.youtube.com/playlist?list=PLucm8g_ezqNpGh95n-OdEk06ity7YYfvU', ok: true, tag: 'Fundamentos' },
     { name: 'Simplificando Redes: do zero ao domínio técnico', desc: 'Playlist para entender como a internet funciona, sem decoreba.', note: '', url: 'https://www.youtube.com/playlist?list=PLigQ9zMmlIqJk-c92NnMWLEJnma-1n6mF', ok: true, tag: 'Fundamentos' },
     { name: 'Prof. Luiz Arthur Feitosa dos Santos', desc: 'Redes de computadores, sistemas operacionais e cibersegurança, em aulas de professor universitário.', note: '', url: 'https://www.youtube.com/channel/UCZ8CxnmDckt4tbIbLAC0rag', ok: true, tag: 'Academia' },
-    { name: 'DlteC: blog gratuito', desc: 'Escola especializada em Cisco. Os cursos são pagos, mas o blog tem artigos e vídeos curtos de VLAN, roteamento e Packet Tracer.', note: 'É uma empresa de treinamento: o conteúdo gratuito convive com oferta comercial.', url: 'https://www.dltec.com.br/blog', ok: true, tag: 'Cisco' },
+    { name: 'DlteC: canal no YouTube', desc: 'Escola especializada em Cisco. Os cursos são pagos, mas o canal oficial tem vídeos gratuitos.', note: 'É uma empresa de treinamento: o conteúdo gratuito convive com oferta comercial. O antigo blog saiu do ar.', url: 'https://www.youtube.com/@DLTECdobrasil', ok: true, tag: 'Cisco' },
     { name: 'NIC.br: cursos e notícias de redes', desc: 'Divulga os cursos gratuitos e as turmas abertas.', note: '', url: 'https://www.nic.br/noticia/na-midia/curso-gratuito-ccnav7-enterprise-networking-security-and-automation-parceria-nic-br-e-cisco-a-distancia/', ok: true, tag: 'Cursos' }
   ],
   brMore: { text: 'Outros nomes brasileiros citados no Guia de Redes, uma lista mantida pela comunidade (não conferi esses canais um a um): Hardware Redes Brasil.', url: 'https://github.com/arthurspk/guiaderedes', label: 'Abrir o Guia de Redes' },
