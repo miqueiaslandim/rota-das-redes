@@ -16,6 +16,12 @@
   var AUTHOR = window.AUTHOR || { name: 'Miqueias Landim', url: 'https://www.linkedin.com/in/miqueias-landim-507817291' };
   /* versão do site: aparece em Sobre e nos relatos de erro, para saber qual versão a pessoa usava */
   var VERSAO = '0.5.0-rc.1';
+  /* canal: versão de teste (0.5.0-rc.1, 0.6.0-beta.2...) mostra o selo discreto "beta" no topo e a seção "Versão beta" em Sobre.
+     Ao promover para versão final (ex.: 0.5.0), selo e seção somem sozinhos: não há outra chave para lembrar */
+  var CANAL = /-(rc|beta)\b/.test(VERSAO) ? 'beta' : 'oficial';
+  /* endereço do formulário de opinião da beta (Google Forms, Tally...). Vazio: o botão não aparece (nenhum link quebrado) */
+  var FORMULARIO_BETA = '';
+  var REPO = 'https://github.com/miqueiaslandim/rota-das-redes';
   var LINES = window.LINES, RES = window.RES, QUIZ = window.QUIZ, TICKETS = window.TICKETS, LABS = window.LABS, CMDS = window.CMDS;
 
   /* ---------- utilidades ---------- */
@@ -246,7 +252,7 @@
         h('p', { class: 'muted' }, String(err && err.message || err)), btn('Recarregar', function () { location.reload(); }, 'primary')));
     }
     $('#app').replaceChildren(view);
-    renderNav(); renderXp();
+    renderNav(); renderXp(); betaTag();
     if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
     if (ui.scrollTo) { var tg = document.getElementById(ui.scrollTo); ui.scrollTo = null; if (tg) tg.scrollIntoView({ block: 'start' }); }
   }
@@ -989,11 +995,36 @@
     pstatus = r.status; Game.ensure(S); syncStations(); renderXp(); toast(mode === 'merge' ? 'Progresso combinado.' : 'Progresso restaurado.'); render(true);
   }
 
+  /* ---------- beta: selo discreto e seção de opinião/relato (nada é enviado sem a pessoa agir) ---------- */
+  function betaTag() {
+    if (CANAL !== 'beta' || document.querySelector('.beta-tag')) return;
+    var brand = document.querySelector('.topbar .brand'); if (!brand) return;
+    brand.after(h('a', { class: 'beta-tag', href: '#sobre', title: 'Versão beta ' + VERSAO + ': dar opinião ou relatar um erro', 'aria-label': 'Versão beta ' + VERSAO + '. Dar opinião ou relatar um erro',
+      onClick: function (e) { e.preventDefault(); ui.scrollTo = 'beta'; go('sobre'); } }, 'beta'));
+  }
+  function dadosTecnicos() {
+    return 'Rota das Redes ' + VERSAO + ' (' + CANAL + ') · aba: ' + ui.tab + ' · tela: ' + window.innerWidth + 'x' + window.innerHeight + ' · navegador: ' + navigator.userAgent;
+  }
+  function betaSection() {
+    var corpo = ['**O que aconteceu**', '', '', '**O que eu esperava**', '', '', '**Passos para repetir** (aba, chamado, comandos)', '', '',
+      '**Dados técnicos** (gerados pela página; revise antes de enviar)', '- ' + dadosTecnicos()].join('\n');
+    var issue = REPO + '/issues/new?title=' + encodeURIComponent('[Beta] ') + '&body=' + encodeURIComponent(corpo);
+    return h('section', { class: 'card beta-box', id: 'beta', 'aria-labelledby': 'beta-h' },
+      h('h2', { id: 'beta-h' }, 'Versão beta ' + VERSAO),
+      h('p', null, 'Esta é uma versão de teste, aberta à comunidade antes de virar a versão oficial. Pode ter erros. O endereço da beta é separado do site oficial: o progresso de um não aparece no outro (para levar, use Baixar e Restaurar em "Meu progresso", abaixo).'),
+      h('p', null, 'Sua opinião ajuda a decidir o que fica e o que muda.' + (FORMULARIO_BETA ? ' O formulário leva uns 3 minutos e não pede nome nem e-mail.' : '')),
+      h('p', { class: 'beta-actions' },
+        FORMULARIO_BETA ? h('a', { class: 'btn primary', href: FORMULARIO_BETA, target: '_blank', rel: 'noopener noreferrer' }, 'Dar minha opinião') : null,
+        h('a', { class: 'btn', href: issue, target: '_blank', rel: 'noopener noreferrer' }, 'Relatar um erro no GitHub'),
+        (function () { var c = h('button', { type: 'button', class: 'btn' }, 'Copiar dados técnicos'); c.addEventListener('click', function () { doCopy(dadosTecnicos(), c, 'Copiar dados técnicos'); }); return c; })()),
+      h('p', { class: 'muted' }, 'Sem conta no GitHub? ' + (FORMULARIO_BETA ? 'Use o formulário (há um campo para erros) ou mande' : 'Mande') + ' no grupo onde você recebeu o link, colando os dados técnicos copiados. Na Central de Operações, o botão "Reportar problema" monta o relato com o contexto do chamado. Nada é enviado automaticamente.'));
+  }
   function viewSobre() {
     var link = function (r) { return h('li', null, h('a', { href: r.u, target: '_blank', rel: 'noopener noreferrer' }, r.t)); };
     return h('div', { class: 'page' }, h('div', { class: 'prose' },
       h('h1', { class: 'page-title' }, 'Sobre a Rota das Redes'),
       h('p', { class: 'lead' }, 'Um mapa de estudos de redes, gratuito e em português, para quem quer sair do zero e chegar ao nível de especialista sem pagar por isso.'),
+      CANAL === 'beta' ? betaSection() : null,
       h('h2', null, 'Quem teve a ideia'),
       h('p', null, 'A Rota das Redes é uma iniciativa e ideia de ', h('a', { href: AUTHOR.url, target: '_blank', rel: 'noopener noreferrer' }, AUTHOR.name), ', ' + (AUTHOR.role || 'profissional de redes') + '. A motivação é simples: ajudar a comunidade brasileira de redes a estudar de forma efetiva, do iniciante ao avançado, sem pagar por isso.'),
       h('p', null, 'O projeto foi construído com a ajuda do Claude, da Anthropic. A ideia, a direção e a curadoria do que entra aqui são do Miqueias.'),
@@ -1015,7 +1046,7 @@
         h('li', null, 'A Linha 4 é orientação geral de estudo. O blueprint oficial do laboratório CCIE é a fonte de verdade e muda com o tempo.')),
       h('h2', null, 'Encontrou um erro?'),
       h('p', null, 'Redes é uma área em que um detalhe errado vira incidente. Se achar uma imprecisão em pergunta, laboratório ou comando, avise pelo canal onde você encontrou este projeto ou abra uma ', h('a', { href: 'https://github.com/miqueiaslandim/rota-das-redes/issues', target: '_blank', rel: 'noopener noreferrer' }, 'issue no GitHub'), '. Na Central de Operações, o botão "Reportar problema" monta o texto com o contexto do chamado para você revisar; nada é enviado automaticamente. Correções são bem-vindas e entram na próxima revisão.'),
-      h('p', { class: 'muted', id: 'versao' }, 'Versão do site: ' + VERSAO + ' (candidata à beta). Última revisão do conteúdo: 30/11/2026.'),
+      h('p', { class: 'muted', id: 'versao' }, 'Versão do site: ' + VERSAO + (CANAL === 'beta' ? ' (beta)' : '') + '. Última revisão do conteúdo: 30/11/2026.'),
       btn('Apagar meu progresso neste navegador', function () {
         if (!window.__confirmReset) { window.__confirmReset = true; this.textContent = 'Clique de novo para confirmar'; var b = this; setTimeout(function () { window.__confirmReset = false; b.textContent = 'Apagar meu progresso neste navegador'; }, 4000); return; }
         window.__confirmReset = false; var r = store.reset(S); pstatus = r.status; if (!r.ok) { toast(r.error); return; } try { if (window.RR_VIEWS && window.RR_VIEWS.noc && window.RR_VIEWS.noc.clearSaved) window.RR_VIEWS.noc.clearSaved(); } catch (e) { /* nada */ } Game.ensure(S); ui.open = null; toast('Progresso apagado. Uma cópia ficou guardada em Meu progresso.'); render(false);

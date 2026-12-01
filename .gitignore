@@ -4,3 +4,4 @@ node_modules/
 tests/.out/
 tests/fixtures/pcap-scenarios/saudavel.*
 __pycache__/
+dist/

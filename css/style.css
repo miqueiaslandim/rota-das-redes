@@ -69,6 +69,12 @@ a { color: inherit; text-underline-offset: 3px; }
 .topbar-in { max-width: 1080px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 20px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex: none; }
 .mark { color: var(--ink); }
+/* selo discreto da versão beta (ao lado da marca) */
+.beta-tag { flex: none; margin-left: -12px; font-family: var(--font-mono); font-size: 0.68rem; font-weight: 500; line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 7px; text-decoration: none; }
+.beta-tag:hover { color: var(--ink); border-color: var(--muted); }
+.beta-box { scroll-margin-top: 120px; }
+.beta-box > * + * { margin-top: 10px; }
+.beta-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .brand-name { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; font-variation-settings: "wdth" 112; font-size: 1.05rem; letter-spacing: -0.01em; white-space: nowrap; }
 .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-left: auto; min-width: 0; }
 .tabs::-webkit-scrollbar { display: none; }

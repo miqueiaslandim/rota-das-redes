@@ -4,6 +4,11 @@ Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua
 
 ## Em desenvolvimento (branch `claude/evolution`, não publicado)
 
+### 0.5.0-rc.1 — preparação da beta aberta
+- Selo discreto "beta" ao lado do nome, que leva a **Sobre > Versão beta**: o que é a beta, progresso separado do site oficial, "Dar minha opinião" (só aparece com o endereço do formulário configurado), "Relatar um erro no GitHub" (issue pré-preenchida com versão e navegador, revisável) e "Copiar dados técnicos". Nada é enviado automaticamente. Selo e seção somem sozinhos quando a versão deixa de ser `-rc`/`-beta`.
+- `tools/empacotar-beta.sh`: pacote reprodutível para envio direto a um host estático, com `noindex` e `_headers`; `tools/verificar-links.py` e workflow manual **Links**; `tools/formulario-beta.gs` cria o formulário curto no Google Forms.
+- Documentação: `docs/beta/disponibilizar-beta.md` (Cloudflare Pages, conferência, atualização, volta atrás), `formulario-beta.md` (8 perguntas), `triagem-feedback.md` (classificação e rotina).
+
 ### 0.5.0-rc.1 — versão candidata à beta
 - Versão visível em Sobre e nos relatos de erro da Central (`0.5.0-rc.1`).
 - Página inicial cita a Central de Operações (beta).

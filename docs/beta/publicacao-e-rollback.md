@@ -4,6 +4,8 @@ Nada aqui foi executado. A `main` continua em `d26cf7a` e só muda com a sua apr
 
 ## 1. Estratégia em duas fases
 
+> **Atualização (beta aberta na comunidade):** o endereço separado agora é um projeto gratuito no Cloudflare Pages, enviado como pacote pronto, sem tocar na `main`. Passo a passo, conferência e volta atrás em [disponibilizar-beta.md](disponibilizar-beta.md). O texto abaixo continua valendo para a promoção da beta ao site oficial (fase B).
+
 ### Fase A — beta fechada (recomendada agora)
 
 - **Onde:** na prévia interativa (o artefato que já espelha a versão candidata), compartilhada **só com os participantes**. Produção (`main`, GitHub Pages) fica intocada.

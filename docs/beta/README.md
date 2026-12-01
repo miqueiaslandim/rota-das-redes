@@ -16,7 +16,10 @@ O objetivo desta etapa não é construir mais: é descobrir se o que foi constru
 | Avaliação educacional com usuários (moderador) | [avaliacao-educacional.md](avaliacao-educacional.md) |
 | Instrumentos: pré/pós-teste, transferência, ficha, gabarito | [`instrumentos/`](instrumentos/) |
 | Roteiro para quem vai testar | [roteiro-participante.md](roteiro-participante.md) |
-| Formulário de feedback | [formulario-feedback.md](formulario-feedback.md) e o modelo de issue "Feedback da beta" |
+| **Colocar a beta no ar** (endereço separado, conferência, atualização, volta atrás) | [disponibilizar-beta.md](disponibilizar-beta.md) |
+| Formulário curto da beta aberta (8 perguntas, ~3 min) | [formulario-beta.md](formulario-beta.md) e `tools/formulario-beta.gs` |
+| Organizar e classificar o que chegar | [triagem-feedback.md](triagem-feedback.md) |
+| Formulário longo (sessões guiadas) | [formulario-feedback.md](formulario-feedback.md) e o modelo de issue "Feedback da beta" |
 
 ## O que mudou em relação à consolidação (`7957b4e`)
 

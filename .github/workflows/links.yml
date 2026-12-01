@@ -1,0 +1,27 @@
+# Verificação de links externos, só quando acionada à mão (Actions > Links > Run workflow).
+# Não roda em push: sites externos oscilam e não devem deixar os testes vermelhos.
+name: Links
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: Verificar links externos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verificar
+        run: python tools/verificar-links.py --saida links.md
+      - name: Relatório
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-links
+          path: links.md

@@ -1,0 +1,118 @@
+"""Identificação da versão beta e caminhos de opinião/relato.
+
+Verifica:
+  - selo "beta" único, ao lado da marca, sem empurrar a navegação nem criar rolagem lateral (320, 375 e 1280 px);
+  - o selo leva (mouse e teclado) à seção "Versão beta" em Sobre, visível abaixo do topo fixo;
+  - a seção mostra a versão, o aviso de progresso separado e o caminho sem conta no GitHub;
+  - o link de relato abre o GitHub com título e corpo preenchidos (versão incluída), em nova aba;
+  - nenhum link vazio (formulário só aparece quando configurado);
+  - "Copiar dados técnicos" responde (e, no Chromium, copia a versão);
+  - nada disso faz requisição de rede: o relato só sai quando a pessoa clica e envia.
+"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _rr
+from urllib.parse import urlparse, parse_qs
+from playwright.sync_api import sync_playwright
+
+n = 0; bad = 0
+def ok(name, cond, extra=""):
+    global n, bad
+    n += 1
+    if not cond: bad += 1
+    print(("PASS " if cond else "FAIL ") + name + ((" :: " + str(extra)) if extra and not cond else ""))
+
+import re, pathlib
+VERSAO = re.search(r"var VERSAO = '([^']+)'", (_rr.ROOT / "js" / "app.js").read_text(encoding="utf-8")).group(1)
+if not re.search(r"-(rc|beta)\b", VERSAO):
+    # versão final: o selo e a seção beta não podem aparecer
+    with sync_playwright() as p:
+        b = _rr.launch(p); pg = b.new_page(); pg.goto(_rr.URL + "#sobre"); pg.wait_for_selector("#versao")
+        ok("versão final %s: sem selo beta" % VERSAO, pg.locator(".beta-tag").count() == 0)
+        ok("versão final %s: sem seção beta" % VERSAO, pg.locator("#beta").count() == 0)
+        b.close()
+    print("%d verificações, %d falhas" % (n, bad)); sys.exit(1 if bad else 0)
+
+with sync_playwright() as p:
+    b = _rr.launch(p)
+    for w, hh in [(1280, 800), (375, 740), (320, 640)]:
+        tag = "%dpx" % w
+        ctx = b.new_context(viewport={"width": w, "height": hh})
+        if _rr.BROWSER == "chromium":
+            ctx.grant_permissions(["clipboard-read", "clipboard-write"])
+        pg = ctx.new_page()
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(_rr.URL + "#trilha")
+        pg.wait_for_selector(".beta-tag")
+        pg.wait_for_timeout(300)
+        reqs = []
+        ctx.on("request", lambda r: reqs.append(r.method + " " + r.url))
+
+        ok(tag + ": um único selo beta", pg.locator(".beta-tag").count() == 1)
+        ok(tag + ": selo visível com o texto beta", pg.locator(".beta-tag").is_visible() and pg.inner_text(".beta-tag").strip().lower() == "beta")
+        ok(tag + ": selo logo depois da marca", pg.evaluate("document.querySelector('.topbar .brand').nextElementSibling === document.querySelector('.beta-tag')"))
+        ok(tag + ": rótulo acessível com a versão", VERSAO in (pg.get_attribute(".beta-tag", "aria-label") or ""))
+        ok(tag + ": sem rolagem lateral", pg.evaluate("document.documentElement.scrollWidth <= innerWidth"),
+           pg.evaluate("[document.documentElement.scrollWidth, innerWidth]"))
+        sobrepoe = pg.evaluate("""(() => { const a = document.querySelector('.beta-tag').getBoundingClientRect(),
+            n = document.querySelector('#tabs').getBoundingClientRect(); return a.right > n.left + 1 && a.left < n.right && a.bottom > n.top && a.top < n.bottom; })()""")
+        ok(tag + ": selo não fica por cima das abas", not sobrepoe)
+
+        # navegar por várias abas não duplica o selo
+        for t in ["treinar", "noc", "sobre", "trilha"]:
+            pg.evaluate("location.hash='#%s'" % t); pg.wait_for_timeout(150)
+        ok(tag + ": continua um único selo após navegar", pg.locator(".beta-tag").count() == 1)
+
+        # mouse: leva à seção beta, visível abaixo do topo fixo
+        pg.click(".beta-tag"); pg.wait_for_timeout(500)
+        ok(tag + ": clique leva a Sobre", pg.evaluate("location.hash") == "#sobre")
+        pos = pg.evaluate("""(() => { const s = document.querySelector('#beta').getBoundingClientRect(),
+            t = document.querySelector('.topbar').getBoundingClientRect(); return [s.top, t.bottom, innerHeight]; })()""")
+        ok(tag + ": seção beta visível abaixo do topo fixo", pos[0] >= pos[1] - 1 and pos[0] < pos[2] * 0.6, pos)
+        txt = pg.inner_text("#beta")
+        ok(tag + ": título com a versão", ("Versão beta " + VERSAO) in txt)
+        ok(tag + ": avisa que o progresso é separado do site oficial", "separado do site oficial" in txt)
+        ok(tag + ": caminho para quem não tem conta no GitHub", "Sem conta no GitHub" in txt)
+        ok(tag + ": diz que nada é enviado automaticamente", "Nada é enviado automaticamente" in txt)
+        ok(tag + ": linha da versão marca (beta)", (VERSAO + " (beta)") in pg.inner_text("#versao"))
+
+        # links: nenhum vazio; relato no GitHub preenchido e em nova aba
+        hrefs = pg.eval_on_selector_all("#beta a", "els => els.map(e => [e.textContent, e.getAttribute('href') || '', e.target, e.rel])")
+        ok(tag + ": nenhum link vazio na seção", all(h[1].startswith("https://") for h in hrefs), hrefs)
+        gh = [h for h in hrefs if "GitHub" in h[0]]
+        ok(tag + ": há link de relato no GitHub", len(gh) == 1)
+        if gh:
+            u = urlparse(gh[0][1]); q = parse_qs(u.query)
+            ok(tag + ": relato aponta para issues/new do repositório", u.netloc == "github.com" and u.path == "/miqueiaslandim/rota-das-redes/issues/new", gh[0][1][:90])
+            ok(tag + ": título começa com [Beta]", q.get("title", [""])[0].startswith("[Beta]"))
+            corpo = q.get("body", [""])[0]
+            ok(tag + ": corpo traz roteiro e versão", "O que aconteceu" in corpo and "Passos para repetir" in corpo and VERSAO in corpo, corpo[:200])
+            ok(tag + ": abre em nova aba sem opener", gh[0][2] == "_blank" and "noopener" in gh[0][3])
+            ok(tag + ": URL de relato com tamanho seguro", len(gh[0][1]) < 6000, len(gh[0][1]))
+        form = [h for h in hrefs if "opinião" in h[0]]
+        ok(tag + ": formulário só aparece com endereço https", all(h[1].startswith("https://") for h in form))
+
+        # copiar dados técnicos
+        btn = pg.locator("#beta button:has-text('Copiar dados técnicos')")
+        ok(tag + ": botão copiar presente", btn.count() == 1)
+        btn.click(); pg.wait_for_timeout(250)
+        ok(tag + ": botão copiar responde", btn.count() == 0 or pg.locator("#beta button:has-text('Copiado'), #beta button:has-text('Selecione e copie')").count() == 1)
+        if _rr.BROWSER == "chromium":
+            clip = pg.evaluate("navigator.clipboard.readText()")
+            ok(tag + ": dados copiados trazem versão e canal", (VERSAO + " (beta)") in clip, clip[:120])
+        else:
+            print("SKIP " + tag + ": conteúdo da área de transferência só é lido no Chromium (conferir manualmente)")
+
+        # teclado: Tab chega ao selo e Enter leva à seção
+        pg.evaluate("location.hash='#trilha'"); pg.wait_for_timeout(250)
+        pg.focus(".beta-tag"); pg.keyboard.press("Enter"); pg.wait_for_timeout(400)
+        ok(tag + ": Enter no selo leva a Sobre", pg.evaluate("location.hash") == "#sobre")
+
+        ok(tag + ": nenhuma requisição de rede ao usar o selo e a seção", not reqs, reqs[:5])
+        ok(tag + ": sem erros de script", not errs, errs)
+        if w == 375: pg.screenshot(path=_rr.shot("beta-375.png"))
+        ctx.close()
+    b.close()
+
+print("%d verificações, %d falhas" % (n, bad))
+sys.exit(1 if bad else 0)

@@ -9,7 +9,7 @@ npm ci                      # só instala o axe-core
 npm run test:node           # 15 arquivos: dados, lógica, PCAP, armazenamento, Central de Operações, roteiros
 python3 -m http.server 8000 &            # serve o site
 pip install playwright scapy && playwright install chromium
-python3 tests/run-ui.py     # 10 arquivos de interface (usa RR_URL, RR_BROWSER, RR_CHROME_PATH)
+python3 tests/run-ui.py     # 11 arquivos de interface (usa RR_URL, RR_BROWSER, RR_CHROME_PATH)
 ```
 
 Quando um arquivo de interface falha, o `run-ui.py` lista **todas** as verificações que falharam (linhas `>>`) e depois as últimas 30 linhas da saída.
@@ -21,11 +21,16 @@ Variáveis do `run-ui.py`: `RR_URL` (padrão: o `index.html` local, via `file://
 | Grupo | Arquivos | Cobre |
 |---|---|---|
 | Node | `tests/node/*.test.js` | dados do quiz/labs/trilha, subnetting, XP, PCAP (decodificação, achados, diagnóstico, sequência TCP), armazenamento (`store.test.js`), motor e terminal da Central (`sim-engine.test.js`), incidentes e avaliação (`noc.test.js`), retomada, modo avaliação, brechas da avaliação, fidelidade ao IOS e fuzz do terminal (`noc-consolidacao.test.js`), roteiros de laboratório atualizados e coerentes com o simulador (`roteiros.test.js`) |
-| UI | `tests/ui/*_test.py` | navegação, quiz, labs, PCAP na tela, acessibilidade (axe-core), privacidade, persistência, Central de Operações (`noc_test.py`: fluxo completo; `noc2_test.py`: retomada após recarregar, modo avaliação, terminal e topologia ampliáveis, relato de erro sem requisições, apagar progresso) |
+| UI | `tests/ui/*_test.py` | navegação, quiz, labs, PCAP na tela, acessibilidade (axe-core), privacidade, persistência, Central de Operações (`noc_test.py`: fluxo completo; `noc2_test.py`: retomada após recarregar, modo avaliação, terminal e topologia ampliáveis, relato de erro sem requisições, apagar progresso; `beta_test.py`: selo beta, seção de opinião/relato, links preenchidos, sem requisições, em 320/375/1280 px) |
 | Capturas sintéticas | `tests/gen/*.py` → `tests/fixtures/` | geradas por scapy, com gabarito (`expected.json`) fixado na construção |
 | Reprodução de bugs | `tests/repro/` | scripts que apontam para qualquer versão do site (`RR_URL`) para comparar antes/depois |
 
 Evidências de antes/depois ficam em `docs/evidencias/`.
+
+## Pacote da beta e links
+
+- `tools/empacotar-beta.sh [URL_DO_FORMULARIO]` monta `dist/` com só o site, `noindex` e `_headers`; o `.zip` é reprodutível. Para testar o pacote: descompacte, sirva a pasta e rode `RR_URL=http://127.0.0.1:PORTA/index.html python3 tests/run-ui.py`.
+- `python3 tools/verificar-links.py --saida links.md` confere todos os links externos (precisa de internet; no GitHub, rode o workflow manual **Links**). Classifica em OK, REDIRECIONA, BLOQUEADO, INSTÁVEL e QUEBRADO; só QUEBRADO falha.
 
 ## CI
 
