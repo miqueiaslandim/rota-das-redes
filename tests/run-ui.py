@@ -15,6 +15,8 @@ for p in arqs:
     print(("PASS " if ok else "FAIL ") + p.name + "  (%.0f s)" % (time.time() - t0))
     if not ok:
         falhas += 1
+        # todas as verificações que falharam (antes só as últimas 30 linhas apareciam, e a falha ficava fora delas)
+        if ruins: print("\n".join("  >> " + l for l in ruins))
         print("\n".join(out.splitlines()[-30:]))
 print("\n%d/%d arquivos de UI passaram" % (len(arqs) - falhas, len(arqs)))
 sys.exit(1 if falhas else 0)

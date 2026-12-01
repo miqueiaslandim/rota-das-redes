@@ -11,6 +11,11 @@ def watch(pg):
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: errors.append("console." + m.type + ": " + m.text) if m.type == "error" and "fonts.g" not in m.text and "net::ERR" not in m.text and "Failed to load resource" not in m.text else None)
 def xp(pg): return int(pg.inner_text(".xp-n").split()[0])
+def saved(pg):  # progresso gravado: envelope v2 ou, antes da primeira gravação, o v1 que será migrado
+    v2 = pg.evaluate("localStorage.getItem('rota-das-redes:v2')")
+    if v2: return json.loads(v2)["data"]
+    d = json.loads(pg.evaluate("localStorage.getItem('rota-das-redes:v1')") or "{}"); d.setdefault("gm", {}).setdefault("once", {}); return d
+def new_station_keys(a, b): return sorted(k for k in b["gm"]["once"] if k.startswith("station:") and k not in a["gm"]["once"])
 def click_opt(pg, text, scope=".opt"):
     for k in range(pg.locator(scope).count()):
         tt = pg.locator(scope).nth(k).inner_text().split("\n", 1)[-1].strip()
@@ -151,11 +156,18 @@ with sync_playwright() as p:
 
     # ---- PCAP ----
     pg.goto(URL + "#pcap"); pg.wait_for_selector(".drop")
-    x0 = xp(pg)
+    x0 = xp(pg); s0 = saved(pg)
     pg.click("#pc-sample"); pg.wait_for_selector("#pc-result .finding")
     r = pg.inner_text("#pc-result")
     ok("exemplo: retrans, scan, IP duplicado, recusadas", all(k in r for k in ["Retransmiss", "varredura", "mais de um MAC", "recusadas"]), r[:400])
-    ok("exemplo não dá XP", xp(pg) == x0)
+    # Regra: o exemplo não dá o XP de captura (+30) nem conta para a medalha; ele vale para o progresso da estação
+    # ("A captura de exemplo também vale"), então pode completar uma estação e render o bônus dela. Antes, o teste
+    # exigia XP igual e falhava quando as perguntas sorteadas no quiz deixavam a estação "Serviços essenciais" a um
+    # passo dos 80% (falha intermitente atribuída ao Firefox; reproduzida no Chromium).
+    s1 = saved(pg); st1 = new_station_keys(s0, s1)
+    ok("exemplo não dá o XP de captura nem conta para a medalha", "pcap" not in s1["gm"]["once"] and s1["gm"].get("pcaps", 0) == s0["gm"].get("pcaps", 0), s1["gm"])
+    ok("exemplo: XP só muda pelo bônus de estação dominada", xp(pg) - x0 == 30 * len(st1), (x0, xp(pg), st1))
+    x0 = xp(pg)
     ok("diagnóstico provável aparece primeiro", pg.locator("#pc-result .dx").count() >= 2 and pg.locator("#pc-result h2").nth(1).inner_text() == "Diagnóstico provável", pg.locator("#pc-result h2").all_inner_texts())
     d0 = pg.locator("#pc-result .dx").first.inner_text()
     ok("card: confiança, causa, por quê, passos", all(k in d0 for k in ["Confiança", "Causa provável", "Por que eu penso assim", "O que fazer, em ordem", "Hipótese principal"]), d0[:300])
@@ -167,11 +179,14 @@ with sync_playwright() as p:
     pg.select_option("#pc-sym", "")
     ok("seção 'não enxerga' e evidências", "O que esta análise não enxerga" in pg.inner_text("#pc-result") and "Evidências detalhadas" in pg.inner_text("#pc-result"))
     ok("filtro do Wireshark copiável", pg.locator(".finding .codewrap").count() >= 3)
+    s2 = saved(pg)
     pg.set_input_files("#pc-file", PC + "retrans.pcap"); pg.wait_for_selector("#pc-result h2:has-text('retrans.pcap')")
-    ok("upload real +30 XP", xp(pg) == x0 + 30, (x0, xp(pg)))
+    s3 = saved(pg); st3 = new_station_keys(s2, s3)
+    ok("upload real +30 XP (mais 30 por estação que ele completar)", xp(pg) == x0 + 30 + 30 * len(st3) and "pcap" in s3["gm"]["once"], (x0, xp(pg), st3))
+    x0 = xp(pg)
     ok("retransmissão detectada em arquivo", "Retransmiss" in pg.inner_text("#pc-result"))
     pg.set_input_files("#pc-file", PC + "scan.pcap"); pg.wait_for_selector("#pc-result h2:has-text('scan.pcap')")
-    ok("segundo upload não repete XP", xp(pg) == x0 + 30)
+    ok("segundo upload não repete XP", xp(pg) == x0)
     for f, key in [("loop.pcap", "loop"), ("synflood.pcap", "SYN"), ("clean.pcapng", None), ("truncated.pcap", "truncad")]:
         pg.set_input_files("#pc-file", PC + f); pg.wait_for_selector(f"#pc-result h2:has-text('{f}')")
         ok("analisa " + f, pg.locator("[role=alert]").count() == 0 and (key is None or key.lower() in pg.inner_text("#pc-result").lower()), pg.inner_text("#pc-result")[:300])
@@ -195,6 +210,21 @@ with sync_playwright() as p:
     ok("sem erros desktop", not errors, errors)
 
     # ---- mobile ----
+    # ---- cenário determinístico do caso acima: o exemplo completa a estação e rende só o bônus dela ----
+    c3 = b.new_context(viewport={"width": 1280, "height": 900}); p3 = c3.new_page(); watch(p3)
+    p3.goto(URL); p3.wait_for_selector(".hero h1")
+    ids = p3.evaluate("() => { const st = window.LINES.flatMap(l => l.stations).find(s => s.id === 'f7'); return window.Progress.poolOf(st.skills, window.QUIZ).slice(0, 6).map(q => q.id); }")
+    p3.evaluate("ids => { localStorage.clear(); localStorage.setItem('rota-das-redes:v1', JSON.stringify({ qh: Object.fromEntries(ids.map(i => [i, 1])), gm: { xp: 100, once: {} } })); }", ids)
+    p3.goto(URL + "#pcap"); p3.reload(); p3.wait_for_selector(".drop")
+    ok("cenário: acertar todo o tópico (até 6 perguntas) deixa a estação em 75% sem captura", len(ids) >= 3 and xp(p3) == 100 and "station:f7" not in saved(p3)["gm"]["once"], (len(ids), xp(p3)))
+    p3.click("#pc-sample"); p3.wait_for_selector("#pc-result .finding")
+    s_ex = saved(p3)
+    ok("cenário: exemplo completa a estação e rende só o bônus dela (+30)", xp(p3) == 130 and "station:f7" in s_ex["gm"]["once"] and "pcap" not in s_ex["gm"]["once"], (xp(p3), s_ex["gm"]["once"]))
+    ok("cenário: o aviso diz de onde veio o XP", "Estação dominada: Serviços essenciais" in p3.inner_text("#toasts"))
+    p3.set_input_files("#pc-file", PC + "retrans.pcap"); p3.wait_for_selector("#pc-result h2:has-text('retrans.pcap')")
+    ok("cenário: depois, a primeira captura real dá +30 e a estação não repete", xp(p3) == 160, xp(p3))
+    c3.close()
+
     ctx2 = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2); m = ctx2.new_page(); watch(m)
     m.goto(URL); m.wait_for_selector(".hero h1")
     def noover(name):
