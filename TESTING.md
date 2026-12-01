@@ -6,10 +6,10 @@ Tudo roda sem build. Os testes ficam em `tests/`.
 
 ```bash
 npm ci                      # só instala o axe-core
-npm run test:node           # 13 arquivos: dados, lógica, PCAP, armazenamento, Central de Operações
+npm run test:node           # 15 arquivos: dados, lógica, PCAP, armazenamento, Central de Operações, roteiros
 python3 -m http.server 8000 &            # serve o site
 pip install playwright scapy && playwright install chromium
-python3 tests/run-ui.py     # 9 arquivos de interface (usa RR_URL, RR_BROWSER, RR_CHROME_PATH)
+python3 tests/run-ui.py     # 10 arquivos de interface (usa RR_URL, RR_BROWSER, RR_CHROME_PATH)
 ```
 
 Variáveis do `run-ui.py`: `RR_URL` (padrão: o `index.html` local, via `file://`; o CI usa `http://127.0.0.1:8000/index.html`), `RR_BROWSER` (`chromium`, `firefox` ou `webkit`) e `RR_CHROME_PATH` (para usar um Chrome já instalado).
@@ -18,8 +18,8 @@ Variáveis do `run-ui.py`: `RR_URL` (padrão: o `index.html` local, via `file://
 
 | Grupo | Arquivos | Cobre |
 |---|---|---|
-| Node | `tests/node/*.test.js` | dados do quiz/labs/trilha, subnetting, XP, PCAP (decodificação, achados, diagnóstico, sequência TCP), armazenamento (`store.test.js`), motor e terminal da Central (`sim-engine.test.js`), incidentes e avaliação (`noc.test.js`) |
-| UI | `tests/ui/*_test.py` | navegação, quiz, labs, PCAP na tela, acessibilidade (axe-core), privacidade, persistência, Central de Operações (`noc_test.py`) |
+| Node | `tests/node/*.test.js` | dados do quiz/labs/trilha, subnetting, XP, PCAP (decodificação, achados, diagnóstico, sequência TCP), armazenamento (`store.test.js`), motor e terminal da Central (`sim-engine.test.js`), incidentes e avaliação (`noc.test.js`), retomada, modo avaliação, brechas da avaliação, fidelidade ao IOS e fuzz do terminal (`noc-consolidacao.test.js`), roteiros de laboratório atualizados e coerentes com o simulador (`roteiros.test.js`) |
+| UI | `tests/ui/*_test.py` | navegação, quiz, labs, PCAP na tela, acessibilidade (axe-core), privacidade, persistência, Central de Operações (`noc_test.py`: fluxo completo; `noc2_test.py`: retomada após recarregar, modo avaliação, terminal e topologia ampliáveis, relato de erro sem requisições, apagar progresso) |
 | Capturas sintéticas | `tests/gen/*.py` → `tests/fixtures/` | geradas por scapy, com gabarito (`expected.json`) fixado na construção |
 | Reprodução de bugs | `tests/repro/` | scripts que apontam para qualquer versão do site (`RR_URL`) para comparar antes/depois |
 
@@ -44,7 +44,7 @@ Não dá para fazer por código. Nada disso foi alterado:
 - **Gabarito do PCAP = gerador.** As capturas sintéticas provam que o analisador acerta o que o gerador construiu. Não foram comparadas com o TShark (indisponível no ambiente de desenvolvimento). Comparar com `tshark -Y tcp.analysis.*` é um próximo passo.
 - **Firefox e WebKit** só rodam no CI; localmente só o Chromium foi executado.
 - **Laboratórios** (comandos e topologias) não foram validados em simulador. Isso será feito em conjunto com o mantenedor.
-- **Central de Operações:** as saídas simuladas seguem a documentação pública da Cisco, mas não foram comparadas com equipamento real ou CML. O gabarito dos testes é o próprio cenário.
+- **Central de Operações:** as saídas simuladas seguem a documentação pública da Cisco, mas não foram comparadas com equipamento real ou CML. O gabarito dos testes é o próprio cenário. Os roteiros para essa comparação ficam em `docs/roteiros/` (gerados por `node tools/roteiro-simulador.js`; `--check` confere se estão atualizados).
 - **Memória do navegador** com capturas muito grandes (acima de 100 MB) não foi medida.
 - **XP em duas abas ao mesmo tempo:** a mesclagem usa o maior valor, nunca a soma. Se duas abas ganham XP diferente no mesmo instante, o total pode ficar abaixo da soma. Isso evita duplicar XP e é uma escolha deliberada.
 - `navigator.storage.persist()` é só um pedido ao navegador, não garantia. Por isso o app oferece exportar o progresso.

@@ -212,7 +212,24 @@
     ribCompute(lab, D);
     bgpCompute(lab, D);
     ids.forEach(function (id) { D.rib[id] = D.ribFinal[id]; });
+    routeAges(lab, D);
     return D;
+  }
+  /* idade das rotas aprendidas (O e B): desde quando a rota (prefixo + próximo salto) existe na tabela, nunca mais antiga
+     que a vizinhança OSPF ou a sessão BGP que a trouxe. Uma rota que acabou de entrar aparece com idade de segundos. */
+  function routeAges(lab, D) {
+    var seen = {};
+    lab.order.forEach(function (id) {
+      (D.rib[id] || []).forEach(function (r) {
+        if (r.proto !== 'O' && r.proto !== 'B') return;
+        var k = 'rt|' + id + '|' + r.proto + '|' + r.n + '/' + r.l + '|' + r.nh, dep = null; seen[k] = 1;
+        if (lab.since[k] === undefined) lab.since[k] = lab.clock;
+        if (r.proto === 'B' && r.bgpFrom) dep = lab.since['bgp|' + id + '|' + r.bgpFrom];
+        if (r.proto === 'O') D.ospf.nbrs.forEach(function (nb) { if (nb.dev === id && nb.iface === r.iface && nb.addr === r.nh && nb.since !== undefined) dep = nb.since; });
+        r.since = typeof dep === 'number' ? Math.max(lab.since[k], dep) : lab.since[k];
+      });
+    });
+    Object.keys(lab.since).forEach(function (k) { if (k.indexOf('rt|') === 0 && !seen[k]) delete lab.since[k]; });
   }
 
   function owns(lab, D, id, ip) {
@@ -304,8 +321,11 @@
       /* log periódico enquanto a adjacência não passa de EXSTART/EXCHANGE por MTU */
       if (p.mtuBad && el >= 8) {
         var smallS = p.small, bigS = p.small === p.A ? p.B : p.A;
-        D.periodic.push({ key: key + '|small', dev: smallS.dev, since: lab.since[key] + 8, every: 40, text: '%OSPF-5-ADJCHG: Process ' + smallS.pid + ', Nbr ' + bigS.rid + ' on ' + smallS.name + ' from EXSTART to DOWN, Neighbor Down: Too many retransmissions' });
-        D.periodic.push({ key: key + '|big', dev: bigS.dev, since: lab.since[key] + 12, every: 40, text: '%OSPF-5-ADJCHG: Process ' + bigS.pid + ', Nbr ' + smallS.rid + ' on ' + bigS.name + ' from EXCHANGE to DOWN, Neighbor Down: Too many retransmissions' });
+        /* IOS: a vizinhança cai depois de 25 retransmissões (intervalo de 5 s ≈ 125 s) e o vizinho fica ignorado por 60 s (Cisco, Doc 119433) */
+        D.periodic.push({ key: key + '|small', dev: smallS.dev, since: lab.since[key] + 125, every: 185, text: '%OSPF-5-ADJCHG: Process ' + smallS.pid + ', Nbr ' + bigS.rid + ' on ' + smallS.name + ' from EXSTART to DOWN, Neighbor Down: Too many retransmissions' });
+        D.periodic.push({ key: key + '|smallig', dev: smallS.dev, since: lab.since[key] + 185, every: 185, text: '%OSPF-5-ADJCHG: Process ' + smallS.pid + ', Nbr ' + bigS.rid + ' on ' + smallS.name + ' from DOWN to DOWN, Neighbor Down: Ignore timer expired' });
+        D.periodic.push({ key: key + '|big', dev: bigS.dev, since: lab.since[key] + 127, every: 185, text: '%OSPF-5-ADJCHG: Process ' + bigS.pid + ', Nbr ' + smallS.rid + ' on ' + bigS.name + ' from EXCHANGE to DOWN, Neighbor Down: Too many retransmissions' });
+        D.periodic.push({ key: key + '|bigig', dev: bigS.dev, since: lab.since[key] + 187, every: 185, text: '%OSPF-5-ADJCHG: Process ' + bigS.pid + ', Nbr ' + smallS.rid + ' on ' + bigS.name + ' from DOWN to DOWN, Neighbor Down: Ignore timer expired' });
         D.periodic.push({ key: key + '|dbg', dev: smallS.dev, since: lab.since[key] + 8, every: 5, debug: 'ospfadj', text: 'OSPF-' + smallS.pid + ' ADJ   ' + shortIf(smallS.name) + ': Rcv DBD from ' + bigS.rid + ' seq 0x' + (0x1A00 + ifHash(smallS.dev) % 255).toString(16).toUpperCase() + ' opt 0x52 flag 0x7 len 32  mtu ' + bigS.mtu + ' state EXSTART' });
         D.periodic.push({ key: key + '|dbg2', dev: smallS.dev, since: lab.since[key] + 8, every: 5, debug: 'ospfadj', text: 'OSPF-' + smallS.pid + ' ADJ   ' + shortIf(smallS.name) + ': Nbr ' + bigS.rid + ' has larger interface MTU' });
       }

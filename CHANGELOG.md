@@ -4,6 +4,21 @@ Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua
 
 ## Em desenvolvimento (branch `claude/evolution`, não publicado)
 
+### Fase 4.1 — Consolidação da Central de Operações
+- **Retomada:** o atendimento em andamento é salvo no navegador (registro de ações reproduzido de forma determinística) e continua de onde parou depois de recarregar ou fechar a página. Aviso quando a versão mudou, quando a reprodução diverge ou quando o registro é inválido; pausa após 30 min sem interação; "Apagar meu progresso" apaga também os atendimentos.
+- **Terminal:** expandir (Esc para sair), altura ajustável, tamanho da letra, histórico refeito na retomada; no treino, dicas para comando privilegiado sem `enable` e comando de rede no host Linux.
+- **Topologia:** zoom, ajustar, arrastar e expandir.
+- **Modo avaliação às cegas:** textos neutros (sem antecipar protocolo), catálogo geral de 18 hipóteses, diagnóstico estruturado, sem dicas nem validação assistida.
+- **Avaliação e XP revistos:** brechas fechadas (fixar tudo, associar tudo, descartar sem evidência, documentação de enchimento, encerrar sem fazer nada); no modo avaliação, tentativa e erro em produção e interrupções custam pontos; XP uma vez por chamado e só com substância (+30 por avaliação às cegas com nota 70 ou mais). Encerrar pede confirmação.
+- **Fidelidade ao IOS:** `switchport trunk encapsulation dot1q` exigido; cadência de "Too many retransmissions"/"Ignore timer expired"; running-config do BGP no formato do IOS 15 e vizinhos em ordem; versão da tabela BGP coerente; LocPrf em branco para rotas locais; "Negotiation of Trunking" e encapsulamento administrativo corretos; `switchport nonegotiate`; forma `no` aceita argumentos; `no router ospf/bgp` e `no hostname`; idade real das rotas; histórico coerente no incidente BGP; `show clock` com o dia da semana certo; linhas de DF e origem no ping; pergunta do destino em `copy running-config startup-config`; hosts Linux sem privilégio; mais comandos que existem no IOS mas não são simulados respondem isso em vez de "% Invalid input".
+- **Validação técnica** (`docs/central-validacao-tecnica.md`) com fonte e nível de confiança por afirmação.
+- **Roteiros de laboratório** (`docs/roteiros/`, gerados por `tools/roteiro-simulador.js`) para reproduzir os três incidentes em CML/EVE-NG/GNS3, com modelo de resultado.
+- **Relato de erros sem telemetria:** "Reportar problema" monta um texto revisável e abre uma issue pré-preenchida no GitHub ou copia o texto; modelos de issue em `.github/ISSUE_TEMPLATE/`.
+- Avaliação de uso por perfil (`docs/central-ux-perfis.md`) e checklist da beta (`docs/checklist-beta.md`).
+- A página começa do topo ao recarregar.
+- Corrigido: o relógio de 1 s refazia o caderno sem necessidade logo depois de trocar de aba, fechando "Evidências associadas" que a pessoa tinha acabado de abrir (achado por uma falha intermitente do `noc_test.py`).
+- Testes: `tests/node/noc-consolidacao.test.js` (38), `tests/node/roteiros.test.js` (9), `tests/ui/noc2_test.py` (48); `store.test.js` com os campos novos do `noc`.
+
 ### Fase 4 — Central de Operações de Redes v1
 - Nova aba **Central** (`#noc`): fila de chamados, atendimento com chamado, monitoramento, topologia interativa, terminal por equipamento, syslog central, caderno (evidências, hipóteses, mudanças, dicas, diagnóstico e registro), validação e avaliação.
 - Motor de simulação com estado compartilhado (`js/sim-core.js`): interfaces, VLAN/tronco, OSPF (vizinhança por estados, DR/BDR, SPF, MTU), BGP (sessões, next-hop, melhor caminho), tabela de rotas, encaminhamento, ping/traceroute com volta, logs e tempo simulado.

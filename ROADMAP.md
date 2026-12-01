@@ -11,6 +11,7 @@ Estado em 01/12/2026. A versão publicada (`main`, commit `d26cf7a`) não foi al
 | 2 | Análise de sequência TCP baseada em evidência (reordenação x retransmissão x perda) | Aprovada (`43c2fed`) |
 | 3 | Estabilização: pendências abaixo | Parcialmente aberta (ver pendências) |
 | 4 | Central de Operações de Redes v1 com 3 incidentes completos (OSPF, VLAN/trunk, BGP) | Implementada em `claude/evolution`; aguardando avaliação do mantenedor (sem merge, sem publicação) |
+| 4.1 | Consolidação da Central: retomada, modo avaliação às cegas, avaliação e XP revistos, fidelidade, roteiros de laboratório, relato de erros | Implementada em `claude/evolution`; aguardando avaliação do mantenedor. Checklist para beta em [docs/checklist-beta.md](docs/checklist-beta.md) |
 
 ## Pendências da estabilização
 
@@ -30,12 +31,15 @@ Para a persistência, avaliar no futuro um modelo de **eventos identificados ind
 
 ## Pendências da Central de Operações v1
 
-1. **Validação em laboratório real** (CML ou equipamento) das saídas e dos comportamentos simulados, junto com o mantenedor. Até lá, as saídas seguem a documentação pública e podem divergir em detalhes.
-2. **Firefox e WebKit** da Central só rodam no CI (localmente só o Chromium foi executado). No commit `399eaee` os três navegadores passaram (run 46596077869).
-3. **Atendimento em andamento não sobrevive a recarregar a página** (fica na memória). Opção futura: regravar a sessão a partir do registro de comandos, que é determinístico.
-4. **Documentação do aluno** é avaliada por presença e palavra-chave, uma heurística aproximada.
+1. **Validação em laboratório real** (CML, EVE-NG, GNS3 ou equipamento) das saídas e dos comportamentos simulados, junto com o mantenedor. Os roteiros estão prontos em [docs/roteiros/](docs/roteiros/README.md); o que ainda é "nível C" está em [docs/central-validacao-tecnica.md](docs/central-validacao-tecnica.md). Até a rodada, as saídas seguem a documentação pública e podem divergir em detalhes.
+2. **Firefox e WebKit** da Central só rodam no CI (localmente só o Chromium foi executado).
+3. ~~Atendimento em andamento não sobrevive a recarregar a página~~ — **resolvido na consolidação** (registro de ações reproduzido de forma determinística; ver seção 10.1 de [docs/central-de-operacoes.md](docs/central-de-operacoes.md)).
+4. **Documentação e diagnóstico do aluno** são avaliados por heurística (tamanho mínimo, palavras distintas, palavra-chave). Melhorou na consolidação, mas continua aproximada: um texto correto com vocabulário diferente pode perder os pontos da palavra-chave.
 5. **Leitores de tela:** a saída do terminal é uma região `role="log"`; ainda não foi testada com NVDA/VoiceOver reais.
 6. **Expansão de incidentes:** ver a seção 9 de [docs/central-de-operacoes.md](docs/central-de-operacoes.md).
+7. **Teste com usuários reais** (estudante, analista júnior, analista experiente): a avaliação de uso da consolidação foi heurística ([docs/central-ux-perfis.md](docs/central-ux-perfis.md)).
+8. **Atendimento em várias abas:** se o mesmo atendimento estiver aberto em duas abas, a aba que ficou para trás para de salvar e avisa ("Não salvo: este atendimento está aberto em outra aba"). Não há mesclagem entre abas.
+9. **Retomada após atualização do simulador:** registros feitos com outra versão do motor reabrem com aviso ("versão"); se as saídas divergirem, a Central avisa e o atendimento continua a partir do estado reproduzido.
 
 ## Depois (ideias, sem compromisso)
 

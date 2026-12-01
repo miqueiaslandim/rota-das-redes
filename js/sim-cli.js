@@ -9,8 +9,10 @@
   'use strict';
 
   /* ---------- gramática ---------- */
-  function K(w, h, n, run, o) { var x = { w: w, h: h, n: n || [], run: run || null }; if (o) Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; }
-  function P(p, h, n, run, o) { var x = { p: p, h: h, n: n || [], run: run || null }; if (o) Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; }
+  /* NEGARGS: na forma "no", o IOS aceita (e ignora) os argumentos da forma positiva: "no ip mtu 1400", "no switchport access vlan 20" */
+  var NEGARGS = [];
+  function K(w, h, n, run, o) { var x = { w: w, h: h, n: n === NEGARGS ? [] : (n || []), run: run || null }; if (n === NEGARGS) x.negArgs = true; if (o) Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; }
+  function P(p, h, n, run, o) { var x = { p: p, h: h, n: n === NEGARGS ? [] : (n || []), run: run || null }; if (n === NEGARGS) x.negArgs = true; if (o) Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; }
   var PLABEL = { IP: 'A.B.C.D', MASK: 'A.B.C.D', WC: 'A.B.C.D', IFACE: 'WORD', WORD: 'WORD', LINE: 'LINE', VLANS: 'WORD' };
   function pLabel(n) { if (n.p.indexOf('NUM') === 0) { var m = /NUM:(\d+)-(\d+)/.exec(n.p); return m ? '<' + m[1] + '-' + m[2] + '>' : '<number>'; } return PLABEL[n.p] || n.p; }
   function accepts(n, t) {
@@ -39,6 +41,7 @@
       else if (pre.length === 1) node = pre[0];
       else if (pre.length > 1) return { err: { pos: tokens[i].at, type: 'ambiguous', text: tokens.slice(0, i + 1).map(function (x) { return x.s; }).join(' ') } };
       else if (par.length) node = par[0];
+      else if (!vis.length && cur && cur.negArgs && cur.run) break;
       else return { err: { pos: tokens[i].at, type: 'invalid' } };
       if (node.p === 'LINE') { args.push(ctx.rest ? ctx.rest(tokens[i].at) : tokens.slice(i).map(function (x) { return x.s; }).join(' ')); canon.push(args[args.length - 1]); cur = node; i = tokens.length; break; }
       if (node.p) { args.push(t); canon.push(node.p === 'IFACE' ? (S.canonIf(t) || t) : t); } else canon.push(node.w);
@@ -80,14 +83,22 @@
   }
 
   /* ---------- show ---------- */
+  /* comandos que existem no IOS e um analista experiente usa, mas que esta Central não simula: resposta explícita (não "Invalid input") */
+  function NS(w, h, full, o) { var f = function () { return '% "' + full + '" existe no IOS, mas não é simulado nesta Central (ver "Limites da simulação").'; }; return K(w, h, [P('LINE', 'Opções', [], f)], f, o); }
+  function ifDescr(c) {
+    var pad = function (x, n) { x = String(x); return x + new Array(Math.max(1, n - x.length + 1)).join(' '); }, out = [pad('Interface', 31) + pad('Status', 15) + pad('Protocol', 9) + 'Description'];
+    c.dev.cfg.order.forEach(function (n) { var st = c.lab.D.ifs[c.id][n] || {}, i = c.dev.cfg.ifaces[n]; out.push(pad(S.shortIf(n), 31) + pad(st.line === 'administratively down' ? 'admin down' : st.line || 'down', 15) + pad(st.proto || 'down', 9) + (i.desc || '')); });
+    return out.join('\n');
+  }
   var showTree = K('show', 'Show running system information', [
     K('running-config', 'Current operating configuration', [K('interface', 'Show interface configuration', [P('IFACE', 'Interface', [], function (c, a) { var n = S.canonIf(a[0]); return c.dev.cfg.ifaces[n] ? V.showRunning(c.lab, c.id, { iface: n }) : null; })])], function (c) { return V.showRunning(c.lab, c.id); }, { priv: true }),
     K('startup-config', 'Contents of startup configuration', [], function (c) { return V.showStartup(c.lab, c.id); }, { priv: true }),
     K('ip', 'IP information', [
       K('interface', 'IP interface status and configuration', [K('brief', 'Brief summary of IP status and configuration', [], function (c) { return V.showIpIntBrief(c.lab, c.id); }), P('IFACE', 'Interface', [], function (c, a) { var n = S.canonIf(a[0]); return c.dev.cfg.ifaces[n] ? V.showIpInterface(c.lab, c.id, n) : null; })], function (c) { return V.showIpIntBrief(c.lab, c.id).replace('Interface   ', 'Interface   '); }),
-      K('route', 'IP routing table', [P('IP', 'Network to display information about', [], function (c, a) { return V.showRouteAddr(c.lab, c.id, a[0]); }), K('connected', 'Connected', [], function (c) { return V.showRoute(c.lab, c.id, { proto: 'C' }); }), K('static', 'Static routes', [], function (c) { return V.showRoute(c.lab, c.id, { proto: 'S' }); }), K('ospf', 'Open Shortest Path First (OSPF)', [], function (c) { return V.showRoute(c.lab, c.id, { proto: 'O' }); }, { k: ['router', 'l3switch'] }), K('bgp', 'Border Gateway Protocol (BGP)', [], function (c) { return V.showRoute(c.lab, c.id, { proto: 'B' }); }, { k: ['router', 'l3switch'] })], function (c) { return V.showRoute(c.lab, c.id); }, { k: ['router', 'l3switch'] }),
+      K('route', 'IP routing table', [P('IP', 'Network to display information about', [], function (c, a) { return V.showRouteAddr(c.lab, c.id, a[0]); }), NS('summary', 'Summary of all routes', 'show ip route summary'), K('connected', 'Connected', [], function (c) { return V.showRoute(c.lab, c.id, { proto: 'C' }); }), K('static', 'Static routes', [], function (c) { return V.showRoute(c.lab, c.id, { proto: 'S' }); }), K('ospf', 'Open Shortest Path First (OSPF)', [], function (c) { return V.showRoute(c.lab, c.id, { proto: 'O' }); }, { k: ['router', 'l3switch'] }), K('bgp', 'Border Gateway Protocol (BGP)', [], function (c) { return V.showRoute(c.lab, c.id, { proto: 'B' }); }, { k: ['router', 'l3switch'] })], function (c) { return V.showRoute(c.lab, c.id); }, { k: ['router', 'l3switch'] }),
       K('ospf', 'OSPF information', [
-        K('neighbor', 'Neighbor list', [], function (c) { return V.showOspfNeighbor(c.lab, c.id); }),
+        K('neighbor', 'Neighbor list', [NS('detail', 'Detail of all neighbors', 'show ip ospf neighbor detail')], function (c) { return V.showOspfNeighbor(c.lab, c.id); }),
+        NS('database', 'Database summary', 'show ip ospf database'), NS('border-routers', 'Border and boundary router information', 'show ip ospf border-routers'),
         K('interface', 'Interface information', [K('brief', 'Brief summary', [], function (c) { return V.showOspfInterface(c.lab, c.id, null, true); }), P('IFACE', 'Interface', [], function (c, a) { var n = S.canonIf(a[0]); return c.dev.cfg.ifaces[n] ? V.showOspfInterface(c.lab, c.id, n, false) : null; })], function (c) { return V.showOspfInterface(c.lab, c.id, null, false); })
       ], function (c) { return V.showOspf(c.lab, c.id); }, { k: ['router', 'l3switch'] }),
       K('bgp', 'BGP information', [
@@ -95,21 +106,27 @@
         K('neighbors', 'Detailed information on TCP and BGP neighbor connections', [P('IP', 'Neighbor to display information about', [K('advertised-routes', 'Display the routes advertised to a BGP neighbor', [], function (c, a) { return V.showBgpNeighbor(c.lab, c.id, a[0], 'advertised-routes'); }), K('received-routes', 'Display the received routes from neighbor', [], function (c, a) { return V.showBgpNeighbor(c.lab, c.id, a[0], 'received-routes'); }), K('routes', 'Display routes learned from neighbor', [], function (c, a) { return V.showBgpNeighbor(c.lab, c.id, a[0], 'routes'); })], function (c, a) { return V.showBgpNeighbor(c.lab, c.id, a[0], ''); })]),
         P('IP', 'Network in the BGP routing table to display', [P('MASK', 'Network mask', [], function (c, a) { return V.showBgpPrefix(c.lab, c.id, a[0], a[1]); })], function (c, a) { return V.showBgpPrefix(c.lab, c.id, a[0]); })
       ], function (c) { return V.showBgp(c.lab, c.id); }, { k: ['router', 'l3switch'] }),
-      K('protocols', 'IP routing protocol process parameters and statistics', [], function (c) { return V.showProtocols(c.lab, c.id); }, { k: ['router', 'l3switch'] })
+      K('protocols', 'IP routing protocol process parameters and statistics', [], function (c) { return V.showProtocols(c.lab, c.id); }, { k: ['router', 'l3switch'] }),
+      NS('arp', 'IP ARP table', 'show ip arp'), NS('cef', 'Cisco Express Forwarding', 'show ip cef'), NS('access-lists', 'List IP access lists', 'show ip access-lists'), NS('nat', 'IP NAT information', 'show ip nat', { k: ['router'] })
     ]),
     K('interfaces', 'Interface status and configuration', [
       K('trunk', 'Interface trunk information', [], function (c) { return V.showTrunk(c.lab, c.id); }, { k: ['switch', 'l3switch'] }),
       K('status', 'Interface line status', [], function (c) { return V.showIntStatus(c.lab, c.id); }, { k: ['switch', 'l3switch'] }),
+      K('description', 'Show interface description', [], ifDescr),
       P('IFACE', 'Interface', [K('switchport', 'Show interface switchport information', [], function (c, a) { var n = S.canonIf(a[0]); return c.dev.cfg.ifaces[n] && !S.isSvi(n) && !S.isLoop(n) ? V.showSwitchport(c.lab, c.id, n) : null; }, { k: ['switch', 'l3switch'] })], function (c, a) { var n = S.canonIf(a[0]); return c.dev.cfg.ifaces[n] ? V.showInterface(c.lab, c.id, n) : null; })
     ], function (c) { return c.dev.cfg.order.map(function (n) { return V.showInterface(c.lab, c.id, n); }).join('\n'); }),
     K('vlan', 'VTP VLAN status', [K('brief', 'VTP all VLAN status in brief', [], function (c) { return V.showVlanBrief(c.lab, c.id); }), K('id', 'VTP VLAN status by VLAN id', [P('NUM:1-4094', 'VLAN id', [], function (c, a) { return V.showVlanBrief(c.lab, c.id); })])], function (c) { return V.showVlanBrief(c.lab, c.id); }, { k: ['switch', 'l3switch'] }),
     K('mac', 'MAC configuration', [K('address-table', 'MAC forwarding table', [K('vlan', 'Show entries for the specified VLAN', [P('NUM:1-4094', 'VLAN id', [], function (c, a) { return V.showMac(c.lab, c.id, +a[0]); })])], function (c) { return V.showMac(c.lab, c.id, 0); })], null, { k: ['switch', 'l3switch'] }),
     K('mac-address-table', 'MAC forwarding table', [K('vlan', 'Show entries for the specified VLAN', [P('NUM:1-4094', 'VLAN id', [], function (c, a) { return V.showMac(c.lab, c.id, +a[0]); })])], function (c) { return V.showMac(c.lab, c.id, 0); }, { k: ['switch', 'l3switch'] }),
-    K('cdp', 'CDP information', [K('neighbors', 'CDP neighbor entries', [], function (c) { return V.showCdp(c.lab, c.id); })], null, { k: ['router', 'switch', 'l3switch'] }),
+    K('cdp', 'CDP information', [K('neighbors', 'CDP neighbor entries', [NS('detail', 'Show detailed information', 'show cdp neighbors detail')], function (c) { return V.showCdp(c.lab, c.id); })], null, { k: ['router', 'switch', 'l3switch'] }),
     K('logging', 'Show the contents of logging buffers', [], function (c) { return V.showLogging(c.lab, c.id); }),
     K('version', 'System hardware and software status', [], function (c) { return V.showVersion(c.lab, c.id); }),
-    K('clock', 'Display the system clock', [], function (c) { return '*' + S.stamp(c.lab, c.lab.clock).replace(/^(\w+)\s+(\d+)\s+(.*)\.(\d+)$/, function (m, mo, d, t, ms) { return t + '.' + ms + ' UTC Tue ' + mo + ' ' + d + ' 2026'; }); }),
-    K('spanning-tree', 'Spanning tree topology', [P('LINE', 'Opções')], function () { return '% Spanning tree não é simulado nesta versão da Central de Operações (ver limites da simulação).'; }, { k: ['switch', 'l3switch'] })
+    K('clock', 'Display the system clock', [], function (c) { var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(c.lab.epoch + Math.floor(c.lab.clock) * 1000).getUTCDay()], yr = new Date(c.lab.epoch).getUTCFullYear(); return '*' + S.stamp(c.lab, c.lab.clock).replace(/^(\w+)\s+(\d+)\s+(.*)\.(\d+)$/, function (m, mo, d, t, ms) { return t + '.' + ms + ' UTC ' + wd + ' ' + mo + ' ' + d + ' ' + yr; }); }),
+    K('spanning-tree', 'Spanning tree topology', [P('LINE', 'Opções')], function () { return '% Spanning tree não é simulado nesta versão da Central de Operações (ver limites da simulação).'; }, { k: ['switch', 'l3switch'] }),
+    NS('arp', 'ARP table', 'show arp'), NS('access-lists', 'List access lists', 'show access-lists'), NS('etherchannel', 'EtherChannel information', 'show etherchannel', { k: ['switch', 'l3switch'] }),
+    NS('vtp', 'VTP information', 'show vtp', { k: ['switch', 'l3switch'] }), NS('standby', 'Hot standby protocol information', 'show standby', { k: ['router', 'l3switch'] }),
+    NS('users', 'Display information about terminal lines', 'show users'), NS('processes', 'Active process statistics', 'show processes'), NS('inventory', 'Show the physical inventory', 'show inventory'),
+    NS('tech-support', 'Show system information for Tech-Support', 'show tech-support')
   ]);
   /* alguns nós precisam de run em 'show interface <x>' quando a interface não existe */
   function wrapNull(fn) { return fn; }
@@ -152,7 +169,7 @@
     K('enable', 'Turn on privileged commands', [], function (c) { c.cli.level = 'priv'; c.cli.stack = [{ mode: 'exec' }]; return ''; }, { userOnly: true }),
     K('disable', 'Turn off privileged commands', [], function (c) { c.cli.level = 'user'; return ''; }, { priv: true }),
     K('write', 'Write running configuration to memory, network, or terminal', [K('memory', 'Write to NV memory', [], writeMem)], writeMem, { priv: true }),
-    K('copy', 'Copy from one file to another', [K('running-config', 'Copy from current system configuration', [K('startup-config', 'Copy to startup configuration', [], writeMem)])], null, { priv: true }),
+    K('copy', 'Copy from one file to another', [K('running-config', 'Copy from current system configuration', [K('startup-config', 'Copy to startup configuration', [], function (c) { return 'Destination filename [startup-config]? \n' + writeMem(c); })])], null, { priv: true }),
     K('clear', 'Reset functions', [
       K('ip', 'IP', [K('ospf', 'OSPF clear commands', [K('process', 'Reset all OSPF processes', [], resetOspf)], null, { k: ['router', 'l3switch'] }), K('bgp', 'Clear BGP neighbors', [P('WORD', 'Neighbor address or *', [P('LINE', 'soft [in|out]', [], function (c, a) { return resetBgp(c, [a[0], a[1]]); })], function (c, a) { return resetBgp(c, [a[0], '']); })], null, { k: ['router', 'l3switch'] })])
     ], null, { priv: true }),
@@ -194,35 +211,39 @@
       K('description', 'Interface specific description', [P('LINE', 'Up to 240 characters describing this interface', [], function (c, a) { eachSel(c, function (i) { i.desc = neg ? '' : a[0]; }); c.chg(); return ''; })], neg ? function (c) { eachSel(c, function (i) { i.desc = ''; }); c.chg(); return ''; } : null),
       K('shutdown', 'Shutdown the selected interface', [], function (c) { eachSel(c, function (i) { i.shutdown = !neg; }); c.chg(); return ''; }),
       K('ip', 'Interface Internet Protocol config commands', [
-        K('address', 'Set the IP address of an interface', neg ? [] : [P('IP', 'IP address', [P('MASK', 'IP subnet mask', [], setAddr)])], neg ? function (c) { eachSel(c, function (i) { i.ip = null; }); c.chg(); return ''; } : null),
-        K('mtu', 'Set IP Maximum Transmission Unit', neg ? [] : [P('NUM:68-9216', 'MTU (bytes)', [], function (c, a) { eachSel(c, function (i) { i.ipMtu = +a[0]; }); c.chg(); return ''; })], neg ? function (c) { eachSel(c, function (i) { i.ipMtu = null; }); c.chg(); return ''; } : null),
+        K('address', 'Set the IP address of an interface', neg ? NEGARGS : [P('IP', 'IP address', [P('MASK', 'IP subnet mask', [], setAddr)])], neg ? function (c) { eachSel(c, function (i) { i.ip = null; }); c.chg(); return ''; } : null),
+        K('mtu', 'Set IP Maximum Transmission Unit', neg ? NEGARGS : [P('NUM:68-9216', 'MTU (bytes)', [], function (c, a) { eachSel(c, function (i) { i.ipMtu = +a[0]; }); c.chg(); return ''; })], neg ? function (c) { eachSel(c, function (i) { i.ipMtu = null; }); c.chg(); return ''; } : null),
         K('ospf', 'OSPF interface commands', ospfIfCmds(neg), null, { k: ['router', 'l3switch'] })
       ]),
-      K('mtu', 'Set the interface Maximum Transmission Unit (MTU)', neg ? [] : [P('NUM:64-9216', 'MTU size in bytes', [], function (c, a) { eachSel(c, function (i) { i.mtu = +a[0]; }); c.chg(); return ''; })], neg ? function (c) { eachSel(c, function (i) { i.mtu = 1500; }); c.chg(); return ''; } : null),
+      K('mtu', 'Set the interface Maximum Transmission Unit (MTU)', neg ? NEGARGS : [P('NUM:64-9216', 'MTU size in bytes', [], function (c, a) { eachSel(c, function (i) { i.mtu = +a[0]; }); c.chg(); return ''; })], neg ? function (c) { eachSel(c, function (i) { i.mtu = 1500; }); c.chg(); return ''; } : null),
       K('switchport', 'Set switching mode characteristics', swCmds(neg), neg ? function () { return '% Este comando não é suportado nesta simulação.'; } : null, { k: ['switch', 'l3switch'] })
     ];
   }
   function ospfIfCmds(neg) {
     var set = function (field, parse) { return function (c, a) { eachSel(c, function (i) { i.ospf[field] = neg ? (field === 'mtuIgnore' ? false : null) : (parse ? parse(a[0]) : true); }); c.chg(); return ''; }; };
-    var num = function (h, min, max, field) { return K(field.w, h, neg ? [] : [P('NUM:' + min + '-' + max, h, [], set(field.f, function (v) { return +v; }))], neg ? set(field.f) : null); };
+    var num = function (h, min, max, field) { return K(field.w, h, neg ? NEGARGS : [P('NUM:' + min + '-' + max, h, [], set(field.f, function (v) { return +v; }))], neg ? set(field.f) : null); };
     return [
       num('Time between HELLO packets', 1, 65535, { w: 'hello-interval', f: 'hello' }), num('Interval after which a neighbor is declared dead', 1, 65535, { w: 'dead-interval', f: 'dead' }),
       num('Interface cost', 1, 65535, { w: 'cost', f: 'cost' }), num('Router priority', 0, 255, { w: 'priority', f: 'prio' }),
       K('mtu-ignore', 'Ignores the MTU in DBD packets', [], set('mtuIgnore')),
-      K('network', 'Network type', neg ? [] : [K('point-to-point', 'Specify OSPF point-to-point network', [], function (c) { eachSel(c, function (i) { i.ospf.net = 'POINT_TO_POINT'; }); c.chg(); return ''; }), K('broadcast', 'Specify OSPF broadcast multi-access network', [], function (c) { eachSel(c, function (i) { i.ospf.net = 'BROADCAST'; }); c.chg(); return ''; })], neg ? set('net') : null),
+      K('network', 'Network type', neg ? NEGARGS : [K('point-to-point', 'Specify OSPF point-to-point network', [], function (c) { eachSel(c, function (i) { i.ospf.net = 'POINT_TO_POINT'; }); c.chg(); return ''; }), K('broadcast', 'Specify OSPF broadcast multi-access network', [], function (c) { eachSel(c, function (i) { i.ospf.net = 'BROADCAST'; }); c.chg(); return ''; })], neg ? set('net') : null),
       P('NUM:1-65535', 'Process ID', [K('area', 'Set the OSPF area ID', [P('NUM:0-4294967295', 'OSPF area ID as a decimal value', [], function (c, a) { var rid = c.dev.cfg.ospf; if (!rid || rid.pid !== +a[0]) return '% OSPF: Process ' + a[0] + ' não existe. Crie com "router ospf ' + a[0] + '".'; eachSel(c, function (i) { i.ospf.pid = neg ? null : +a[0]; i.ospf.area = neg ? null : +a[1]; }); c.chg(); return ''; })])])
     ];
   }
   function swCmds(neg) {
-    var mode = function (m) { return K(m.w, m.h, [], function (c) { eachSel(c, function (i) { i.sw.mode = m.v; }); c.chg(); return ''; }); };
+    /* vIOS-L2 / Catalyst com suporte a ISL: tronco fixo exige escolher a encapsulação antes */
+    var mode = function (m) { return K(m.w, m.h, [], function (c) {
+      var bad = false; if (m.v === 'trunk') eachSel(c, function (i) { if (!i.sw.encap) bad = true; });
+      if (bad) return 'Command rejected: An interface whose trunk encapsulation is "Auto" can not be configured to "trunk" mode.';
+      eachSel(c, function (i) { i.sw.mode = m.v; }); c.chg(); return ''; }); };
     return [
-      K('mode', 'Set trunking mode of the interface', neg ? [] : [mode({ w: 'access', h: 'Set trunking mode to ACCESS unconditionally', v: 'access' }), mode({ w: 'trunk', h: 'Set trunking mode to TRUNK unconditionally', v: 'trunk' }),
+      K('mode', 'Set trunking mode of the interface', neg ? NEGARGS : [mode({ w: 'access', h: 'Set trunking mode to ACCESS unconditionally', v: 'access' }), mode({ w: 'trunk', h: 'Set trunking mode to TRUNK unconditionally', v: 'trunk' }),
         K('dynamic', 'Set trunking mode to dynamically negotiate access or trunk mode', [mode({ w: 'auto', h: 'Set trunking mode dynamic negotiation parameter to AUTO', v: null }), mode({ w: 'desirable', h: 'Set trunking mode dynamic negotiation parameter to DESIRABLE', v: null })])], neg ? function (c) { eachSel(c, function (i) { i.sw.mode = null; }); c.chg(); return ''; } : null),
-      K('access', 'Set access mode characteristics of the interface', [K('vlan', 'Set VLAN when interface is in access mode', neg ? [] : [P('NUM:1-4094', 'VLAN ID of the VLAN when this port is in access mode', [], function (c, a) {
+      K('access', 'Set access mode characteristics of the interface', [K('vlan', 'Set VLAN when interface is in access mode', neg ? NEGARGS : [P('NUM:1-4094', 'VLAN ID of the VLAN when this port is in access mode', [], function (c, a) {
         var out = ''; if (!c.dev.cfg.vlans[+a[0]]) { c.dev.cfg.vlans[+a[0]] = 'VLAN' + (('0000' + a[0]).slice(-4)); out = '% Access VLAN does not exist. Creating vlan ' + a[0]; }
         eachSel(c, function (i) { i.sw.access = +a[0]; }); c.chg(); return out; })], neg ? function (c) { eachSel(c, function (i) { i.sw.access = 1; }); c.chg(); return ''; } : null)]),
       K('trunk', 'Set trunking characteristics of the interface', [
-        K('allowed', 'Set allowed VLAN characteristics when interface is in trunking mode', [K('vlan', 'Set allowed VLANs when interface is in trunking mode', neg ? [] : [
+        K('allowed', 'Set allowed VLAN characteristics when interface is in trunking mode', [K('vlan', 'Set allowed VLANs when interface is in trunking mode', neg ? NEGARGS : [
           P('VLANS', 'VLAN IDs of the allowed VLANs when this port is in trunking mode', [], function (c, a) { var L = parseVlans(a[0]); if (!L.length) return '% Invalid input'; eachSel(c, function (i) { i.sw.allowed = L; }); c.chg(); return ''; }),
           K('add', 'add VLANs to the current list', [P('VLANS', 'VLAN IDs of the allowed VLANs when this port is in trunking mode', [], function (c, a) { var L = parseVlans(a[0]); eachSel(c, function (i) { var cur = i.sw.allowed === 'all' ? null : i.sw.allowed; if (cur) i.sw.allowed = cur.concat(L).filter(function (v, k, r) { return r.indexOf(v) === k; }).sort(function (x, y) { return x - y; }); }); c.chg(); return ''; })]),
           K('remove', 'remove VLANs from the current list', [P('VLANS', 'VLAN IDs of disallowed VLANS when this port is in trunking mode', [], function (c, a) { var L = parseVlans(a[0]); eachSel(c, function (i) { var cur = i.sw.allowed === 'all' ? S.vlanList('1-4094') : i.sw.allowed; i.sw.allowed = cur.filter(function (v) { return L.indexOf(v) < 0; }); }); c.chg(); return ''; })]),
@@ -230,15 +251,15 @@
           K('all', 'all VLANs', [], function (c) { eachSel(c, function (i) { i.sw.allowed = 'all'; }); c.chg(); return ''; }),
           K('none', 'no VLANs', [], function (c) { eachSel(c, function (i) { i.sw.allowed = []; }); c.chg(); return ''; })
         ], neg ? function (c) { eachSel(c, function (i) { i.sw.allowed = 'all'; }); c.chg(); return ''; } : null)]),
-        K('native', 'Set trunking native characteristics when interface is in trunking mode', [K('vlan', 'Set native VLAN when interface is in trunking mode', neg ? [] : [P('NUM:1-4094', 'VLAN ID', [], function (c, a) { eachSel(c, function (i) { i.sw.native = +a[0]; }); c.chg(); return ''; })], neg ? function (c) { eachSel(c, function (i) { i.sw.native = 1; }); c.chg(); return ''; } : null)]),
-        K('encapsulation', 'Set trunking encapsulation when interface is in trunking mode', [K('dot1q', 'Interface uses only 802.1q trunking encapsulation when trunking', [], function () { return ''; })])
+        K('native', 'Set trunking native characteristics when interface is in trunking mode', [K('vlan', 'Set native VLAN when interface is in trunking mode', neg ? NEGARGS : [P('NUM:1-4094', 'VLAN ID', [], function (c, a) { eachSel(c, function (i) { i.sw.native = +a[0]; }); c.chg(); return ''; })], neg ? function (c) { eachSel(c, function (i) { i.sw.native = 1; }); c.chg(); return ''; } : null)]),
+        K('encapsulation', 'Set trunking encapsulation when interface is in trunking mode', neg ? NEGARGS : [K('dot1q', 'Interface uses only 802.1q trunking encapsulation when trunking', [], function (c) { eachSel(c, function (i) { i.sw.encap = 'dot1q'; }); c.chg(); return ''; })], neg ? function (c) { eachSel(c, function (i) { delete i.sw.encap; }); c.chg(); return ''; } : null)
       ]),
-      K('nonegotiate', 'Device will not engage in negotiation protocol on this interface', [], function () { return ''; })
+      K('nonegotiate', 'Device will not engage in negotiation protocol on this interface', [], function (c) { eachSel(c, function (i) { if (neg) delete i.sw.noneg; else i.sw.noneg = true; }); c.chg(); return ''; })
     ];
   }
   function ospfCmds(neg) {
     return [
-      K('router-id', 'router-id for this OSPF process', neg ? [] : [P('IP', 'OSPF router-id in IP address format', [], function (c, a) { c.dev.cfg.ospf.rid = a[0]; c.chg(); return '% OSPF: Reload or use "clear ip ospf process" command, for this to take effect'; })], neg ? function (c) { c.dev.cfg.ospf.rid = null; c.chg(); return ''; } : null),
+      K('router-id', 'router-id for this OSPF process', neg ? NEGARGS : [P('IP', 'OSPF router-id in IP address format', [], function (c, a) { c.dev.cfg.ospf.rid = a[0]; c.chg(); return '% OSPF: Reload or use "clear ip ospf process" command, for this to take effect'; })], neg ? function (c) { c.dev.cfg.ospf.rid = null; c.chg(); return ''; } : null),
       K('network', 'Enable routing on an IP network', [P('IP', 'Network number', [P('WC', 'OSPF wild card bits', [K('area', 'Set the OSPF area ID', [P('NUM:0-4294967295', 'OSPF area ID as a decimal value', [], function (c, a) {
         var o = c.dev.cfg.ospf, key = a[0] + ' ' + a[1] + ' ' + (+a[2]); o.nets = o.nets.filter(function (n) { return (n.ip + ' ' + n.wc + ' ' + n.area) !== key; }); if (!neg) o.nets.push({ ip: a[0], wc: a[1], area: +a[2] }); c.chg(); return '';
       })])])])]),
@@ -251,27 +272,30 @@
   function bgpCmds(neg) {
     var nbr = function (ipS, fn) { return function (c, a) { var b = c.dev.cfg.bgp; if (S.ip2n(a[0]) === null) return null; return fn(c, b, a); }; };
     return [
-      K('bgp', 'BGP specific commands', [K('router-id', 'Override configured router identifier', neg ? [] : [P('IP', 'Manually configured router identifier', [], function (c, a) { c.dev.cfg.bgp.rid = a[0]; c.chg(); return ''; })], neg ? function (c) { c.dev.cfg.bgp.rid = null; c.chg(); return ''; } : null), K('log-neighbor-changes', 'Log neighbor up/down and reset reason', [], function () { return ''; })]),
+      K('bgp', 'BGP specific commands', [K('router-id', 'Override configured router identifier', neg ? NEGARGS : [P('IP', 'Manually configured router identifier', [], function (c, a) { c.dev.cfg.bgp.rid = a[0]; c.chg(); return ''; })], neg ? function (c) { c.dev.cfg.bgp.rid = null; c.chg(); return ''; } : null), K('log-neighbor-changes', 'Log neighbor up/down and reset reason', [], function () { return ''; })]),
       K('neighbor', 'Specify a neighbor router', [P('IP', 'Neighbor address', [
-        K('remote-as', 'Specify a BGP neighbor', neg ? [] : [P('NUM:1-4294967295', 'AS of remote neighbor', [], nbr('', function (c, b, a) { if (b.nbrs[a[0]] && b.nbrs[a[0]].remote !== +a[1]) return '% Cannot change the remote-as of an existing neighbor. Use "no neighbor ' + a[0] + '" first.'; b.nbrs[a[0]] = b.nbrs[a[0]] || { remote: +a[1], nhs: false, desc: '', shutdown: false }; b.nbrs[a[0]].remote = +a[1]; c.chg(); return ''; }))], neg ? nbr('', function (c, b, a) { delete b.nbrs[a[0]]; c.chg(); return ''; }) : null),
+        K('remote-as', 'Specify a BGP neighbor', neg ? NEGARGS : [P('NUM:1-4294967295', 'AS of remote neighbor', [], nbr('', function (c, b, a) { if (b.nbrs[a[0]] && b.nbrs[a[0]].remote !== +a[1]) return '% Cannot change the remote-as of an existing neighbor. Use "no neighbor ' + a[0] + '" first.'; b.nbrs[a[0]] = b.nbrs[a[0]] || { remote: +a[1], nhs: false, desc: '', shutdown: false }; b.nbrs[a[0]].remote = +a[1]; c.chg(); return ''; }))], neg ? nbr('', function (c, b, a) { delete b.nbrs[a[0]]; c.chg(); return ''; }) : null),
         K('description', 'Neighbor specific description', [P('LINE', 'Up to 80 characters describing this neighbor', [], nbr('', function (c, b, a) { if (!b.nbrs[a[0]]) return '% Specify remote-as or peer-group commands first'; b.nbrs[a[0]].desc = neg ? '' : a[1]; c.chg(); return ''; }))]),
         K('next-hop-self', 'Disable the next hop calculation for this neighbor', [], nbr('', function (c, b, a) { if (!b.nbrs[a[0]]) return '% Specify remote-as or peer-group commands first'; b.nbrs[a[0]].nhs = !neg; c.chg(); return ''; })),
         K('shutdown', 'Administratively shut down this neighbor', [], nbr('', function (c, b, a) { if (!b.nbrs[a[0]]) return '% Specify remote-as or peer-group commands first'; b.nbrs[a[0]].shutdown = !neg; c.chg(); return ''; })),
         K('activate', 'Enable the Address Family for this Neighbor', [], nbr('', function (c, b, a) { if (!b.nbrs[a[0]]) return '% Specify remote-as or peer-group commands first'; return ''; }))
       ], neg ? nbr('', function (c, b, a) { delete b.nbrs[a[0]]; c.chg(); return ''; }) : null)]),
       K('network', 'Specify a network to announce via BGP', [P('IP', 'Network number', [K('mask', 'Network mask', [P('MASK', 'Network mask', [], function (c, a) { var b = c.dev.cfg.bgp; if (S.lenOfMask(a[1]) === null) return null; b.nets = b.nets.filter(function (n) { return !(n.ip === a[0] && n.mask === a[1]); }); if (!neg) b.nets.push({ ip: a[0], mask: a[1] }); c.chg(); return ''; })])])]),
-      K('address-family', 'Enter Address Family command mode', neg ? [] : [K('ipv4', 'Address family', [K('unicast', 'Address Family modifier', [], function (c) { c.cli.push('bgpaf'); return ''; })], function (c) { c.cli.push('bgpaf'); return ''; })]),
+      K('address-family', 'Enter Address Family command mode', neg ? NEGARGS : [K('ipv4', 'Address family', [K('unicast', 'Address Family modifier', [], function (c) { c.cli.push('bgpaf'); return ''; })], function (c) { c.cli.push('bgpaf'); return ''; })]),
       K('exit-address-family', 'Exit from Address Family configuration mode', [], function (c) { c.cli.exitMode(); return ''; }, { afOnly: true })
     ];
   }
   var configCmds = function (neg) {
     return [
-      K('hostname', 'Set system\'s network name', neg ? [] : [P('WORD', 'This system\'s network name', [], function (c, a) { c.dev.cfg.hostname = a[0]; c.chg(); return ''; })]),
-      K('interface', 'Select an interface to configure', neg ? [] : [K('range', 'interface range command', [P('LINE', 'Interface range', [], function (c, a) { var L = parseRange(a[0]); if (!L || L.some(function (n) { return !c.dev.cfg.ifaces[n]; })) return null; c.cli.push('if', L); return ''; })], null, { k: ['switch', 'l3switch'] }), P('IFACE', 'Interface', [], function (c, a) {
+      K('hostname', 'Set system\'s network name', neg ? NEGARGS : [P('WORD', 'This system\'s network name', [], function (c, a) { c.dev.cfg.hostname = a[0]; c.chg(); return ''; })], neg ? function (c) { c.dev.cfg.hostname = c.dev.kind === 'router' ? 'Router' : 'Switch'; c.chg(); return ''; } : null),
+      K('interface', 'Select an interface to configure', neg ? NEGARGS : [K('range', 'interface range command', [P('LINE', 'Interface range', [], function (c, a) { var L = parseRange(a[0]); if (!L || L.some(function (n) { return !c.dev.cfg.ifaces[n]; })) return null; c.cli.push('if', L); return ''; })], null, { k: ['switch', 'l3switch'] }), P('IFACE', 'Interface', [], function (c, a) {
         var n = S.canonIf(a[0]), i = ifaceCheck(c, n, true); if (!i) return null; c.cli.push('if', [n]); if (S.isSvi(n) || S.isLoop(n)) c.chg(); return '';
       })], neg ? null : null),
       K('vlan', 'Configure VLAN parameters', neg ? [P('NUM:2-4094', 'ISL VLAN IDs 1-4094', [], function (c, a) { delete c.dev.cfg.vlans[+a[0]]; c.chg(); return ''; })] : [P('NUM:1-4094', 'ISL VLAN IDs 1-4094', [], function (c, a) { if (!c.dev.cfg.vlans[+a[0]]) { c.dev.cfg.vlans[+a[0]] = 'VLAN' + ('0000' + a[0]).slice(-4); c.chg(); } c.cli.push('vlan', [+a[0]]); return ''; })], null, { k: ['switch', 'l3switch'] }),
-      K('router', 'Enable a routing process', neg ? [] : [
+      K('router', 'Enable a routing process', neg ? [
+        K('ospf', 'Open Shortest Path First (OSPF)', [P('NUM:1-65535', 'Process ID', [], function (c, a) { if (c.dev.cfg.ospf && c.dev.cfg.ospf.pid === +a[0]) { c.dev.cfg.ospf = null; c.chg(); } return ''; })]),
+        K('bgp', 'Border Gateway Protocol (BGP)', [P('NUM:1-4294967295', 'AS number', [], function (c, a) { if (c.dev.cfg.bgp && c.dev.cfg.bgp.asn === +a[0]) { c.dev.cfg.bgp = null; c.chg(); } return ''; })])
+      ] : [
         K('ospf', 'Open Shortest Path First (OSPF)', [P('NUM:1-65535', 'Process ID', [], function (c, a) { var cfg = c.dev.cfg; if (!cfg.ospf) { cfg.ospf = { pid: +a[0], rid: null, nets: [], passive: [], passiveAll: false }; c.chg(); } else if (cfg.ospf.pid !== +a[0]) return '% Esta simulação suporta um único processo OSPF por equipamento (já existe o processo ' + cfg.ospf.pid + ').'; c.cli.push('ospf'); return ''; })], null, { k: ['router', 'l3switch'] }),
         K('bgp', 'Border Gateway Protocol (BGP)', [P('NUM:1-4294967295', 'AS number', [], function (c, a) { var cfg = c.dev.cfg; if (!cfg.bgp) { cfg.bgp = { asn: +a[0], rid: null, nbrs: {}, nets: [] }; c.chg(); } else if (cfg.bgp.asn !== +a[0]) return 'BGP is already running; AS is ' + cfg.bgp.asn; c.cli.push('bgp'); return ''; })], null, { k: ['router', 'l3switch'] })]),
       K('ip', 'Global IP configuration subcommands', [
@@ -417,7 +441,7 @@
   function createHost(lab, id) {
     var dev = lab.devices[id], cli = { lab: lab, id: id, dev: dev, host: true, history: [], mark: lab.seq - 1 };
     cli.prompt = function () { return 'usuario@' + dev.cfg.hostname + ':~$'; };
-    cli.help = function () { return 'Comandos: ping [-c N] [-s TAM] IP | traceroute IP | ip addr | ip route | clear'; };
+    cli.help = function () { return 'Comandos: ping [-c N] [-s TAM] IP | traceroute [-n] IP | ip addr | ip route | help'; };
     cli.complete = function (l) { return l; };
     cli.exec = function (line) {
       var res = { cmd: line, prompt: cli.prompt(), out: '', changed: false, dt: 1, canon: '', scope: '', act: null, error: false, async: [] }, t = line.trim().split(/\s+/);
@@ -428,9 +452,12 @@
         var cnt = 4, size = 56, ip = null; for (var i = 1; i < t.length; i++) { if (t[i] === '-c') cnt = Math.max(1, Math.min(10, +t[++i] || 4)); else if (t[i] === '-s') size = +t[++i] || 56; else ip = t[i]; }
         if (!ip || S.ip2n(ip) === null) res.out = 'ping: ' + (ip || '') + ': Name or service not known'; else res.out = hostPing(lab, id, ip, cnt, size, res);
       } else if (t[0] === 'traceroute' || t[0] === 'tracepath') {
-        var d2 = t[1]; if (!d2 || S.ip2n(d2) === null) res.out = 'traceroute: unknown host ' + (d2 || ''); else res.out = hostTrace(lab, id, d2, res);
+        var d2 = null; for (var j = 1; j < t.length; j++) { if (/^-[mqwfp]$/.test(t[j])) j++; else if (t[j].charAt(0) !== '-') d2 = t[j]; } /* opções comuns são aceitas e ignoradas */
+        if (!d2 || S.ip2n(d2) === null) res.out = 'traceroute: unknown host ' + (d2 || ''); else res.out = hostTrace(lab, id, d2, res);
       } else if (t[0] === 'ip' && /^a(ddr)?$/.test(t[1] || '')) {
         res.out = '1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536\n    inet 127.0.0.1/8 scope host lo\n2: eth0: <BROADCAST,MULTICAST,' + (st.proto === 'up' ? 'UP,LOWER_UP' : 'NO-CARRIER') + '> mtu ' + ifc.mtu + ' state ' + (st.proto === 'up' ? 'UP' : 'DOWN') + '\n    link/ether ' + S.macOf(id, iface).replace(/\./g, '').replace(/(..)(?=.)/g, '$1:') + ' brd ff:ff:ff:ff:ff:ff' + (ifc.ip ? '\n    inet ' + ifc.ip.a + '/' + S.lenOfMask(ifc.ip.m) + ' brd ' + S.n2ip((S.netNum(ifc.ip.a, S.lenOfMask(ifc.ip.m)) | (~S.ip2n(ifc.ip.m) >>> 0)) >>> 0) + ' scope global eth0' : '');
+      } else if (t[0] === 'ip' && /^(a(ddr)?|r(oute)?)$/.test(t[1] || '') && /^(add|del|delete|change|replace|flush|append)$/.test(t[2] || '')) {
+        res.out = 'RTNETLINK answers: Operation not permitted'; res.error = true; /* usuário comum; a Central não simula mudanças nas estações */
       } else if (t[0] === 'ip' && /^r(oute)?$/.test(t[1] || '')) {
         res.out = (dev.cfg.defaultGw ? 'default via ' + dev.cfg.defaultGw + ' dev eth0\n' : '') + (ifc.ip ? S.n2ip(S.netNum(ifc.ip.a, S.lenOfMask(ifc.ip.m))) + '/' + S.lenOfMask(ifc.ip.m) + ' dev eth0 proto kernel scope link src ' + ifc.ip.a : '');
       } else if (t[0] === 'help') res.out = cli.help();

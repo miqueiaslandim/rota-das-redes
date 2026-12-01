@@ -1,0 +1,178 @@
+Central de Operações — consolidação: evidências de teste
+Gerado em 2026-12-01T10:57Z na branch claude/evolution, com o código deste commit (base anterior: 52a2796).
+Ambiente: Node v22.23.5, Python 3.13.18, Playwright/Chromium local, site servido em http://127.0.0.1:8765. Firefox e WebKit: só no CI.
+
+== npm run test:node
+
+PASS diag.test.js  (149 ms)
+PASS expect.test.js  (154 ms)
+PASS game.test.js  (37 ms)
+PASS net.test.js  (102 ms)
+PASS noc-consolidacao.test.js  (3189 ms)
+PASS noc.test.js  (506 ms)
+PASS pcap.test.js  (260 ms)
+PASS progress.test.js  (40 ms)
+PASS recursos.test.js  (26 ms)
+PASS roteiros.test.js  (222 ms)
+PASS sample.test.js  (48 ms)
+PASS sim-engine.test.js  (123 ms)
+PASS store.test.js  (39 ms)
+PASS tcpseq.test.js  (59 ms)
+PASS topo.test.js  (23 ms)
+
+15/15 arquivos de teste passaram
+
+== node tests/node/noc-consolidacao.test.js
+PASS retomada reproduz exatamente o atendimento: inc-ospf-filial
+PASS retomada reproduz exatamente o atendimento: inc-vlan-andar2
+PASS retomada reproduz exatamente o atendimento: inc-bgp-parceiro
+PASS retomada: o atendimento continua de onde parou (comandos seguintes iguais ao original)
+PASS retomada: edições de texto seguidas viram uma ação só (registro compacto)
+PASS retomada: registros inválidos ou corrompidos são recusados sem exceção
+PASS retomada: registro adulterado ou de outra versão é retomado com aviso
+PASS retomada: relógio absurdo não trava (limite de 1 dia, avanço rápido, aviso)
+PASS retomada: textos longos e linhas gigantes são truncados
+PASS avaliação: textos neutros não antecipam protocolo nem tecnologia
+PASS avaliação: catálogo geral único para todos os chamados, sem dicas e sem diagnóstico de múltipla escolha
+PASS avaliação: atendimento completo às cegas tira nota alta, "resolveu e compreendeu" e XP de avaliação
+PASS avaliação: diagnóstico estruturado com crédito parcial
+PASS avaliação: tentativa e erro e interrupções em produção custam pontos; no treino só aparecem no relatório
+PASS avaliação: hipótese do catálogo que não se aplica — descartar não pontua, confirmar tira pontos
+PASS brecha: fixar tudo indiscriminadamente reduz a nota de evidências
+PASS brecha: associar todas as evidências a todas as hipóteses não maximiza a nota
+PASS brecha: descartar todas as hipóteses sem evidência não pontua
+PASS brecha: texto de enchimento e campos repetidos na documentação
+PASS brecha: encerrar sem fazer nada não dá XP e tira nota baixa
+PASS XP: chute certo sem investigação dá só o XP da correção; contorno não dá XP de correção
+PASS técnico I1: retransmissões e "Ignore timer expired" nas duas pontas, no ritmo do IOS (≈125 s + 60 s)
+PASS técnico I1: MTU da interface (show interfaces) ≠ IP MTU (show ip interface)
+PASS técnico I2: tronco exige encapsulação antes de "switchport mode trunk" (vIOS-L2) e a configuração mostra a encapsulação
+PASS técnico I2: o lado de acesso encaminha a VLAN 20 no tronco; o núcleo não
+PASS técnico I3: caminho com next-hop inacessível aparece como válido não-melhor ("* i") e "no best path"
+PASS técnico I3: rota padrão estática torna o next-hop resolvível (comportamento do IOS) e é classificada como contorno
+PASS técnico: show clock com o dia da semana certo em cada cenário
+PASS terminal: comandos reais não simulados respondem explicitamente (não "Invalid input")
+PASS terminal (estação): opções comuns aceitas e mudanças recusadas como no Linux sem privilégio
+PASS fuzz: 6000 linhas aleatórias em todos os equipamentos sem exceção, saídas sempre texto e relógio limitado
+PASS IOS 15: running-config do BGP em formato plano, network antes dos vizinhos, vizinhos em ordem de endereço
+PASS show ip bgp summary: vizinhos em ordem de endereço e mesma versão de tabela que show ip bgp
+PASS versão da tabela BGP cresce quando o caminho passa a ser o melhor
+PASS show interfaces switchport: tronco com DTP (Negotiation On), acesso Off, nonegotiate Off; encapsulamento padrão "negotiate"
+PASS forma "no" aceita os argumentos da forma positiva (como o IOS): no ip mtu 1400, no switchport trunk allowed vlan, no ip ospf ...
+PASS no router ospf/bgp remove o processo; no hostname volta ao padrão
+PASS idade das rotas: rota recém-aprendida aparece com segundos; rotas antigas seguem a vizinhança/sessão que as trouxe
+38/38
+
+== node tests/node/roteiros.test.js
+PASS todo incidente tem roteiro de simulador
+PASS o simulador cumpre todos os pontos de verificação dos roteiros
+PASS docs/roteiros/inc-ospf-filial.md está atualizado
+PASS docs/roteiros/inc-vlan-andar2.md está atualizado
+PASS docs/roteiros/inc-bgp-parceiro.md está atualizado
+PASS docs/roteiros/MODELO-RESULTADO.md está atualizado
+PASS geração é determinística
+PASS cada roteiro tem sintoma, correção e verificação, com o que conferir em todo passo
+PASS roteiros não citam empresas reais nem endereços fora de faixas privadas/documentação
+9/9 verificações dos roteiros
+
+== node tools/roteiro-simulador.js --check
+ok docs/roteiros/inc-ospf-filial.md
+ok docs/roteiros/inc-vlan-andar2.md
+ok docs/roteiros/inc-bgp-parceiro.md
+ok docs/roteiros/MODELO-RESULTADO.md
+
+== python3 tests/run-ui.py (Chromium)
+PASS axe3_test.py  (55 s)
+PASS noc2_test.py  (16 s)
+PASS noc_test.py  (12 s)
+PASS persist_test.py  (51 s)
+PASS privacy_test.py  (3 s)
+PASS ui2_test.py  (20 s)
+PASS ui3_test.py  (8 s)
+PASS ui4_test.py  (9 s)
+PASS ui5_test.py  (12 s)
+PASS ui_test.py  (22 s)
+10/10 arquivos de UI passaram
+
+== python3 tests/ui/noc2_test.py (Chromium)
+PASS treino: dica para quem esquece o enable
+PASS caderno: o relógio não fecha "Evidências associadas" aberto pela pessoa
+PASS caderno: associar evidência mantém o detalhe aberto
+PASS indicador de salvamento
+PASS ao recarregar, a página começa do topo (onde está o Continuar)
+PASS fila mostra o atendimento em andamento
+PASS axe fila com atendimento em andamento
+PASS retomada: mesmo equipamento e mesmo modo de configuração
+PASS retomada: tela do terminal refeita a partir do registro
+PASS retomada: evidência e hipótese preservadas
+PASS retomada: registro do incidente preservado
+PASS retomada: sem aviso de divergência
+PASS retomada: histórico de comandos (↑)
+PASS terminal: aumentar a letra
+PASS terminal: expandir ocupa a janela
+PASS terminal expandido: foco no comando
+PASS axe terminal expandido
+PASS terminal: Esc restaura
+PASS terminal: altura ajustável (alça de redimensionar)
+PASS topologia: zoom altera a área visível
+PASS topologia: arrastar move a área com zoom
+PASS topologia: ajustar volta ao todo
+PASS topologia: expandir ocupa a janela
+PASS topologia expandida: clicar no equipamento ainda troca o terminal
+PASS axe topologia expandida
+PASS topologia: Esc restaura
+PASS relato: prévia com descrição e contexto do chamado
+PASS relato: anotações do aluno não vão para o texto
+PASS relato: link do GitHub pré-preenchido
+PASS relato: contexto pode ser retirado
+PASS axe diálogo de relato
+PASS relato: nada foi enviado pela página
+PASS relato: diálogo fecha e some
+PASS relato: foco volta para a página
+PASS avaliação: fila sem área nem protocolo
+PASS avaliação: avisa quando não será às cegas
+PASS avaliação: cabeçalho e chamado sem o protocolo
+PASS avaliação: sem camada de vizinhanças e sem aba de dicas
+PASS avaliação: catálogo geral de hipóteses
+PASS avaliação: sem validação assistida e com diagnóstico estruturado
+PASS axe atendimento em modo avaliação
+PASS avaliação: relatório indica o modo
+PASS avaliação: diagnóstico estruturado avaliado
+PASS axe relatório do modo avaliação
+PASS avaliação: fila registra a avaliação
+PASS modo escolhido é lembrado
+PASS antes de apagar: atendimento em andamento existe
+PASS apagar progresso também apaga atendimentos em andamento
+PASS celular (light): terminal expandido ocupa a tela
+PASS celular (light): comando funciona com o terminal expandido
+PASS celular (light): sem rolagem horizontal
+PASS axe celular light
+PASS celular (dark): terminal expandido ocupa a tela
+PASS celular (dark): comando funciona com o terminal expandido
+PASS celular (dark): sem rolagem horizontal
+PASS axe celular dark
+48/48 verificações da Central (consolidação)
+
+== Estabilidade de tests/ui/noc_test.py depois da correção do caderno (6 execuções seguidas)
+execução 1: 40/40 verificações da Central
+execução 2: 40/40 verificações da Central
+execução 3: 40/40 verificações da Central
+execução 4: 40/40 verificações da Central
+execução 5: 40/40 verificações da Central
+execução 6: 40/40 verificações da Central
+(antes da correção: 1 falha em 5 execuções e 1 falha na suíte completa, no mesmo ponto: detalhe 'Evidências associadas' fechado pelo relógio)
+
+== Volta à versão publicada (d26cf7a) com dados da versão nova e retorno (script ad hoc, Chromium)
+chaves no navegador (versão nova): ['rota-das-redes:noc:atendimentos', 'rota-das-redes:noc:prefs', 'rota-das-redes:v1', 'rota-das-redes:v2']
+XP na versão nova: Nv 1 Aprendiz de cabo 30 XP
+versão publicada d26cf7a abriu: True | erros de página: nenhum
+XP na versão publicada: Nv 1 Aprendiz de cabo 30 XP
+navegação nas abas da versão publicada, erros: nenhum
+chaves depois de usar a versão publicada: ["rota-das-redes:noc:atendimentos","rota-das-redes:noc:prefs","rota-das-redes:v1","rota-das-redes:v2"]
+de volta à versão nova: atendimento em andamento = 1 | erros: nenhum
+texto do chamado BGP na fila: INC-6114 · Roteamento (BGP) · CCNP |  | Usuários sem acesso ao portal do parceiro de pagamentos |  | Cooperativa Agro Sul (empresa fictícia). Toda a rede de usuários (192.0.2.0/25) sem acesso ao parceiro. Acesso entre redes internas funcionando. |  | S2 — Alta | Resolvido · melhor nota 34 | Atender de novo
+
+== Retomada de atendimentos longos (Node): 240 ações, ~2 h simuladas
+inc-ospf-filial | ações 240 | tempo simulado 7440 s | registro 10448 bytes | retomada 393 ms | avisos []
+inc-vlan-andar2 | ações 240 | tempo simulado 7440 s | registro 10632 bytes | retomada 171 ms | avisos []
+inc-bgp-parceiro | ações 240 | tempo simulado 7440 s | registro 10198 bytes | retomada 583 ms | avisos []

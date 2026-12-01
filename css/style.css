@@ -533,8 +533,30 @@ svg.spark text { font: 500 11px var(--font-mono); fill: var(--muted); }
 
 .noc-term { display: flex; flex-direction: column; gap: 10px; }
 .noc-devs { display: flex; flex-wrap: wrap; gap: 6px; }
-.term-screen { background: var(--code-bg); border-radius: 10px; }
-.term-out { height: min(58vh, 560px); overflow: auto; padding: 12px 14px; color: var(--code-ink); font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.45; }
+.term-screen { background: var(--code-bg); border-radius: 10px; height: min(58vh, 560px); min-height: 180px; max-height: 92vh; resize: vertical; overflow: hidden; }
+.term-out { height: 100%; overflow: auto; padding: 12px 14px; color: var(--code-ink); font-family: var(--font-mono); font-size: var(--term-font, 0.82rem); line-height: 1.45; }
+.term-out .thint { color: #9FD3F2; font-family: var(--font-body); font-style: italic; white-space: pre-wrap; }
+.noc-cardhead { justify-content: space-between; align-items: center; gap: 8px; }
+.noc-tview, .noc-zoom { gap: 6px; }
+.noc-head-side { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.noc-save { font-size: 0.8rem; color: var(--muted); }
+.noc-save.bad { color: var(--bad); font-weight: 600; }
+.noc-warn { border-left: 4px solid var(--l3); }
+.noc-guide summary { cursor: pointer; }
+.noc-guide ol { margin: 10px 0 6px; display: flex; flex-direction: column; gap: 4px; }
+.noc-inprog { color: var(--ok-t); font-weight: 600; }
+.noc-modes { display: flex; flex-direction: column; gap: 8px; }
+.noc-topo.zoomed { cursor: grab; touch-action: none; }
+.noc-topo.zoomed:active { cursor: grabbing; }
+/* ampliar terminal ou topologia: ocupa a janela; Esc restaura */
+.card.noc-max { position: fixed; inset: 0; z-index: 60; border-radius: 0; margin: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; box-shadow: none; }
+.noc-term.noc-max .term-screen { flex: 1 1 auto; height: auto !important; max-height: none; resize: none; }
+.noc-topo-card.noc-max .noc-topo { flex: 1 1 auto; display: flex; min-height: 0; }
+.noc-topo-card.noc-max .noc-svg { width: 100%; height: 100%; max-height: calc(100vh - 130px); }
+.noc-dialog { width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; background: var(--surface); color: var(--ink); display: flex; flex-direction: column; gap: 12px; }
+.noc-dialog:not([open]) { display: none; }
+.noc-dialog::backdrop { background: rgba(10, 18, 28, 0.55); }
+.noc-dialog .noc-pre { font-family: var(--font-mono); font-size: 0.78rem; width: 100%; max-width: none; }
 .term-out:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .term-out pre { margin: 0; white-space: pre; font: inherit; }
 .term-out .tasync, .term-out .tsys { white-space: pre-wrap; word-break: break-word; }

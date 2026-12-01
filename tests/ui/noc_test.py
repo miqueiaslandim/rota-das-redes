@@ -119,6 +119,8 @@ with sync_playwright() as p:
     run_axe(pg, 'atendimento-fechamento')
     xp0 = pg.locator('#xp').inner_text()
     pg.click('button:has-text("Encerrar atendimento")')
+    ok('encerrar pede confirmação', pg.locator('.noc-total').count() == 0 and pg.locator('button:has-text("Confirmar: encerrar")').count() == 1)
+    pg.click('button:has-text("Confirmar: encerrar")')
     pg.wait_for_selector('.noc-total')
     total = int(pg.locator('.noc-total strong').inner_text())
     ok('avaliação alta para atendimento completo', total >= 80, str(total))

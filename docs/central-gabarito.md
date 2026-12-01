@@ -51,7 +51,7 @@ Todos os nomes de empresa, pessoas e chamados são fictícios. Endereços públi
 
 ## INC-6114 — Usuários sem acesso ao portal do parceiro (BGP)
 
-**Topologia:** ISP-AS65000 —eBGP— R1-BORDA (AS 65010) —iBGP + OSPF— R2-NUCLEO — usuários 192.0.2.0/25. Portal em 203.0.113.10 (anunciado pelo provedor como 203.0.113.0/24).
+**Topologia:** ISP-TRANSITO (AS 65000) —eBGP— R1-BORDA (AS 65010) —iBGP + OSPF— R2-NUCLEO — usuários 192.0.2.0/25. Portal em 203.0.113.10 (anunciado pelo provedor como 203.0.113.0/24).
 
 **Causa raiz:** na troca do núcleo, a configuração foi refeita "do modelo padrão" e o `neighbor 10.30.12.2 next-hop-self` de R1 não voltou. Em iBGP o NEXT_HOP vindo do eBGP é repassado sem alteração: R2 recebe o prefixo com next-hop 198.51.100.1, que não está no OSPF. O caminho fica `* i` (válido, não melhor), `(inaccessible)`, `no best path`, e não entra na RIB. O PC recebe "Destination Net Unreachable" de R2.
 

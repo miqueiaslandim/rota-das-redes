@@ -16,6 +16,7 @@ js/sim-*.js         Central de Operações: motor de simulação, terminal, inci
 js/view-noc.js      tela da Central de Operações
 js/data-*.js        conteúdo: trilha, plano, quiz, labs, recursos, topologias, comandos
 js/trainer.js, topo.js, view-*.js   treino, diagramas e telas
+tools/              utilitários de desenvolvimento (não carregados pelo site): roteiros de laboratório da Central
 ```
 
 ## Decisões
@@ -50,4 +51,7 @@ Nada é enviado a servidor (verificado por `tests/ui/privacy_test.py`).
 - **Tempo simulado** (`lab.clock`) com convergência encurtada; cada condição de adjacência guarda "desde quando" vale (`lab.since`), o que permite estados intermediários, logs periódicos, desfazer "como se nada tivesse acontecido" e envelhecer o cenário.
 - **Incidentes são dados** (`sim-incidents.js`): configurações em texto aplicadas pelo próprio terminal, histórico de logs, sondas, evidências, hipóteses, regras de mudança e verificações (`servico`, `raiz`, `protecao`).
 - **Avaliação** (`sim-session.js`): validação num clone convergido; mudanças classificadas por regra do incidente ou, se não previstas, por ablação.
+- **Retomada por registro de ações** (`sim-session.js`): cada ação guarda o relógio em que aconteceu; restaurar = montar o cenário e reaplicar as ações. O motor é determinístico (sem `Math.random`/`Date.now` na simulação), então o resultado é idêntico; um resumo (sequência de logs, hash das saídas e da configuração) detecta divergência ou adulteração. Gravado em `localStorage` por `view-noc.js` (`rota-das-redes:noc:atendimentos`).
+- **Modo avaliação às cegas**: os incidentes têm versões neutras do contexto, do chamado e dos papéis, um catálogo geral de hipóteses (`HIPOTESES`) e critérios de diagnóstico estruturado (`diagAval`).
+- **Roteiros de laboratório** (`tools/roteiro-simulador.js` → `docs/roteiros/`): gerados dos mesmos cenários, com verificação automática de cada ponto contra o simulador.
 - Detalhes, limites, critérios e roteiro de expansão: [docs/central-de-operacoes.md](docs/central-de-operacoes.md).

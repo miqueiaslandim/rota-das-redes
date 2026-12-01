@@ -1,52 +1,102 @@
 /* Rota das Redes — aba Central: Central de Operações de Redes (simulada).
    Fila de chamados → atendimento (chamado, alertas, topologia, terminal, logs, evidências, hipóteses, correção, validação, fechamento) → avaliação.
-   O estado de um atendimento fica só na memória da página; só o resultado final vai para o progresso salvo. */
+   Atendimentos em andamento ficam salvos neste navegador (registro de ações, ver sim-session.js) e podem ser retomados.
+   Só o resultado final de cada atendimento vai para o progresso (store.js). Nada é enviado para fora. */
 (function () {
   'use strict';
   var W = window; W.RR_VIEWS = W.RR_VIEWS || {};
   var Sim = W.RR && W.RR.Sim, INC = W.RR && W.RR.SimIncidents, SESS = W.RR && W.RR.SimSession;
   var NS = 'http://www.w3.org/2000/svg';
+  var SKEY = 'rota-das-redes:noc:atendimentos', PKEY = 'rota-das-redes:noc:prefs', IDLE_MS = 30 * 60 * 1000, TW = 640, TH = 430;
+  var REPO = 'https://github.com/miqueiaslandim/rota-das-redes';
+  var TAB = Math.random().toString(36).slice(2, 10);
 
   /* estado do módulo: sobrevive à troca de abas */
-  var M = { sess: null, dev: null, panel: 'evid', layer: { addr: false, proto: false }, outs: {}, hist: {}, timer: null, confirm: null, report: null, logFilter: { dev: '', q: '' } };
+  var M = { mode: 'treino', sess: null, dev: null, panel: 'evid', layer: { addr: false, proto: false }, outs: {}, hist: {}, hevOpen: {}, timer: null, confirm: null, report: null, xp: [],
+    logFilter: { dev: '', q: '' }, zoom: { k: 1, x: 0, y: 0 }, max: null, warn: [], saveErr: null, savedAt: 0, lastAct: Date.now(), ticks: 0, saveTimer: null, refresh: null, setMax: null };
+
+  /* ---------- armazenamento local (atendimentos em andamento e preferências de tela) ---------- */
+  function store() { try { return W.localStorage; } catch (e) { return null; } }
+  function readJSON(k) { try { var ls = store(), raw = ls && ls.getItem(k); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+  function writeJSON(k, v) { try { var ls = store(); if (!ls) return 'indisponivel'; var t = JSON.stringify(v); if (t.length > 2000000) return 'grande'; ls.setItem(k, t); return null; } catch (e) { return 'falha'; } }
+  var P = (function () { var p = readJSON(PKEY) || {}; return { font: Math.min(20, Math.max(11, +p.font || 13)), h: p.h > 150 && p.h < 3000 ? +p.h : null, guia: p.guia !== false, mode: p.mode === 'avaliacao' ? 'avaliacao' : 'treino' }; })();
+  M.mode = P.mode;
+  function savePrefs() { writeJSON(PKEY, P); }
+  function keyOf(mode, id) { return mode + ':' + id; }
+  function loadAll() { var o = readJSON(SKEY); return o && o.v === 1 && o.items && typeof o.items === 'object' ? o : { v: 1, items: {} }; }
+  function listSaved() { var all = loadAll().items, out = {}; Object.keys(all).forEach(function (k) { if (/^(treino|avaliacao):[a-z0-9-]{1,60}$/.test(k) && !SESS.checkRecord(all[k])) out[k] = all[k]; }); return out; }
+  function forget(mode, id) { var all = loadAll(); if (all.items[keyOf(mode, id)]) { delete all.items[keyOf(mode, id)]; writeJSON(SKEY, all); } }
+  function persist() {
+    var s = M.sess; if (!s || s.closed) return;
+    var all = loadAll(), k = keyOf(s.mode, s.def.id), cur = all.items[k];
+    /* o mesmo atendimento aberto em outra aba, salvo depois desta: não sobrescreve */
+    if (cur && cur.tab && cur.tab !== TAB && cur.upd > M.savedAt) { M.saveErr = 'outra-aba'; showSave(); return; }
+    var rec = s.toRecord(); rec.upd = Date.now(); rec.tab = TAB; rec.ui = { dev: M.dev, panel: M.panel };
+    all.items[k] = rec; M.saveErr = writeJSON(SKEY, all); if (!M.saveErr) M.savedAt = rec.upd; showSave();
+  }
+  function schedule() { clearTimeout(M.saveTimer); M.saveTimer = setTimeout(persist, 400); }
+  function showSave() { var el = document.getElementById('noc-save'); if (!el) return; el.textContent = !M.saveErr ? 'Salvo neste navegador' : M.saveErr === 'outra-aba' ? 'Não salvo: este atendimento está aberto em outra aba' : 'Não foi possível salvar neste navegador'; el.className = 'noc-save' + (M.saveErr ? ' bad' : ''); }
+  function flush() { if (M.sess && !M.sess.closed) { clearTimeout(M.saveTimer); persist(); } }
+  W.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && M.max && M.setMax && !document.querySelector('dialog[open]')) { ev.preventDefault(); M.setMax(null, true); } });
 
   function svg(tag, attrs, kids) { var e = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(function (k) { if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]); }); (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); return e; }
   function clockOf(lab) { return Sim.stamp(lab, lab.clock).replace(/^\w+\s+\d+\s+/, '').replace(/\.\d+$/, ''); }
   function sevClass(sev) { return sev === 'critico' ? 'bad' : sev === 'aviso' ? 'warn' : 'good'; }
   function sevText(sev) { return sev === 'critico' ? 'Crítico' : sev === 'aviso' ? 'Aviso' : 'OK'; }
+  function ago(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'agora há pouco' : m < 60 ? 'há ' + m + ' min' : m < 1440 ? 'há ' + Math.round(m / 60) + ' h' : 'há ' + Math.round(m / 1440) + ' dia(s)'; }
   var KIND = { router: 'roteador', l3switch: 'switch multicamada', switch: 'switch', host: 'estação' };
+  var PRIV = /^(conf|configure|debug|undebug|clear|write|copy|reload|sh(o|ow)?\s+(run|running|start|startup))/i;
 
   W.RR_VIEWS.noc = function (ctx) {
     var h = ctx.h, btn = ctx.btn, S = ctx.state();
     if (!Sim || !INC || !SESS) return h('div', { class: 'page' }, h('p', null, 'A Central de Operações não carregou. Recarregue a página.'));
-    if (M.sess && M.sess.closed && M.report) return reportView(ctx);
-    return M.sess ? workspace(ctx) : lobby(ctx);
+    if (M.sess && M.sess.closed && M.report) return reportView();
+    return M.sess ? workspace() : lobby();
+
+    function isBlind(id) { var noc = S.noc || {}; return !(noc[id] && noc[id].n > 0) && !listSaved()[keyOf('treino', id)]; }
+    function feedbackBtn(label) { return btn(label || 'Reportar erro ou sugerir melhoria', function () { feedbackDialog(); }, 'small'); }
 
     /* ====================== fila de chamados ====================== */
     function lobby() {
-      var noc = S.noc || {};
+      var noc = S.noc || {}, saved = listSaved(), aval = M.mode === 'avaliacao';
+      var modeBtns = h('div', { class: 'row noc-mode', role: 'group', 'aria-label': 'Modo de atendimento' }, [['treino', 'Treino'], ['avaliacao', 'Avaliação às cegas']].map(function (m) {
+        return h('button', { type: 'button', class: 'chip', 'aria-pressed': M.mode === m[0] ? 'true' : 'false', onClick: function () { M.mode = m[0]; P.mode = m[0]; savePrefs(); ctx.rerender(false); } }, m[1]);
+      }));
       var rows = INC.list.map(function (d) {
-        var r = noc[d.id], st = r ? (r.r && r.u ? 'Resolvido e compreendido' : r.r ? 'Resolvido' : 'Atendido, sem resolver') : 'Novo';
+        var r = noc[d.id], k = keyOf(M.mode, d.id), rec = saved[k], st;
+        if (aval) st = r && r.an ? 'Avaliado ' + r.an + 'x' + (r.a ? ' · melhor nota às cegas ' + r.a : '') : 'Não avaliado';
+        else st = r ? (r.r && r.u ? 'Resolvido e compreendido' : r.r ? 'Resolvido' : 'Atendido, sem resolver') + ' · melhor nota ' + r.sc : rec ? 'Em andamento' : 'Novo';
+        var actions = rec ? [btn('Continuar', function () { resume(k); }, 'primary small'), confirmBtn('rec-' + k, 'Recomeçar', 'Confirmar: descartar e recomeçar', function () { forget(M.mode, d.id); open(d.id, M.mode); })]
+          : [btn(r ? 'Atender de novo' : 'Atender', function () { open(d.id, M.mode); }, 'primary small')];
         return h('li', { class: 'noc-q' },
           h('div', { class: 'noc-q-main' },
-            h('p', { class: 'noc-q-id' }, d.chamado.id + ' · ' + d.area + ' · ' + d.nivel),
+            h('p', { class: 'noc-q-id' }, aval ? d.chamado.id : d.chamado.id + ' · ' + d.area + ' · ' + d.nivel),
             h('h3', { class: 'h-sm' }, d.titulo),
-            h('p', { class: 'muted' }, d.empresa + '. ' + d.impacto)),
+            h('p', { class: 'muted' }, d.empresa + '. ' + d.impacto),
+            rec ? h('p', { class: 'noc-small noc-inprog' }, 'Em andamento · salvo ' + ago(rec.upd || Date.now()) + ' · ' + rec.acts.length + ' ações registradas') : null,
+            aval && !rec && !isBlind(d.id) ? h('p', { class: 'noc-small muted' }, 'Você já atendeu este chamado no treino: a avaliação não será às cegas.') : null),
           h('div', { class: 'noc-q-side' },
             h('span', { class: 'tagc ' + (/S2/.test(d.severidade.nivel) ? 'warn' : '') }, d.severidade.nivel),
-            h('span', { class: 'tagc' + (r && r.r ? ' good' : '') }, st + (r ? ' · melhor nota ' + r.sc : '')),
-            btn(r ? 'Atender de novo' : 'Atender', function () { open(d.id); }, 'primary small')));
+            h('span', { class: 'tagc' + (r && (aval ? r.a : r.r) ? ' good' : '') }, st), actions));
       });
       return h('div', { class: 'page' },
         h('div', null, h('h1', { class: 'page-title' }, 'Central de Operações'),
-          h('p', { class: 'lvinfo' }, 'Atenda chamados reais em uma rede simulada: investigue com o terminal, registre evidências e hipóteses, corrija, valide e documente. A causa não é revelada: você descobre.')),
+          h('p', { class: 'lvinfo' }, 'Atenda chamados em uma rede simulada: investigue com o terminal, registre evidências e hipóteses, corrija, valide e documente. A causa não é revelada: você descobre.')),
+        h('section', { class: 'card noc-modes', 'aria-labelledby': 'noc-modo' }, h('h2', { id: 'noc-modo', class: 'h-sm' }, 'Modo'), modeBtns,
+          h('p', { class: 'muted' }, aval
+            ? 'Avaliação às cegas: sem área nem protocolo do chamado, sem dicas e sem validação assistida. As hipóteses vêm de um catálogo geral e o diagnóstico é descrito por você. Mudanças feitas e desfeitas por tentativa e erro custam pontos, como custariam em produção.'
+            : 'Treino: a área do chamado aparece, há dicas, uma lista de hipóteses do próprio chamado e um botão que confere a resolução. Bom para aprender o método.')),
         h('section', { 'aria-labelledby': 'noc-fila' }, h('h2', { id: 'noc-fila' }, 'Fila de chamados'), h('ul', { class: 'noc-queue' }, rows)),
         h('section', { class: 'card', 'aria-labelledby': 'noc-como' }, h('h2', { id: 'noc-como', class: 'h-sm' }, 'Como você é avaliado'),
           h('ul', null,
             h('li', null, 'Evidências que você registra, hipóteses que confirma ou descarta com base nelas, diagnóstico, escolha da correção, validação depois da mudança e documentação.'),
-            h('li', null, 'Comandos de investigação nunca tiram pontos. Dicas custam pouco. Mudanças desnecessárias e contornos custam.'),
+            h('li', null, 'Comandos de investigação nunca tiram pontos. Mudanças desnecessárias, contornos e tentativa e erro custam (no modo avaliação).'),
             h('li', null, 'O relatório separa "resolveu" de "compreendeu": restaurar o serviço por tentativa e erro não é o mesmo que entender a causa.'),
-            h('li', null, 'XP é só um complemento. A nota do atendimento é o que mede o raciocínio.'))),
+            h('li', null, 'XP é só um complemento, uma vez por chamado, e exige substância: investigação registrada, causa corrigida, causa demonstrada.')),
+          h('p', { class: 'muted noc-small' }, 'Atendimentos em andamento ficam salvos só neste navegador e podem ser retomados. Apagar o progresso (aba Sobre) apaga também esses atendimentos.')),
+        h('div', { class: 'row' }, feedbackBtn()),
         limitsBox());
     }
     function limitsBox() {
@@ -54,39 +104,82 @@
         h('ul', null, INC.SIM_LIMITES.map(function (x) { return h('li', null, x); })),
         h('p', { class: 'muted' }, 'Plataforma de referência: Cisco IOS 15.x (IOSv / vIOS-L2). Endereços públicos de documentação (RFC 5737) e ASNs privados (RFC 6996). Empresas e chamados são fictícios.'));
     }
-    function open(id) { stop(); M.sess = SESS.create(id); M.dev = null; M.outs = {}; M.hist = {}; M.panel = 'evid'; M.report = null; M.confirm = null; M.logFilter = { dev: '', q: '' }; ctx.rerender(false); }
+    function reset0() { stop(); M.dev = null; M.outs = {}; M.hist = {}; M.hevOpen = {}; M.panel = 'evid'; M.report = null; M.xp = []; M.confirm = null; M.logFilter = { dev: '', q: '' }; M.zoom = { k: 1, x: 0, y: 0 }; M.max = null; M.warn = []; M.saveErr = null; M.savedAt = 0; M.lastAct = Date.now(); M.layer = { addr: false, proto: false }; }
+    function attach(s) { s.onChange = function () { M.lastAct = Date.now(); schedule(); }; }
+    function open(id, mode) {
+      reset0(); var aval = mode === 'avaliacao';
+      M.sess = SESS.create(id, { mode: mode, blind: aval && isBlind(id) }); attach(M.sess); forget(mode, id);
+      ctx.rerender(false);
+    }
+    function resume(k) {
+      var rec = loadAll().items[k], r = SESS.restore(rec), mode = k.split(':')[0], id = k.slice(mode.length + 1);
+      if (r.error) { forget(mode, id); ctx.toast('Não foi possível retomar o atendimento (' + r.error + '). Ele foi descartado; comece de novo.'); ctx.rerender(false); return; }
+      reset0(); M.sess = r.sess; attach(M.sess); M.warn = r.warn; M.savedAt = rec.upd || 0;
+      var ui = rec.ui || {}; if (ui.dev && M.sess.lab.devices[ui.dev]) M.dev = ui.dev; if (/^(evid|hip|logs|mud|dicas|fech)$/.test(ui.panel || '')) M.panel = ui.panel;
+      if (M.sess.mode === 'avaliacao' && M.panel === 'dicas') M.panel = 'evid';
+      ctx.rerender(false);
+    }
+    function confirmBtn(key, label, confirmLabel, fn, cls) {
+      var b = h('button', { type: 'button', class: 'btn ' + (cls || 'small') }, M.confirm === key ? confirmLabel : label);
+      b.addEventListener('click', function () { if (M.confirm !== key) { M.confirm = key; b.textContent = confirmLabel; setTimeout(function () { if (M.confirm === key) { M.confirm = null; b.textContent = label; } }, 4000); return; } M.confirm = null; fn(); });
+      return b;
+    }
 
     /* ====================== atendimento ====================== */
     function workspace() {
-      var s = M.sess, d = s.def, lab = s.lab;
+      var s = M.sess, d = s.def, lab = s.lab, aval = s.mode === 'avaliacao', N = INC.neutral(d);
+      if (aval) M.layer.proto = false;
       if (!M.dev) M.dev = (d.sondas && d.sondas[0] && d.sondas[0].from) || d.devices[0].id;
       var root = h('div', { class: 'page noc-wide' });
+      root.addEventListener('pointerdown', function () { M.lastAct = Date.now(); }, true);
+      root.addEventListener('keydown', function () { M.lastAct = Date.now(); }, true);
       var clock = h('span', { class: 'noc-clock', 'aria-label': 'Relógio simulado' }, clockOf(lab));
+      var paused = h('span', { class: 'noc-small muted' });
       var head = h('header', { class: 'noc-head' },
         h('div', null,
-          btn('← Fila de chamados', function () { stop(); M.sess = null; ctx.rerender(false); }, 'small'),
-          h('p', { class: 'noc-q-id' }, d.chamado.id + ' · ' + d.area + ' · aberto ' + d.chamado.aberto + ' · relógio ', clock),
+          btn('← Fila de chamados', function () { flush(); stop(); M.sess = null; M.max = null; ctx.rerender(false); }, 'small'),
+          h('p', { class: 'noc-q-id' }, d.chamado.id + ' · ' + (aval ? 'modo avaliação' + (s.blind ? ' (às cegas)' : ' (não às cegas)') : d.area) + ' · aberto ' + d.chamado.aberto + ' · relógio ', clock, ' ', paused),
           h('h1', { class: 'noc-title' }, d.titulo)),
-        h('div', { class: 'row' }, h('span', { class: 'tagc warn' }, d.severidade.nivel)));
+        h('div', { class: 'noc-head-side' }, h('span', { class: 'tagc warn' }, d.severidade.nivel), h('span', { id: 'noc-save', class: 'noc-save', role: 'status' }), feedbackBtn('Reportar problema')));
+      var warnBox = M.warn.length ? h('div', { class: 'card noc-warn', role: 'status' }, h('p', null, h('b', null, 'Atendimento retomado. '),
+        M.warn.indexOf('versao') >= 0 ? 'A simulação foi atualizada desde que você começou; o atendimento foi reproduzido na versão atual e alguns resultados podem ser diferentes. Se algo parecer estranho, use "Reiniciar cenário".' : 'A reprodução do que você fez não bateu exatamente com o que foi salvo. Confira as saídas; se algo parecer estranho, use "Reiniciar cenário".')) : null;
       /* chamado */
       var ticket = h('section', { class: 'card noc-ticket', 'aria-labelledby': 'noc-tk' },
         h('h2', { id: 'noc-tk', class: 'h-sm' }, 'Chamado ' + d.chamado.id),
-        h('p', null, d.chamado.descricao),
+        h('p', null, aval ? N.descricao : d.chamado.descricao),
         h('p', { class: 'muted' }, h('b', null, 'Impacto: '), d.impacto, ' ', h('b', null, 'Severidade: '), d.severidade.nivel + ' — ' + d.severidade.motivo),
-        h('details', null, h('summary', null, 'Contexto da empresa'), h('p', null, d.empresa + '. ' + d.contexto), h('p', { class: 'muted' }, 'Solicitante: ' + d.chamado.solicitante + ' · Canal: ' + d.chamado.canal)));
+        h('details', null, h('summary', null, 'Contexto da empresa'), h('p', null, d.empresa + '. ' + (aval ? N.contexto : d.contexto)), h('p', { class: 'muted' }, 'Solicitante: ' + d.chamado.solicitante + ' · Canal: ' + d.chamado.canal)));
+      var guide = h('details', { class: 'card noc-guide' }, h('summary', null, h('b', null, 'Como trabalhar neste atendimento')),
+        h('ol', null,
+          h('li', null, 'Delimite o problema: quem é afetado, desde quando e o que mudou (chamado e monitoramento).'),
+          h('li', null, 'Reproduza o sintoma a partir de quem reclama: o terminal já abre nesse equipamento. Use ping e traceroute.'),
+          h('li', null, 'Siga o caminho por camadas: interfaces, VLANs, rotas, vizinhanças e logs. Compare as duas pontas de cada enlace suspeito.'),
+          h('li', null, 'Fixe como evidência as saídas que sustentam ou descartam uma hipótese e marque as hipóteses no caderno.'),
+          h('li', null, 'Corrija só o que a evidência justifica. Depois confirme você mesmo (protocolo e teste fim a fim) e salve com write memory.'),
+          h('li', null, 'Registre causa, ação, validação e prevenção e encerre o atendimento.')),
+        h('p', { class: 'muted noc-small' }, 'Terminal do roteador/switch: enable entra no modo privilegiado; configure terminal entra na configuração; end volta. Abreviações valem (sh ip int br). ? lista as opções no ponto atual, Tab completa, ↑ repete. O terminal pode ser ampliado e a topologia tem zoom.'));
+      if (P.guia && !Object.keys(S.noc || {}).length) guide.setAttribute('open', '');
+      guide.addEventListener('toggle', function () { P.guia = guide.open; savePrefs(); });
       var alertsBox = h('ul', { class: 'noc-alerts', 'aria-live': 'polite' });
       var alerts = h('section', { class: 'card', 'aria-labelledby': 'noc-al' }, h('h2', { id: 'noc-al', class: 'h-sm' }, 'Monitoramento'), alertsBox);
       /* topologia */
       var topoBox = h('div', { class: 'noc-topo' });
-      var layers = h('div', { class: 'row noc-layers', role: 'group', 'aria-label': 'Camadas da topologia' },
-        layerBtn('addr', 'Endereços e VLANs'), layerBtn('proto', 'Vizinhanças OSPF/BGP'));
-      var topo = h('section', { class: 'card', 'aria-labelledby': 'noc-tp' }, h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', { id: 'noc-tp', class: 'h-sm' }, 'Topologia'), layers), topoBox,
-        h('p', { class: 'muted noc-small' }, 'Clique (ou Enter) em um equipamento para abrir o terminal dele. Linha contínua: enlace ativo; tracejada: enlace inativo.'));
+      var layers = h('div', { class: 'row noc-layers', role: 'group', 'aria-label': 'Camadas da topologia' }, layerBtn('addr', 'Endereços e VLANs'), aval ? null : layerBtn('proto', 'Vizinhanças OSPF/BGP'));
+      var topoMaxBtn = h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', onClick: function () { setMax(M.max === 'topo' ? null : 'topo', true); } }, 'Expandir');
+      var zoomBar = h('div', { class: 'row noc-zoom', role: 'group', 'aria-label': 'Zoom da topologia' },
+        h('button', { type: 'button', class: 'chip', 'aria-label': 'Diminuir zoom da topologia', onClick: function () { zoomBy(1 / 1.4); } }, '−'),
+        h('button', { type: 'button', class: 'chip', 'aria-label': 'Aumentar zoom da topologia', onClick: function () { zoomBy(1.4); } }, '+'),
+        h('button', { type: 'button', class: 'chip', 'aria-label': 'Ajustar a topologia à área', onClick: function () { M.zoom = { k: 1, x: 0, y: 0 }; applyZoom(); } }, 'Ajustar'), topoMaxBtn);
+      var topo = h('section', { class: 'card noc-topo-card', 'aria-labelledby': 'noc-tp' },
+        h('div', { class: 'row noc-cardhead' }, h('h2', { id: 'noc-tp', class: 'h-sm' }, 'Topologia'), layers, zoomBar), topoBox,
+        h('p', { class: 'muted noc-small' }, 'Clique (ou Enter) em um equipamento para abrir o terminal dele. Linha contínua: enlace ativo; tracejada: inativo. Com zoom, arraste para mover; Ctrl + roda do mouse também dá zoom.'));
       /* terminal */
       var term = terminal();
       /* caderno */
       var nb = notebook();
-      root.append(head, h('div', { class: 'noc-grid' }, h('div', { class: 'noc-col' }, ticket, alerts, topo), h('div', { class: 'noc-col' }, term.el)), nb.el);
+      root.append(head);
+      if (warnBox) root.append(warnBox);
+      root.append(h('div', { class: 'noc-grid' }, h('div', { class: 'noc-col' }, ticket, guide, alerts, topo), h('div', { class: 'noc-col' }, term.el)), nb.el);
       function layerBtn(k, label) { return h('button', { type: 'button', class: 'chip', 'aria-pressed': M.layer[k] ? 'true' : 'false', onClick: function () { M.layer[k] = !M.layer[k]; this.setAttribute('aria-pressed', M.layer[k] ? 'true' : 'false'); drawTopo(); } }, label); }
       function refreshLive() { clock.textContent = clockOf(s.lab); drawAlerts(); drawTopo(); term.drainAll(); nb.live(); }
       var sigA = '', sigT = '';
@@ -96,44 +189,96 @@
       function drawTopo() {
         var sg = JSON.stringify([s.lab.links.map(function (l) { return [l.up, s.lab.D.ifs[l.a.dev][l.a.name].line, s.lab.D.ifs[l.b.dev][l.b.name].line]; }), M.layer, M.dev, M.layer.proto ? s.overlay() : 0, M.layer.addr ? Object.keys(s.lab.devices).map(function (k) { return JSON.stringify(s.lab.devices[k].cfg.ifaces); }) : 0]);
         if (sg === sigT) return; sigT = sg; var hadFocus = document.activeElement && topoBox.contains(document.activeElement) ? document.activeElement.getAttribute('data-dev') : null;
-        topoBox.replaceChildren(topology(s, M, function (id) { term.select(id); sigT = ''; drawTopo(); }));
+        topoBox.replaceChildren(topology(s, M, aval ? N.role : null, function (id) { if (M.dragged) { M.dragged = false; return; } term.select(id); sigT = ''; drawTopo(); }));
         if (hadFocus) { var n = topoBox.querySelector('[data-dev="' + hadFocus + '"]'); if (n) n.focus(); }
       }
-      drawAlerts(); drawTopo();
-      start(function () { if (!document.body.contains(root)) { stop(); return; } s.tick(1); refreshLive(); });
+      /* zoom e arraste da topologia */
+      function clampZoom() { var z = M.zoom, w = TW / z.k, hh = TH / z.k; z.x = Math.max(0, Math.min(TW - w, z.x)); z.y = Math.max(0, Math.min(TH - hh, z.y)); }
+      function applyZoom() { clampZoom(); var g = topoBox.querySelector('svg'); if (!g) return; var z = M.zoom; g.setAttribute('viewBox', z.x + ' ' + z.y + ' ' + TW / z.k + ' ' + TH / z.k); topoBox.classList.toggle('zoomed', z.k > 1); }
+      function zoomBy(f, px, py) {
+        var z = M.zoom, k1 = Math.max(1, Math.min(4, z.k * f)), w0 = TW / z.k, h0 = TH / z.k; if (px === undefined) { px = z.x + w0 / 2; py = z.y + h0 / 2; }
+        var r = (TW / k1) / w0; z.x = px - (px - z.x) * r; z.y = py - (py - z.y) * r; z.k = k1; applyZoom();
+      }
+      var drag = null;
+      topoBox.addEventListener('pointerdown', function (ev) { if (M.zoom.k <= 1 || ev.button > 0) return; var g = topoBox.querySelector('svg'); drag = { x: ev.clientX, y: ev.clientY, zx: M.zoom.x, zy: M.zoom.y, sc: (TW / M.zoom.k) / g.clientWidth, moved: false, id: ev.pointerId }; });
+      topoBox.addEventListener('pointermove', function (ev) {
+        if (!drag) return; var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+        if (!drag.moved) { drag.moved = true; try { topoBox.setPointerCapture(drag.id); } catch (e) { /* nada */ } }
+        M.zoom.x = drag.zx - dx * drag.sc; M.zoom.y = drag.zy - dy * drag.sc; applyZoom();
+      });
+      function endDrag() { if (drag && drag.moved) { M.dragged = true; setTimeout(function () { M.dragged = false; }, 50); } drag = null; }
+      topoBox.addEventListener('pointerup', endDrag); topoBox.addEventListener('pointercancel', endDrag);
+      topoBox.addEventListener('wheel', function (ev) {
+        if (!(ev.ctrlKey || ev.metaKey || M.max === 'topo')) return; ev.preventDefault();
+        var g = topoBox.querySelector('svg'), b = g.getBoundingClientRect(), z = M.zoom, px = z.x + (ev.clientX - b.left) / b.width * (TW / z.k), py = z.y + (ev.clientY - b.top) / b.height * (TH / z.k);
+        zoomBy(ev.deltaY < 0 ? 1.2 : 1 / 1.2, px, py);
+      }, { passive: false });
+      /* ampliar terminal ou topologia (Esc restaura) */
+      function setMax(which, focus) {
+        M.max = which || null;
+        term.el.classList.toggle('noc-max', M.max === 'term'); topo.classList.toggle('noc-max', M.max === 'topo');
+        term.maxBtn.setAttribute('aria-pressed', M.max === 'term' ? 'true' : 'false'); term.maxBtn.textContent = M.max === 'term' ? 'Restaurar (Esc)' : 'Expandir';
+        topoMaxBtn.setAttribute('aria-pressed', M.max === 'topo' ? 'true' : 'false'); topoMaxBtn.textContent = M.max === 'topo' ? 'Restaurar (Esc)' : 'Expandir';
+        if (focus) { if (M.max === 'term' || (!M.max && focus === 'term')) term.focus(); else if (M.max === 'topo') topoMaxBtn.focus(); }
+      }
+      M.setMax = function (w, f) { setMax(w, f); };
+      term.setMaxHook(function () { setMax(M.max === 'term' ? null : 'term', true); });
+      drawAlerts(); drawTopo(); applyZoom(); setMax(M.max); showSave();
+      start(function () {
+        if (!document.body.contains(root)) { stop(); flush(); return; }
+        if (Date.now() - M.lastAct > IDLE_MS) { paused.textContent = '(relógio pausado por inatividade)'; return; }
+        paused.textContent = ''; s.tick(1); refreshLive(); if (++M.ticks % 15 === 0) persist();
+      });
       M.refresh = refreshLive;
       return root;
     }
 
     /* ---------- terminal ---------- */
     function terminal() {
-      var s = M.sess, d = s.def;
+      var s = M.sess, d = s.def, aval = s.mode === 'avaliacao', N = INC.neutral(d), maxHook = null;
       var chips = h('div', { class: 'noc-devs', role: 'group', 'aria-label': 'Equipamento do terminal' });
       var screen = h('div', { class: 'term-screen' });
+      if (P.h) screen.style.height = P.h + 'px';
       var promptEl = h('span', { class: 'term-prompt', 'aria-hidden': 'true' });
-      var input = h('input', { type: 'text', class: 'term-in', id: 'noc-cmd', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-describedby': 'noc-cmd-help' });
+      var input = h('input', { type: 'text', class: 'term-in', id: 'noc-cmd', maxlength: '300', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-describedby': 'noc-cmd-help' });
       var label = h('label', { for: 'noc-cmd', class: 'sr-only' });
       var tools = h('div', { class: 'row noc-tools' });
-      var el = h('section', { class: 'card noc-term', 'aria-labelledby': 'noc-tm' },
-        h('div', { class: 'row', style: 'justify-content:space-between' }, h('h2', { id: 'noc-tm', class: 'h-sm' }, 'Terminal'), chips),
-        screen,
+      var maxBtn = h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', onClick: function () { if (maxHook) maxHook(); } }, 'Expandir');
+      var view = h('div', { class: 'row noc-tview', role: 'group', 'aria-label': 'Tamanho do terminal' },
+        h('button', { type: 'button', class: 'chip', 'aria-label': 'Diminuir a letra do terminal', onClick: function () { font(-1); } }, 'A−'),
+        h('button', { type: 'button', class: 'chip', 'aria-label': 'Aumentar a letra do terminal', onClick: function () { font(1); } }, 'A+'), maxBtn);
+      var el = h('section', { class: 'card noc-term', 'aria-labelledby': 'noc-tm', style: '--term-font:' + P.font + 'px' },
+        h('div', { class: 'row noc-cardhead' }, h('h2', { id: 'noc-tm', class: 'h-sm' }, 'Terminal'), view),
+        chips, screen,
         h('form', { class: 'term-line', onSubmit: function (ev) { ev.preventDefault(); exec(input.value); } }, label, promptEl, input),
-        h('p', { id: 'noc-cmd-help', class: 'muted noc-small' }, 'Enter executa · ? ajuda no ponto atual · Tab completa · ↑/↓ histórico · Ctrl+Z sai do modo de configuração. Plataforma simulada: ', h('span', { class: 'noc-plat' })),
+        h('p', { id: 'noc-cmd-help', class: 'muted noc-small' }, 'Enter executa · ? ajuda no ponto atual · Tab completa · ↑/↓ histórico · Ctrl+Z sai do modo de configuração. Arraste o canto inferior da tela para mudar a altura. Plataforma simulada: ', h('span', { class: 'noc-plat' })),
         tools);
+      function font(dlt) { P.font = Math.min(20, Math.max(11, P.font + dlt)); el.style.setProperty('--term-font', P.font + 'px'); savePrefs(); }
+      /* altura escolhida pela alça de redimensionamento fica lembrada */
+      if (W.ResizeObserver) { var rzT = null, lastH = null; new W.ResizeObserver(function () { if (M.max === 'term') return; var hh = Math.round(screen.getBoundingClientRect().height); if (lastH === null) { lastH = hh; return; } if (Math.abs(hh - lastH) < 4) return; lastH = hh; clearTimeout(rzT); rzT = setTimeout(function () { P.h = hh; savePrefs(); }, 300); }).observe(screen); }
       input.addEventListener('keydown', function (ev) {
         var c = s.cli(M.dev), hs = M.hist[M.dev] = M.hist[M.dev] || { i: -1 };
         if (ev.key === '?' && s.lab.devices[M.dev].kind !== 'host') { ev.preventDefault(); var v = input.value; exec(v + '?', true); input.value = v; return; }
-        if (ev.key === 'Tab') { ev.preventDefault(); input.value = c.complete(input.value); return; }
+        if (ev.key === 'Tab') { if (!input.value.trim()) return; ev.preventDefault(); input.value = c.complete(input.value); return; }
         if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
           ev.preventDefault(); var H = c.history; if (!H.length) return;
           if (hs.i < 0) hs.i = H.length; hs.i = Math.max(0, Math.min(H.length, hs.i + (ev.key === 'ArrowUp' ? -1 : 1))); input.value = H[hs.i] || ''; return;
         }
         if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'z' || ev.key === 'Z')) { ev.preventDefault(); exec('end'); }
       });
+      function block(e) {
+        var blk = h('div', { class: 'tblock' + (e.error ? ' err' : '') }, h('pre', { class: 'tcmd' }, e.prompt + e.line + (e.out ? '\n' + e.out : '')));
+        if (!e.help && !e.error && (e.out || '').trim() && !e.changed) blk.append(pinBtn(e));
+        (e.async || []).forEach(function (l) { blk.append(h('pre', { class: 'tasync' }, l)); });
+        return blk;
+      }
       function outFor(dev) {
         if (!M.outs[dev]) {
           var lab = s.lab, dv = lab.devices[dev], o = h('div', { class: 'term-out', role: 'log', 'aria-label': 'Saída do terminal de ' + dv.cfg.hostname, tabindex: '0' });
           o.append(h('pre', { class: 'tsys' }, 'Conectado a ' + dv.cfg.hostname + ' (' + (dv.kind === 'host' ? 'terminal Linux simplificado' : 'console simulado, estilo Cisco IOS') + '). Digite ' + (dv.kind === 'host' ? '"help"' : '"?"') + ' para ajuda.'));
+          /* atendimento retomado: refaz a tela a partir do registro */
+          var past = s.log.filter(function (e) { return e.kind === 'cmd' && e.dev === dev; }).slice(-150);
+          if (past.length) { o.append(h('pre', { class: 'tsys' }, '— histórico deste atendimento —')); past.forEach(function (e) { o.append(block(e)); }); }
           s.cli(dev); M.outs[dev] = o;
         }
         return M.outs[dev];
@@ -143,17 +288,23 @@
         chips.replaceChildren.apply(chips, d.devices.map(function (x) { return h('button', { type: 'button', class: 'chip', 'aria-pressed': x.id === dev ? 'true' : 'false', onClick: function () { select(x.id, true); } }, s.lab.devices[x.id].cfg.hostname); }));
         var o = outFor(dev); screen.replaceChildren(o); drainOne(dev);
         promptEl.textContent = s.cli(dev).prompt(); label.textContent = 'Comando em ' + dv.cfg.hostname;
-        el.querySelector('.noc-plat').textContent = def.platform + ' — ' + def.role + '.';
+        el.querySelector('.noc-plat').textContent = def.platform + ' — ' + (aval ? N.role(dev) : def.role) + '.';
         o.scrollTop = o.scrollHeight; tools.replaceChildren.apply(tools, toolsButtons()); if (focus) input.focus({ preventScroll: true });
         var tp = document.querySelector('.noc-topo'); if (tp) { tp.querySelectorAll('.tn').forEach(function (g) { g.classList.toggle('sel', g.getAttribute('data-dev') === dev); }); }
+        schedule();
       }
       function drainOne(dev) { var lines = s.drain(dev); if (!lines.length) return; var o = outFor(dev), atEnd = o.scrollHeight - o.scrollTop - o.clientHeight < 40; lines.forEach(function (l) { o.append(h('pre', { class: 'tasync' }, l)); }); trim(o); if (atEnd) o.scrollTop = o.scrollHeight; }
       function trim(o) { while (o.children.length > 400) o.firstChild.remove(); }
       function exec(line, isHelp) {
-        var dev = M.dev, e = s.run(dev, line), o = outFor(dev);
-        var blk = h('div', { class: 'tblock' + (e.error ? ' err' : '') }, h('pre', { class: 'tcmd' }, e.prompt + line + (e.out ? '\n' + e.out : '')));
-        if (e.kind === 'cmd' && !e.help && !e.error && (e.out || '').trim() && !e.changed) blk.append(pinBtn(e));
-        (e.async || []).forEach(function (l) { blk.append(h('pre', { class: 'tasync' }, l)); });
+        var dev = M.dev, wasUser = /[^#]$/.test(s.cli(dev).prompt()), e = s.run(dev, line), o = outFor(dev);
+        if (!e) return;
+        var blk = block(e);
+        /* ajuda para quem está começando (só no treino; não faz parte do IOS) */
+        if (!aval && e.error) {
+          var t = line.trim(), host = s.lab.devices[dev].kind === 'host';
+          if (host && /^(sh|show|en|enable|conf|configure)\b/i.test(t)) blk.append(h('pre', { class: 'thint' }, 'Central: este é um terminal Linux. Para comandos de rede, escolha um roteador ou switch na barra acima ou na topologia.'));
+          else if (!host && wasUser && PRIV.test(t)) blk.append(h('pre', { class: 'thint' }, 'Central: este comando exige o modo privilegiado. Digite enable e tente de novo.'));
+        }
         o.append(blk); trim(o); o.scrollTop = o.scrollHeight;
         if (!isHelp) input.value = '';
         M.hist[dev] = { i: -1 };
@@ -173,22 +324,18 @@
           btn('Aguardar 10 s', function () { s.wait(10); M.refresh(); input.focus(); }, 'small'),
           h('button', { type: 'button', class: 'btn small', disabled: canUndo ? null : true, onClick: function () { var u = s.undo(); if (u) { ctx.toast('Desfeito: ' + u.line + ' (' + s.devLabel(u.dev) + ')'); tools.replaceChildren.apply(tools, toolsButtons()); M.refresh(); } } }, 'Desfazer última alteração'),
           confirmBtn('revert', 'Reverter todas as alterações', 'Confirmar: reverter tudo', function () { s.revertAll(); ctx.toast('Configurações voltaram ao início do chamado. Suas anotações foram mantidas.'); tools.replaceChildren.apply(tools, toolsButtons()); M.refresh(); }),
-          confirmBtn('reset', 'Reiniciar cenário', 'Confirmar: reiniciar do zero', function () { M.sess.reset(); M.outs = {}; M.hist = {}; M.dev = null; ctx.toast('Cenário reiniciado.'); ctx.rerender(false); })
+          confirmBtn('reset', 'Reiniciar cenário', 'Confirmar: reiniciar do zero', function () { M.sess.reset(); M.outs = {}; M.hist = {}; M.dev = null; M.warn = []; persist(); ctx.toast('Cenário reiniciado.'); ctx.rerender(false); })
         ];
       }
-      function confirmBtn(key, label, confirmLabel, fn) {
-        var b = h('button', { type: 'button', class: 'btn small' }, M.confirm === key ? confirmLabel : label);
-        b.addEventListener('click', function () { if (M.confirm !== key) { M.confirm = key; b.textContent = confirmLabel; setTimeout(function () { if (M.confirm === key) { M.confirm = null; b.textContent = label; } }, 4000); return; } M.confirm = null; fn(); });
-        return b;
-      }
       select(M.dev, false);
-      return { el: el, select: function (id) { select(id, true); }, drainAll: function () { drainOne(M.dev); promptEl.textContent = s.cli(M.dev).prompt(); } };
+      return { el: el, maxBtn: maxBtn, setMaxHook: function (f) { maxHook = f; }, focus: function () { input.focus({ preventScroll: true }); },
+        select: function (id) { select(id, true); }, drainAll: function () { drainOne(M.dev); promptEl.textContent = s.cli(M.dev).prompt(); } };
     }
 
     /* ---------- caderno: evidências, hipóteses, logs, mudanças, dicas, fechamento ---------- */
     function notebook() {
-      var s = M.sess, d = s.def;
-      var TABS_ = [['evid', 'Evidências'], ['hip', 'Hipóteses'], ['logs', 'Logs'], ['mud', 'Mudanças'], ['dicas', 'Dicas'], ['fech', 'Diagnóstico e fechamento']];
+      var s = M.sess, d = s.def, aval = s.mode === 'avaliacao';
+      var TABS_ = [['evid', 'Evidências'], ['hip', 'Hipóteses'], ['logs', 'Logs'], ['mud', 'Mudanças']].concat(aval ? [] : [['dicas', 'Dicas']]).concat([['fech', 'Diagnóstico e fechamento']]);
       var tabsEl = h('div', { class: 'seg noc-tabs', role: 'tablist', 'aria-label': 'Caderno do atendimento' }), body = h('div', { class: 'noc-panel', role: 'tabpanel', id: 'noc-panel', tabindex: '0' });
       var el = h('section', { class: 'card noc-nb', 'aria-label': 'Caderno do atendimento' }, tabsEl, body);
       var lastLogs = -1;
@@ -198,23 +345,26 @@
         var sg = M.panel + TABS_.map(function (t) { return count(t[0]); }).join(); if (!force && sg === sigTabs) return; sigTabs = sg;
         tabsEl.replaceChildren.apply(tabsEl, TABS_.map(function (t) {
           return h('button', { type: 'button', role: 'tab', id: 'noc-tab-' + t[0], 'aria-selected': M.panel === t[0] ? 'true' : 'false', 'aria-controls': 'noc-panel', tabindex: M.panel === t[0] ? '0' : '-1', class: 'seg-btn' + (M.panel === t[0] ? ' on' : ''),
-            onClick: function () { M.panel = t[0]; draw(); }, onKeydown: function (ev) { var i = TABS_.findIndex(function (x) { return x[0] === M.panel; }); if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); M.panel = TABS_[(i + (ev.key === 'ArrowRight' ? 1 : TABS_.length - 1)) % TABS_.length][0]; draw(); var b = document.getElementById('noc-tab-' + M.panel); if (b) b.focus(); } } }, t[1] + count(t[0]));
+            onClick: function () { M.panel = t[0]; draw(); schedule(); }, onKeydown: function (ev) { var i = TABS_.findIndex(function (x) { return x[0] === M.panel; }); if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); M.panel = TABS_[(i + (ev.key === 'ArrowRight' ? 1 : TABS_.length - 1)) % TABS_.length][0]; draw(); var b = document.getElementById('noc-tab-' + M.panel); if (b) b.focus(); } } }, t[1] + count(t[0]));
         }));
         body.setAttribute('aria-labelledby', 'noc-tab-' + M.panel);
       }
-      function draw(focusId) { drawTabs(true); body.replaceChildren(panel()); lastLogs = s.lab.logs.length; if (focusId) { var f = document.getElementById(focusId); if (f) f.focus(); } }
+      /* o corpo do caderno só é refeito pelo relógio quando algo que ele mostra mudou; refazer à toa fechava o que a pessoa tinha aberto */
+      var sigBody = '';
+      function bodySig() { return M.panel + '|' + s.pins.length + '|' + s.netDeltas().length + '|' + s.changes.length; }
+      function draw(focusId) { drawTabs(true); body.replaceChildren(panel()); sigBody = bodySig(); lastLogs = s.lab.logs.length; if (focusId) { var f = document.getElementById(focusId); if (f) f.focus(); } }
       function panel() {
         if (M.panel === 'evid') return evidPanel();
         if (M.panel === 'hip') return hipPanel();
         if (M.panel === 'logs') return logsPanel();
         if (M.panel === 'mud') return mudPanel();
-        if (M.panel === 'dicas') return dicasPanel();
+        if (M.panel === 'dicas' && !aval) return dicasPanel();
         return fechPanel();
       }
       function evidPanel() {
         if (!s.pins.length) return h('p', { class: 'muted' }, 'Nenhuma evidência ainda. No terminal, use "Fixar evidência" nas saídas que sustentam ou descartam uma hipótese; na aba Logs, fixe linhas do syslog.');
         return h('ol', { class: 'noc-pins' }, s.pins.map(function (p) {
-          var note = h('textarea', { class: 'field noc-note', rows: '2', 'aria-label': 'Anotação sobre a evidência ' + p.line, placeholder: 'O que esta evidência mostra? (opcional)' }); note.value = p.note || '';
+          var note = h('textarea', { class: 'field noc-note', rows: '2', maxlength: '500', 'aria-label': 'Anotação sobre a evidência ' + p.line, placeholder: 'O que esta evidência mostra? (opcional)' }); note.value = p.note || '';
           note.addEventListener('change', function () { s.notePin(p.id, note.value); });
           var lines = p.text.split('\n'), short = lines.length > 14 ? lines.slice(0, 14).join('\n') + '\n…' : p.text;
           return h('li', { class: 'noc-pin' },
@@ -225,12 +375,14 @@
       function hipPanel() {
         var states = [['', '—'], ['analise', 'Em análise'], ['descartada', 'Descartada'], ['confirmada', 'Confirmada']];
         return h('div', { class: 'stack' },
-          h('p', { class: 'muted' }, 'Marque o que você está investigando, o que descartou e o que confirmou. Associe evidências: uma hipótese confirmada ou descartada sem evidência vale menos.'),
-          h('ul', { class: 'noc-hyps' }, d.hipoteses.map(function (hp) {
+          h('p', { class: 'muted' }, aval
+            ? 'Catálogo geral de hipóteses (o mesmo em todos os chamados). Marque o que investigou, descartou e confirmou e associe evidências. Descartar sem evidência não pontua; confirmar uma hipótese errada tira pontos.'
+            : 'Marque o que você está investigando, o que descartou e o que confirmou. Associe evidências: uma hipótese confirmada ou descartada sem evidência vale menos.'),
+          h('ul', { class: 'noc-hyps' }, s.hypOptions().map(function (hp) {
             var cur = s.hyps[hp.id], sel = h('select', { class: 'field noc-sel', id: 'hs-' + hp.id, 'aria-label': 'Situação da hipótese: ' + hp.txt });
             states.forEach(function (o) { var op = h('option', { value: o[0] }, o[1]); if ((cur ? cur.state : '') === o[0]) op.selected = true; sel.append(op); });
             sel.addEventListener('change', function () { s.setHyp(hp.id, sel.value || null); draw('hs-' + hp.id); });
-            var evBox = cur ? h('details', { class: 'noc-hev' }, h('summary', null, 'Evidências associadas (' + cur.ev.length + ')'),
+            var evBox = cur ? h('details', { class: 'noc-hev', open: M.hevOpen[hp.id] ? true : null, onToggle: function () { M.hevOpen[hp.id] = evBox.open; } }, h('summary', null, 'Evidências associadas (' + cur.ev.length + ')'),
               s.pins.length ? h('div', { class: 'stack' }, s.pins.map(function (p) {
                 var cb = h('input', { type: 'checkbox', id: 'hv-' + hp.id + '-' + p.id, checked: cur.ev.indexOf(p.id) >= 0 ? true : null });
                 cb.addEventListener('change', function () { var ev = s.hyps[hp.id].ev.filter(function (x) { return x !== p.id; }); if (cb.checked) ev.push(p.id); s.setHyp(hp.id, s.hyps[hp.id].state, ev); drawTabs(); cbSummary(); });
@@ -241,13 +393,13 @@
           })));
       }
       function logsPanel() {
-        var lab = s.lab, devSel = h('select', { class: 'field noc-sel', 'aria-label': 'Filtrar por equipamento' }), q = h('input', { class: 'field', type: 'search', placeholder: 'Filtrar texto (ex.: OSPF, %LINK)', 'aria-label': 'Filtrar texto dos logs' });
+        var lab = s.lab, devSel = h('select', { class: 'field noc-sel', 'aria-label': 'Filtrar por equipamento' }), q = h('input', { class: 'field', type: 'search', maxlength: '120', placeholder: 'Filtrar texto (ex.: OSPF, %LINK)', 'aria-label': 'Filtrar texto dos logs' });
         devSel.append(h('option', { value: '' }, 'Todos os equipamentos')); lab.order.forEach(function (id) { if (lab.devices[id].kind === 'host') return; var op = h('option', { value: id }, lab.devices[id].cfg.hostname); if (M.logFilter.dev === id) op.selected = true; devSel.append(op); });
         q.value = M.logFilter.q;
         var list = h('ol', { class: 'noc-logs', 'aria-label': 'Linhas do syslog central' });
         function fill() {
-          var re = null; try { re = M.logFilter.q ? new RegExp(M.logFilter.q, 'i') : null; } catch (e) { re = null; }
-          var L = lab.logs.filter(function (l) { return l.tag !== 'debug' && l.t <= lab.clock && (!M.logFilter.dev || l.dev === M.logFilter.dev) && (!re || re.test(l.text)); }).sort(function (a, b) { return a.t - b.t || a.n - b.n; }).slice(-150);
+          var re = null, qq = M.logFilter.q; try { re = qq ? new RegExp(qq, 'i') : null; } catch (e) { re = null; }
+          var L = lab.logs.filter(function (l) { return l.tag !== 'debug' && l.t <= lab.clock && (!M.logFilter.dev || l.dev === M.logFilter.dev) && (!qq || (re ? re.test(l.text) : l.text.toLowerCase().indexOf(qq.toLowerCase()) >= 0)); }).sort(function (a, b) { return a.t - b.t || a.n - b.n; }).slice(-150);
           if (!L.length) { list.replaceChildren(h('li', { class: 'muted' }, 'Nenhuma linha com esse filtro.')); return; }
           list.replaceChildren.apply(list, L.map(function (l) {
             var pinned = s.pins.some(function (p) { return p.src === 'log' && p.n === l.n; });
@@ -266,7 +418,7 @@
       function mudPanel() {
         var net = s.netDeltas(), hist = s.changes.slice().reverse();
         return h('div', { class: 'stack' },
-          h('p', { class: 'muted' }, 'O que está diferente da configuração do início do chamado (é isto que conta na avaliação). Desfazer, reverter e reiniciar ficam abaixo do terminal.'),
+          h('p', { class: 'muted' }, 'O que está diferente da configuração do início do chamado (é isto que conta na avaliação). Desfazer, reverter e reiniciar ficam abaixo do terminal.' + (aval ? ' No modo avaliação, mudanças desfeitas também contam: em produção, cada tentativa tem risco.' : '')),
           net.length ? h('ul', null, net.map(function (x) { return h('li', null, h('code', { class: 'inline' }, SESS.describeDelta(x, s.devLabel(x.dev)))); })) : h('p', null, 'Nenhuma alteração em relação ao início.'),
           hist.length ? h('details', null, h('summary', null, 'Histórico de comandos de mudança (' + hist.length + ')'), h('ol', null, hist.map(function (c) { return h('li', null, c.kind === 'change' ? s.devLabel(c.dev) + ': ' + c.line : c.kind === 'undo' ? 'Desfeito: ' + c.line : 'Reverteu todas as alterações'); }))) : null,
           s.validations.length ? h('p', { class: 'muted' }, 'Validações feitas: ' + s.validations.length + '.') : null);
@@ -279,15 +431,27 @@
           s.hintsUsed < d.dicas.length ? btn(s.hintsUsed ? 'Pedir outra dica' : 'Pedir uma dica', function () { s.hint(); draw(); }, 'small') : h('p', null, 'Você já viu todas as dicas.'));
       }
       function fechPanel() {
-        var valBox = h('div', { class: 'noc-val', 'aria-live': 'polite' });
-        var diag = h('fieldset', { class: 'noc-diag' }, h('legend', null, 'Diagnóstico: qual é a causa raiz?'), d.diagnosticos.map(function (x) {
-          var r = h('input', { type: 'radio', name: 'noc-diag', id: 'dg-' + x.id, value: x.id, checked: s.diag === x.id ? true : null });
-          r.addEventListener('change', function () { s.setDiag(x.id); });
-          return h('label', { class: 'check', for: 'dg-' + x.id }, r, h('span', null, x.txt));
-        }));
+        var valBox = h('div', { class: 'noc-val', 'aria-live': 'polite' }), diag;
+        if (aval) {
+          var de = s.diagEval, devSel = h('select', { class: 'field noc-sel', id: 'dgv-dev' }), catSel = h('select', { class: 'field noc-sel', id: 'dgv-cat' }), txt = h('textarea', { class: 'field noc-doc', id: 'dgv-txt', rows: '3', maxlength: '1000' });
+          devSel.append(h('option', { value: '' }, 'Escolha…')); s.lab.order.forEach(function (id) { var op = h('option', { value: id }, s.lab.devices[id].cfg.hostname); if (de.dev === id) op.selected = true; devSel.append(op); });
+          catSel.append(h('option', { value: '' }, 'Escolha…')); INC.CATEGORIAS.forEach(function (c) { var op = h('option', { value: c[0] }, c[1]); if (de.cat === c[0]) op.selected = true; catSel.append(op); });
+          txt.value = de.txt || '';
+          devSel.addEventListener('change', function () { s.setDiagEval({ dev: devSel.value }); }); catSel.addEventListener('change', function () { s.setDiagEval({ cat: catSel.value }); }); txt.addEventListener('input', function () { s.setDiagEval({ txt: txt.value }); });
+          diag = h('fieldset', { class: 'noc-diag' }, h('legend', null, 'Diagnóstico: qual é a causa raiz?'),
+            h('div', null, h('label', { class: 'lbl', for: 'dgv-dev' }, 'Em qual equipamento está a causa?'), devSel),
+            h('div', null, h('label', { class: 'lbl', for: 'dgv-cat' }, 'Tecnologia ou camada'), catSel),
+            h('div', null, h('label', { class: 'lbl', for: 'dgv-txt' }, 'O que estava errado e por que causava o sintoma'), txt));
+        } else {
+          diag = h('fieldset', { class: 'noc-diag' }, h('legend', null, 'Diagnóstico: qual é a causa raiz?'), d.diagnosticos.map(function (x) {
+            var r = h('input', { type: 'radio', name: 'noc-diag', id: 'dg-' + x.id, value: x.id, checked: s.diag === x.id ? true : null });
+            r.addEventListener('change', function () { s.setDiag(x.id); });
+            return h('label', { class: 'check', for: 'dg-' + x.id }, r, h('span', null, x.txt));
+          }));
+        }
         var F = [['causa', 'Causa raiz (o que estava errado e por que causava o sintoma)'], ['acao', 'O que foi alterado (equipamento, comando)'], ['validacao', 'Como foi validado (comandos e resultados)'], ['prevencao', 'Prevenção e risco residual']];
         var doc = h('div', { class: 'stack' }, h('h3', { class: 'h-sm' }, 'Registro do incidente'), F.map(function (f) {
-          var ta = h('textarea', { class: 'field noc-doc', id: 'doc-' + f[0], rows: '3' }); ta.value = s.doc[f[0]] || '';
+          var ta = h('textarea', { class: 'field noc-doc', id: 'doc-' + f[0], rows: '3', maxlength: '2000' }); ta.value = s.doc[f[0]] || '';
           ta.addEventListener('input', function () { var o = {}; o[f[0]] = ta.value; s.setDoc(o); });
           return h('div', null, h('label', { class: 'lbl', for: 'doc-' + f[0] }, f[1]), ta);
         }));
@@ -297,26 +461,27 @@
             h('ul', null, v.servico.concat(v.protecao).map(function (c) { return h('li', { class: c.ok ? 'ok' : 'bad' }, (c.ok ? '✓ ' : '✗ ') + c.label); })),
             h('p', { class: 'muted' }, 'A validação considera a rede depois de convergir. Ela não diz se a causa raiz foi corrigida: isso aparece no relatório final.'));
         }
+        var closeB = confirmBtn('close', 'Encerrar atendimento e ver avaliação', 'Confirmar: encerrar (a resolução será revelada)', function () { closeIncident(); }, 'primary');
         return h('div', { class: 'stack' }, diag, doc,
-          h('div', { class: 'row' }, btn('Validar resolução', validar, 'small'),
-            btn('Encerrar atendimento e ver avaliação', function () { closeIncident(); }, 'primary')),
+          h('div', { class: 'row' }, aval ? null : btn('Validar resolução', validar, 'small'), closeB),
           valBox,
-          h('p', { class: 'muted noc-small' }, 'Antes de encerrar: confirme o serviço a partir de quem tinha o problema, confira o protocolo envolvido e salve a configuração (write memory).'));
+          h('p', { class: 'muted noc-small' }, aval
+            ? 'Modo avaliação: não há validação assistida. Antes de encerrar, confirme você mesmo o serviço a partir de quem tinha o problema, confira o protocolo envolvido e salve a configuração (write memory).'
+            : 'Antes de encerrar: confirme o serviço a partir de quem tinha o problema, confira o protocolo envolvido e salve a configuração (write memory).'));
       }
       draw();
-      var sigBody = '';
-      return { el: el, live: function () { drawTabs(); var sb = M.panel + '|' + s.pins.length + '|' + s.netDeltas().length + '|' + s.changes.length;
+      return { el: el, live: function () { drawTabs(); var sb = bodySig();
         if (sb !== sigBody) { var keep = document.activeElement && body.contains(document.activeElement) && /TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName); sigBody = sb; if (!keep && (M.panel === 'evid' || M.panel === 'mud' || M.panel === 'hip')) { body.replaceChildren(panel()); return; } } if (M.panel === 'logs' && s.lab.logs.length !== lastLogs && M.logFill) { var ul = body.querySelector('.noc-logs'); if (ul && document.activeElement && ul.contains(document.activeElement)) return; lastLogs = s.lab.logs.length; M.logFill(); } } };
     }
 
     function closeIncident() {
-      var s = M.sess, r = s.close(); M.report = r; stop();
-      var noc = S.noc = S.noc || {}, prev = noc[s.def.id] || { sc: 0, r: 0, u: 0, n: 0 };
-      noc[s.def.id] = { sc: Math.max(prev.sc || 0, r.total), r: Math.max(prev.r || 0, r.resolvido ? 1 : 0), u: Math.max(prev.u || 0, r.compreendeu ? 1 : 0), n: (prev.n || 0) + 1 };
-      ctx.save();
-      ctx.award(10, 'noc:' + s.def.id + ':atendido', true);
-      if (r.resolvido) ctx.award(20, 'noc:' + s.def.id + ':resolvido', true);
-      if (r.compreendeu) ctx.award(20, 'noc:' + s.def.id + ':compreendeu', true);
+      var s = M.sess, id = s.def.id, r = s.close(); stop(); clearTimeout(M.saveTimer);
+      var noc = S.noc = S.noc || {}, prev = noc[id] || {};
+      var nr = { sc: Math.max(prev.sc || 0, r.total), r: Math.max(prev.r || 0, r.resolvido ? 1 : 0), u: Math.max(prev.u || 0, r.compreendeu ? 1 : 0), n: (prev.n || 0) + 1, a: prev.a || 0, an: prev.an || 0 };
+      if (r.modo === 'avaliacao') { nr.an += 1; if (r.asCegas) nr.a = Math.max(nr.a, r.total); }
+      noc[id] = nr; ctx.save();
+      M.xp = SESS.xpFor(r).filter(function (x) { return ctx.award(x[0], x[1], true) !== null; });
+      forget(s.mode, id); M.report = r; M.max = null;
       ctx.rerender(false);
     }
 
@@ -324,40 +489,97 @@
     function reportView() {
       var s = M.sess, d = s.def, r = M.report;
       var CL = { fix: ['Correção', 'good'], fixalt: ['Correção alternativa', 'good'], workaround: ['Contorno', 'warn'], hygiene: ['Higiene (não relacionada)', ''], unnecessary: ['Desnecessária', 'warn'], harmful: ['Prejudicial', 'bad'], effective: ['Efetiva, não prevista', ''] };
+      var modo = r.modo === 'avaliacao' ? 'Modo avaliação' + (r.asCegas ? ' (às cegas)' : ' (não às cegas: você já tinha atendido este chamado)') : 'Modo treino';
       return h('div', { class: 'page' },
         h('div', null, btn('← Fila de chamados', function () { M.sess = null; M.report = null; ctx.rerender(false); }, 'small'),
-          h('p', { class: 'noc-q-id' }, d.chamado.id + ' · ' + d.area), h('h1', { class: 'page-title' }, 'Avaliação do atendimento'), h('p', { class: 'lvinfo' }, d.titulo)),
+          h('p', { class: 'noc-q-id' }, d.chamado.id + ' · ' + d.area + ' · ' + modo), h('h1', { class: 'page-title' }, 'Avaliação do atendimento'), h('p', { class: 'lvinfo' }, d.titulo)),
         h('section', { class: 'card noc-score', 'aria-label': 'Resultado' },
           h('div', { class: 'noc-total' }, h('strong', null, String(r.total)), h('span', null, 'de 100')),
           h('div', null, h('p', { class: 'h-sm' }, r.quadrante),
-            h('p', { class: 'muted' }, (r.resolvido ? 'Serviço restaurado' : 'Serviço não restaurado') + ' · ' + (r.raizCorrigida ? 'causa raiz corrigida' : 'causa raiz ainda presente') + ' · ' + r.numeros.comandos + ' comandos (' + r.numeros.investigacao + ' de investigação) · ' + r.numeros.mudancas + ' mudanças · ' + r.numeros.dicas + ' dicas · ' + Math.round(r.numeros.tempo / 60) + ' min simulados'))),
+            h('p', { class: 'muted' }, (r.resolvido ? 'Serviço restaurado' : 'Serviço não restaurado') + ' · ' + (r.raizCorrigida ? 'causa raiz corrigida' : 'causa raiz ainda presente') + ' · ' + r.numeros.comandos + ' comandos (' + r.numeros.investigacao + ' de investigação) · ' + r.numeros.mudancas + ' mudanças · ' + (r.modo === 'avaliacao' ? '' : r.numeros.dicas + ' dicas · ') + Math.round(r.numeros.tempo / 60) + ' min simulados'),
+            h('p', { class: 'muted noc-small' }, M.xp.length ? 'XP ganho: ' + M.xp.map(function (x) { return '+' + x[0] + ' (' + x[2] + ')'; }).join(', ') + '.' : 'Nenhum XP novo neste atendimento (XP é concedido uma vez por chamado e exige investigação registrada, causa corrigida ou causa demonstrada).'))),
         h('section', { class: 'card', 'aria-labelledby': 'rp-dims' }, h('h2', { id: 'rp-dims', class: 'h-sm' }, 'Por critério'),
           h('table', { class: 'noc-table' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Critério'), h('th', { scope: 'col' }, 'Pontos'), h('th', { scope: 'col' }, 'Observações'))),
             h('tbody', null, r.dims.map(function (x) { return h('tr', null, h('th', { scope: 'row' }, x.label), h('td', null, x.pts + ' / ' + x.max), h('td', null, x.notas.filter(Boolean).join(' '))); })))),
         h('section', { class: 'card', 'aria-labelledby': 'rp-ev' }, h('h2', { id: 'rp-ev', class: 'h-sm' }, 'Evidências do incidente'),
           h('ul', { class: 'noc-evlist' }, r.evidencias.map(function (e) { return h('li', null, h('span', { class: 'tagc ' + (e.fixada ? 'good' : e.observada ? 'warn' : '') }, e.fixada ? 'Registrada' : e.observada ? 'Vista, não registrada' : 'Não encontrada'), ' ', e.label, e.chave ? h('span', { class: 'muted' }, ' (chave)') : null); }))),
         h('section', { class: 'card', 'aria-labelledby': 'rp-hy' }, h('h2', { id: 'rp-hy', class: 'h-sm' }, 'Hipóteses e diagnóstico'),
-          h('ul', null, r.hipoteses.filter(function (x) { return x.state || x.certa; }).map(function (x) { return h('li', null, h('b', null, (x.certa ? 'Correta: ' : 'Incorreta: ')), x.txt, ' — ', x.avaliacao || 'não considerada'); })),
+          h('ul', null, r.hipoteses.filter(function (x) { return x.state || x.certa; }).map(function (x) { return h('li', null, h('b', null, (x.certa ? 'Correta: ' : x.rel === false ? 'Não se aplica: ' : 'Incorreta: ')), x.txt, ' — ', x.avaliacao || 'não considerada'); })),
           h('p', null, h('b', null, 'Seu diagnóstico: '), r.diagnostico.escolhido || 'nenhum'), h('p', null, h('b', null, 'Causa raiz: '), r.diagnostico.correto)),
         h('section', { class: 'card', 'aria-labelledby': 'rp-mu' }, h('h2', { id: 'rp-mu', class: 'h-sm' }, 'Suas mudanças'),
-          r.mudancas.length ? h('ul', { class: 'noc-evlist' }, r.mudancas.map(function (m) { var c = CL[m.cls] || ['?', '']; return h('li', null, h('span', { class: 'tagc ' + c[1] }, c[0]), ' ', h('code', { class: 'inline' }, m.desc), h('br'), h('span', { class: 'muted' }, m.label)); })) : h('p', null, 'Nenhuma alteração ficou na configuração.')),
+          r.mudancas.length ? h('ul', { class: 'noc-evlist' }, r.mudancas.map(function (m) { var c = CL[m.cls] || ['?', '']; return h('li', null, h('span', { class: 'tagc ' + c[1] }, c[0]), ' ', h('code', { class: 'inline' }, m.desc), h('br'), h('span', { class: 'muted' }, m.label)); })) : h('p', null, 'Nenhuma alteração ficou na configuração.'),
+          r.impactos.length ? h('div', null, h('h3', { class: 'h-sm' }, 'Interrupções causadas durante o atendimento'), h('ul', null, r.impactos.map(function (x) { return h('li', null, h('code', { class: 'inline' }, x.dev + ': ' + x.line), ' → ' + x.falhas.join('; ')); }))) : null),
         h('section', { class: 'card', 'aria-labelledby': 'rp-res' }, h('h2', { id: 'rp-res', class: 'h-sm' }, 'Resolução comentada'),
           h('ol', { class: 'noc-res' }, r.resolucao.map(function (x) { return h('li', null, x); })),
           h('h3', { class: 'h-sm' }, 'Referências'), h('ul', null, d.referencias.concat(['ref-rfc5737']).map(function (k) { var x = INC.REFERENCIAS[k]; return h('li', null, h('a', { href: x.u, target: '_blank', rel: 'noopener noreferrer' }, x.t)); }))),
-        h('div', { class: 'row' }, btn('Atender este chamado de novo', function () { open(d.id); }, 'primary'), btn('Voltar à fila', function () { M.sess = null; M.report = null; ctx.rerender(false); })),
+        h('div', { class: 'row' }, btn('Atender este chamado de novo', function () { open(d.id, s.mode); }, 'primary'), btn('Voltar à fila', function () { M.sess = null; M.report = null; ctx.rerender(false); }), feedbackBtn('Reportar erro nesta avaliação')),
         limitsBox());
+    }
+
+    /* ====================== relato de erro / sugestão (sem telemetria) ====================== */
+    function feedbackDialog() {
+      var TIPOS = [['tecnico', 'Erro técnico na simulação (saída ou comportamento diferente do equipamento real)'], ['conteudo', 'Erro de conteúdo (chamado, resolução, avaliação)'], ['uso', 'Dificuldade de uso'], ['sugestao', 'Sugestão de melhoria']];
+      var tipo = M.sess ? 'tecnico' : 'sugestao';
+      var desc = h('textarea', { class: 'field noc-doc', id: 'fb-desc', rows: '4', maxlength: '3000' });
+      var cbCtx = h('input', { type: 'checkbox', id: 'fb-ctx' }), cbNav = h('input', { type: 'checkbox', id: 'fb-nav' });
+      if (M.sess) cbCtx.checked = true;
+      var prev = h('textarea', { class: 'field noc-pre', id: 'fb-prev', rows: '9', readonly: true });
+      var link = h('a', { class: 'btn primary small', target: '_blank', rel: 'noopener noreferrer' }, 'Abrir no GitHub (nova aba)');
+      var note = h('p', { class: 'noc-small muted', 'aria-live': 'polite' });
+      var radios = h('fieldset', { class: 'noc-diag' }, h('legend', null, 'Tipo'), TIPOS.map(function (t) {
+        var r = h('input', { type: 'radio', name: 'fb-tipo', id: 'fb-' + t[0], value: t[0], checked: t[0] === tipo ? true : null }); r.addEventListener('change', function () { tipo = t[0]; upd(); });
+        return h('label', { class: 'check', for: 'fb-' + t[0] }, r, h('span', null, t[1]));
+      }));
+      function text() {
+        var tt = TIPOS.filter(function (x) { return x[0] === tipo; })[0][1].replace(/ \(.*\)$/, ''), L = ['**Tipo:** ' + tt, '', '**Descrição**', desc.value.trim() || '(escreva aqui o que aconteceu ou a sugestão)'];
+        if (M.sess && cbCtx.checked) {
+          var s = M.sess, cmds = s.log.filter(function (e) { return e.kind === 'cmd' && e.dev === M.dev; }).slice(-5);
+          L.push('', '**Contexto** (gerado pela Central; revise antes de enviar)', '- Chamado: ' + s.def.chamado.id + ' (' + s.def.id + '), modo ' + s.mode, '- Versão da simulação: ' + SESS.ENGINE, '- Equipamento selecionado: ' + s.devLabel(M.dev));
+          if (cmds.length) L.push('- Últimos comandos neste equipamento:', '```', cmds.map(function (e) { return e.prompt + e.line + (e.out ? '\n' + e.out : ''); }).join('\n'), '```');
+        } else L.push('', '- Versão da simulação: ' + SESS.ENGINE);
+        if (cbNav.checked) L.push('- Navegador: ' + (navigator.userAgent || '?') + ' · tela ' + W.innerWidth + '×' + W.innerHeight);
+        return L.join('\n');
+      }
+      function upd() {
+        var t = text(), title = '[Central] ' + TIPOS.filter(function (x) { return x[0] === tipo; })[0][1].replace(/ \(.*\)$/, '') + (M.sess ? ' — ' + M.sess.def.chamado.id : ''), body = t, cut = false;
+        while (encodeURIComponent(body).length > 6500) { body = body.slice(0, Math.floor(body.length * 0.85)); cut = true; }
+        if (cut) body += '\n\n(texto cortado para caber no link; cole o texto completo copiado da Central)';
+        prev.value = t; link.setAttribute('href', REPO + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(body));
+        note.textContent = cut ? 'O texto é longo: o link leva uma versão cortada. Use "Copiar texto" e cole o restante na issue.' : '';
+      }
+      desc.addEventListener('input', upd); cbCtx.addEventListener('change', upd); cbNav.addEventListener('change', upd);
+      var dlg = h('dialog', { class: 'noc-dialog', 'aria-labelledby': 'fb-title' },
+        h('h2', { id: 'fb-title', class: 'h-sm' }, 'Reportar erro ou sugerir melhoria'),
+        h('p', { class: 'muted noc-small' }, 'Este site não envia nada. Você revisa o texto abaixo e decide: abrir uma issue no GitHub do projeto (precisa de conta) ou copiar o texto e mandar como preferir. Não inclua dados pessoais ou da sua empresa.'),
+        radios,
+        h('div', null, h('label', { class: 'lbl', for: 'fb-desc' }, 'Descreva o que aconteceu (ou a sugestão). Para erro técnico: o que você esperava, segundo o equipamento real ou a documentação?'), desc),
+        M.sess ? h('label', { class: 'check', for: 'fb-ctx' }, cbCtx, h('span', null, 'Incluir o chamado, o modo e os últimos 5 comandos (com saídas) do equipamento selecionado. Suas anotações e o registro do incidente não são incluídos.')) : null,
+        h('label', { class: 'check', for: 'fb-nav' }, cbNav, h('span', null, 'Incluir navegador e tamanho da tela')),
+        h('div', null, h('label', { class: 'lbl', for: 'fb-prev' }, 'Texto exato que será usado'), prev),
+        note,
+        h('div', { class: 'row' }, link, btn('Copiar texto', function () {
+          var t = prev.value, done = function () { ctx.toast('Texto copiado.'); };
+          try { navigator.clipboard.writeText(t).then(done, function () { prev.select(); try { document.execCommand('copy'); done(); } catch (e) { ctx.toast('Selecione o texto e copie manualmente.'); } }); } catch (e) { prev.select(); }
+        }, 'small'), btn('Fechar', function () { dlg.close(); }, 'small')));
+      dlg.addEventListener('close', function () { dlg.remove(); });
+      document.body.appendChild(dlg); upd();
+      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+      desc.focus();
     }
   };
 
-  /* ---------- relógio da página (1 s simulado por segundo real) ---------- */
+  /* apagar progresso (aba Trilha) também apaga atendimentos em andamento */
+  W.RR_VIEWS.noc.clearSaved = function () { try { var ls = store(); if (ls) ls.removeItem(SKEY); } catch (e) { /* nada */ } stop(); M.sess = null; M.report = null; };
+
+  /* ---------- relógio da página (1 s simulado por segundo real; pausa sem interação) ---------- */
   function start(fn) { stop(); M.timer = setInterval(function () { if (document.hidden) return; try { fn(); } catch (e) { stop(); if (W.console) console.error(e); } }, 1000); }
   function stop() { if (M.timer) { clearInterval(M.timer); M.timer = null; } }
 
   /* ---------- topologia em SVG, derivada do estado ---------- */
-  function topology(s, st, onPick) {
-    var lab = s.lab, d = s.def, Wd = 640, Hd = 430, P = {};
+  function topology(s, st, roleFn, onPick) {
+    var lab = s.lab, d = s.def, Wd = TW, Hd = TH, P = {}, z = st.zoom || { k: 1, x: 0, y: 0 };
     d.devices.forEach(function (x) { P[x.id] = { x: 50 + x.pos.x / 100 * (Wd - 100), y: 34 + x.pos.y / 100 * (Hd - 84) }; });
-    var g = svg('svg', { viewBox: '0 0 ' + Wd + ' ' + Hd, class: 'noc-svg', role: 'group', 'aria-label': 'Topologia do incidente ' + d.chamado.id });
+    var g = svg('svg', { viewBox: z.x + ' ' + z.y + ' ' + Wd / z.k + ' ' + Hd / z.k, class: 'noc-svg', role: 'group', 'aria-label': 'Topologia do incidente ' + d.chamado.id });
     g.appendChild(svg('title', {}, ['Topologia: ' + d.devices.map(function (x) { return lab.devices[x.id].cfg.hostname; }).join(', ')]));
     lab.links.forEach(function (l) {
       var A = P[l.a.dev], B = P[l.b.dev], sa = lab.D.ifs[l.a.dev][l.a.name], sb = lab.D.ifs[l.b.dev][l.b.name], up = l.up && sa.proto === 'up' && sb.proto === 'up';
@@ -370,8 +592,8 @@
       }
       var LX = B.x - A.x, LY = B.y - A.y, LL = Math.sqrt(LX * LX + LY * LY) || 1, nx = -LY / LL, ny = LX / LL; if (ny > 0) { nx = -nx; ny = -ny; } /* normal apontando para cima */
       [[l.a, A, B, 1], [l.b, B, A, -1]].forEach(function (t) {
-        /* rótulo de cada ponta: perto do seu equipamento, uma ponta acima e a outra abaixo da linha (não se sobrepõem) */
-        var e = t[0], p = t[1], q = t[2], sd = t[3], ux = (q.x - p.x) / LL, uy = (q.y - p.y) / LL, horiz = Math.abs(ux) > 0.6;
+        /* rótulo de cada ponta, perto do seu equipamento */
+        var e = t[0], p = t[1], q = t[2], ux = (q.x - p.x) / LL, uy = (q.y - p.y) / LL, horiz = Math.abs(ux) > 0.6;
         var dist = horiz ? 26 : (uy > 0.6 ? Math.min(66, LL * 0.45) : Math.min(52, LL * 0.4)), off = 9;
         var x = p.x + ux * dist + nx * off, y = p.y + uy * dist + ny * off + 2, ifc = lab.devices[e.dev].cfg.ifaces[e.name];
         var anchor = horiz ? (ux > 0 ? 'start' : 'end') : nx > 0.35 ? 'start' : nx < -0.35 ? 'end' : 'middle';
@@ -390,12 +612,12 @@
       });
     }
     d.devices.forEach(function (x) {
-      var p = P[x.id], dv = lab.devices[x.id], name = dv.cfg.hostname, sel = st.dev === x.id, shape;
+      var p = P[x.id], dv = lab.devices[x.id], name = dv.cfg.hostname, sel = st.dev === x.id, shape, role = roleFn ? roleFn(x.id) : x.role;
       if (x.kind === 'router') shape = svg('circle', { cx: p.x, cy: p.y, r: 20, class: 'tshape' });
       else if (x.kind === 'host') shape = svg('rect', { x: p.x - 18, y: p.y - 13, width: 36, height: 26, rx: 5, class: 'tshape host' });
       else shape = svg('rect', { x: p.x - 26, y: p.y - 15, width: 52, height: 30, rx: 7, class: 'tshape' + (x.kind === 'l3switch' ? ' l3' : '') });
       var glyph = svg('text', { x: p.x, y: p.y + 5, class: 'tglyph', 'text-anchor': 'middle', 'aria-hidden': 'true' }, [x.kind === 'router' ? 'R' : x.kind === 'host' ? '▭' : x.kind === 'l3switch' ? 'L3' : 'SW']);
-      var node = svg('g', { class: 'tn' + (sel ? ' sel' : ''), 'data-dev': x.id, role: 'button', tabindex: '0', 'aria-label': name + ', ' + KIND[x.kind] + ' — ' + x.role + '. Abrir terminal.' },
+      var node = svg('g', { class: 'tn' + (sel ? ' sel' : ''), 'data-dev': x.id, role: 'button', tabindex: '0', 'aria-label': name + ', ' + KIND[x.kind] + ' — ' + role + '. Abrir terminal.' },
         [shape, glyph, svg('text', { x: p.x, y: p.y + (x.kind === 'router' ? 37 : 32), class: 'tlabel', 'text-anchor': 'middle' }, [name])]);
       node.addEventListener('click', function () { onPick(x.id); });
       node.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onPick(x.id); } });

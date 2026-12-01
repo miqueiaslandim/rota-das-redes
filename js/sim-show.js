@@ -11,6 +11,9 @@
   var dev = function (lab, id) { return lab.devices[id]; };
   var isSw = function (d) { return d.kind === 'switch' || d.kind === 'l3switch'; };
   function hms(sec) { return S.uptime(sec); }
+  /* idade de rota como no IOS: hh:mm:ss abaixo de 1 dia, depois XdYYh e, acima de 1 semana, XwYd */
+  function rtAge(sec) { sec = Math.max(0, Math.floor(sec)); if (sec < 86400) return S.uptime(sec); var d = Math.floor(sec / 86400); if (d < 7) { var h = Math.floor(sec % 86400 / 3600); return d + 'd' + (h < 10 ? '0' : '') + h + 'h'; } return Math.floor(d / 7) + 'w' + (d % 7) + 'd'; }
+  function routeAgeOf(lab, r, pf) { return typeof r.since === 'number' ? rtAge(lab.clock - r.since) : hms(Math.max(5, lab.clock + 120 + (S.ifHash(pf) % 600))); }
   function updown(sec) { sec = Math.max(0, Math.floor(sec)); if (sec >= 86400) { var d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600); return d + 'd' + (h < 10 ? '0' : '') + h + 'h'; } return S.uptime(sec); }
   function ifOrder(d) {
     var lo = d.cfg.order.filter(S.isLoop), vl = d.cfg.order.filter(S.isSvi), ph = d.cfg.order.filter(function (n) { return !S.isLoop(n) && !S.isSvi(n); });
@@ -33,11 +36,12 @@
       c.ospf.nets.forEach(function (nt) { L.push(' network ' + nt.ip + ' ' + nt.wc + ' area ' + nt.area); }); L.push('!');
     }
     if (c.bgp) {
-      var b = c.bgp, ks = Object.keys(b.nbrs); L.push('router bgp ' + b.asn); if (b.rid) L.push(' bgp router-id ' + b.rid); L.push(' bgp log-neighbor-changes');
-      ks.forEach(function (k) { L.push(' neighbor ' + k + ' remote-as ' + b.nbrs[k].remote); if (b.nbrs[k].desc) L.push(' neighbor ' + k + ' description ' + b.nbrs[k].desc); if (b.nbrs[k].shutdown) L.push(' neighbor ' + k + ' shutdown'); });
-      L.push(' !', ' address-family ipv4'); b.nets.forEach(function (nt) { L.push('  network ' + nt.ip + ' mask ' + nt.mask); });
-      ks.forEach(function (k) { L.push('  neighbor ' + k + ' activate'); if (b.nbrs[k].nhs) L.push('  neighbor ' + k + ' next-hop-self'); });
-      L.push(' exit-address-family', '!');
+      /* IOS 15.x com "bgp default ipv4-unicast" (padrão): formato plano, sem bloco address-family; network antes dos vizinhos,
+         vizinhos em ordem crescente de endereço */
+      var b = c.bgp, ks = Object.keys(b.nbrs).sort(function (x, y) { return S.ip2n(x) - S.ip2n(y); }); L.push('router bgp ' + b.asn); if (b.rid) L.push(' bgp router-id ' + b.rid); L.push(' bgp log-neighbor-changes');
+      b.nets.forEach(function (nt) { L.push(' network ' + nt.ip + ' mask ' + nt.mask); });
+      ks.forEach(function (k) { var nb = b.nbrs[k]; L.push(' neighbor ' + k + ' remote-as ' + nb.remote); if (nb.desc) L.push(' neighbor ' + k + ' description ' + nb.desc); if (nb.shutdown) L.push(' neighbor ' + k + ' shutdown'); if (nb.nhs) L.push(' neighbor ' + k + ' next-hop-self'); });
+      L.push('!');
     }
     c.statics.forEach(function (st) { L.push('ip route ' + st.ip + ' ' + S.maskOfLen(st.len) + ' ' + (st.null0 ? 'Null0' : st.nh)); }); if (c.statics.length) L.push('!');
     if (c.defaultGw && d.kind === 'switch') L.push('ip default-gateway ' + c.defaultGw, '!');
@@ -60,7 +64,8 @@
     if (o.mtuIgnore) L.push(' ip ospf mtu-ignore');
     if (isSw(d) && !S.isSvi(n) && !S.isLoop(n)) {
       var s = i.sw;
-      if (s.mode === 'trunk') { if (s.native !== 1) L.push(' switchport trunk native vlan ' + s.native); if (s.allowed !== 'all') L.push(' switchport trunk allowed vlan ' + S.vlanRanges(s.allowed)); L.push(' switchport mode trunk'); }
+      if (s.encap) L.push(' switchport trunk encapsulation ' + s.encap);
+      if (s.mode === 'trunk') { if (s.native !== 1) L.push(' switchport trunk native vlan ' + s.native); if (s.allowed !== 'all') L.push(' switchport trunk allowed vlan ' + S.vlanRanges(s.allowed)); L.push(' switchport mode trunk'); if (s.noneg) L.push(' switchport nonegotiate'); }
       else if (s.mode === 'access') { if (s.access !== 1) L.push(' switchport access vlan ' + s.access); L.push(' switchport mode access'); }
     }
     if (i.shutdown) L.push(' shutdown');
@@ -138,8 +143,8 @@
   }
   function showSwitchport(lab, id, n) {
     var d = dev(lab, id), i = d.cfg.ifaces[n], D = lab.D, am = i.sw.mode === 'trunk' ? 'trunk' : i.sw.mode === 'access' ? 'static access' : 'dynamic auto', om = D.ifs[id][n].proto === 'up' ? (D.opMode(id, n) === 'trunk' ? 'trunk' : 'static access') : 'down';
-    var L = ['Name: ' + S.shortIf(n), 'Switchport: Enabled', 'Administrative Mode: ' + am, 'Operational Mode: ' + om, 'Administrative Trunking Encapsulation: dot1q', 'Operational Trunking Encapsulation: ' + (om === 'trunk' ? 'dot1q' : 'native'),
-      'Negotiation of Trunking: ' + (i.sw.mode === 'trunk' ? 'Off' : 'On'), 'Access Mode VLAN: ' + i.sw.access + ' (' + (d.cfg.vlans[i.sw.access] || 'VLAN not created') + ')',
+    var L = ['Name: ' + S.shortIf(n), 'Switchport: Enabled', 'Administrative Mode: ' + am, 'Operational Mode: ' + om, 'Administrative Trunking Encapsulation: ' + (i.sw.encap || 'negotiate'), 'Operational Trunking Encapsulation: ' + (om === 'trunk' ? 'dot1q' : 'native'),
+      'Negotiation of Trunking: ' + (i.sw.mode === 'access' || i.sw.noneg ? 'Off' : 'On'), 'Access Mode VLAN: ' + i.sw.access + ' (' + (d.cfg.vlans[i.sw.access] || 'VLAN not created') + ')',
       'Trunking Native Mode VLAN: ' + i.sw.native + ' (' + (i.sw.native === 1 ? 'default' : (d.cfg.vlans[i.sw.native] || 'VLAN not created')) + ')', 'Administrative Native VLAN tagging: enabled', 'Voice VLAN: none',
       'Trunking VLANs Enabled: ' + (i.sw.allowed === 'all' ? 'ALL' : (S.vlanRanges(i.sw.allowed) || 'NONE')), 'Pruning VLANs Enabled: 2-1001', 'Capture Mode Disabled', 'Capture VLANs Allowed: ALL', '', 'Protected: false', 'Unknown unicast blocked: disabled', 'Unknown multicast blocked: disabled', 'Appliance trust: none'];
     return L.join('\n');
@@ -215,7 +220,7 @@
     return L.join('\n');
   }
   function routeLine(lab, id, r, flat) {
-    var code = r.proto === 'S' && r.l === 0 ? 'S*' : r.proto, head = flat ? pad(code, 6) : pad(code, 9), pf = S.pfxStr(r.n, r.l), age = hms(Math.max(5, (lab.clock - (r.since || 0)) + 120 + (S.ifHash(pf) % 600)));
+    var code = r.proto === 'S' && r.l === 0 ? 'S*' : r.proto, head = flat ? pad(code, 6) : pad(code, 9), pf = S.pfxStr(r.n, r.l), age = routeAgeOf(lab, r, pf);
     if (r.proto === 'C' || r.proto === 'L') return head + pf + ' is directly connected, ' + r.iface;
     if (r.proto === 'S') return r.nullRoute ? head + pf + ' is directly connected, Null0' : head + pf + ' [' + r.ad + '/0] via ' + r.nh;
     if (r.proto === 'B') return head + pf + ' [' + r.ad + '/' + r.metric + '] via ' + r.nh + ', ' + age;
@@ -226,7 +231,8 @@
     var L = ['Routing entry for ' + S.pfxStr(r.n, r.l)];
     var via = { C: 'connected', L: 'receive', S: 'static', B: 'bgp ' + (lab.devices[id].cfg.bgp ? lab.devices[id].cfg.bgp.asn : ''), O: 'ospf ' + (lab.devices[id].cfg.ospf ? lab.devices[id].cfg.ospf.pid : 1) }[r.proto];
     L.push('  Known via "' + via + '", distance ' + r.ad + ', metric ' + r.metric + (r.proto === 'O' ? ', type intra area' : r.proto === 'B' ? ', type ' + (r.ad === 20 ? 'external' : 'internal') : ' (connected, via interface)').replace(' (connected, via interface)', r.proto === 'C' ? ' (connected, via interface)' : ''));
-    if (r.nh) { L.push('  Last update from ' + r.nh + ' ' + (r.proto === 'B' ? '' : 'on ' + r.iface + ', ') + '00:05:12 ago', '  Routing Descriptor Blocks:', '  * ' + r.nh + (r.proto === 'B' ? '' : ', from ' + (r.from || r.nh)) + ', 00:05:12 ago' + (r.proto === 'B' ? '' : ', via ' + r.iface), '      Route metric is ' + r.metric + ', traffic share count is 1'); }
+    var ago = routeAgeOf(lab, r, S.pfxStr(r.n, r.l)) + ' ago';
+    if (r.nh) { L.push('  Last update from ' + r.nh + ' ' + (r.proto === 'B' ? '' : 'on ' + r.iface + ', ') + ago, '  Routing Descriptor Blocks:', '  * ' + r.nh + (r.proto === 'B' ? '' : ', from ' + (r.from || r.nh)) + ', ' + ago + (r.proto === 'B' ? '' : ', via ' + r.iface), '      Route metric is ' + r.metric + ', traffic share count is 1'); }
     else { L.push('  Routing Descriptor Blocks:', '  * directly connected, via ' + r.iface, '      Route metric is 0, traffic share count is 1'); }
     return L.join('\n');
   }
@@ -292,15 +298,17 @@
       if (only && !only(o)) return;
       T[o.k].slice().sort(function (a, b) { return (b.best ? 1 : 0) - (a.best ? 1 : 0); }).forEach(function (p, idx) {
         var fl = '*' + (p.best ? '>' : ' ') + (p.ibgp ? 'i' : ' '); /* IOS: caminho com next-hop inacessível continua "valid" (*), mas não é o melhor (>) */
-        rows.push(' ' + fl + ' ' + pad(idx === 0 ? S.pfxStr(o.n, o.l) : '', 17) + pad(p.nh, 20) + lpad(p.metric, 6) + ' ' + (p.ibgp || p.local ? lpad(p.lp, 6) : pad('', 6)) + ' ' + lpad(p.weight, 6) + ' ' + (p.path.length ? p.path.join(' ') + ' ' : '') + p.origin);
+        rows.push(' ' + fl + ' ' + pad(idx === 0 ? S.pfxStr(o.n, o.l) : '', 17) + pad(p.nh, 20) + lpad(p.metric, 6) + ' ' + (p.ibgp && !p.local ? lpad(p.lp, 6) : pad('', 6)) + ' ' + lpad(p.weight, 6) + ' ' + (p.path.length ? p.path.join(' ') + ' ' : '') + p.origin);
       });
     });
     return rows;
   }
+  /* versão da tabela BGP: cresce quando entram prefixos ou melhores caminhos (a mesma em todas as saídas do equipamento) */
+  function tblVer(lab, id) { var T = lab.D.bgp.tab[id] || {}, v = 1; Object.keys(T).forEach(function (k) { v += 1 + (T[k].some(function (p) { return p.best; }) ? 1 : 0); }); return v; }
   function showBgp(lab, id) {
     var b = dev(lab, id).cfg.bgp; if (!b) return '% BGP not active';
     var rows = bgpRows(lab, id); if (!rows.length) return '';
-    var L = ['BGP table version is ' + (3 + rows.length) + ', local router ID is ' + lab.D.bgp.rid[id]].concat(BGP_HDR, ['     Network          Next Hop            Metric LocPrf Weight Path'], rows);
+    var L = ['BGP table version is ' + tblVer(lab, id) + ', local router ID is ' + lab.D.bgp.rid[id]].concat(BGP_HDR, ['     Network          Next Hop            Metric LocPrf Weight Path'], rows);
     return L.join('\n');
   }
   function showBgpPrefix(lab, id, ip, mask) {
@@ -322,13 +330,13 @@
   function showBgpSummary(lab, id) {
     var b = dev(lab, id).cfg.bgp; if (!b) return '% BGP not active';
     var S2 = lab.D.bgp.sess.filter(function (s) { return s.dev === id; }), T = lab.D.bgp.tab[id] || {}, pfx = Object.keys(T).length, paths = 0; Object.keys(T).forEach(function (k) { paths += T[k].length; });
-    var L = ['BGP router identifier ' + lab.D.bgp.rid[id] + ', local AS number ' + b.asn, 'BGP table version is ' + (2 + pfx) + ', main routing table version ' + (2 + pfx), pfx + ' network entries using ' + (pfx * 248) + ' bytes of memory', paths + ' path entries using ' + (paths * 136) + ' bytes of memory', Math.max(1, paths) + '/' + Math.max(1, pfx) + ' BGP path/bestpath attribute entries using ' + (Math.max(1, paths) * 280) + ' bytes of memory', '0 BGP route-map cache entries using 0 bytes of memory', '0 BGP filter-list cache entries using 0 bytes of memory', 'BGP using ' + (pfx * 248 + paths * 136 + Math.max(1, paths) * 280) + ' total bytes of memory', 'BGP activity ' + pfx + '/0 prefixes, ' + paths + '/0 paths, scan interval 60 secs', ''];
+    var L = ['BGP router identifier ' + lab.D.bgp.rid[id] + ', local AS number ' + b.asn, 'BGP table version is ' + tblVer(lab, id) + ', main routing table version ' + tblVer(lab, id), pfx + ' network entries using ' + (pfx * 248) + ' bytes of memory', paths + ' path entries using ' + (paths * 136) + ' bytes of memory', Math.max(1, paths) + '/' + Math.max(1, pfx) + ' BGP path/bestpath attribute entries using ' + (Math.max(1, paths) * 280) + ' bytes of memory', '0 BGP route-map cache entries using 0 bytes of memory', '0 BGP filter-list cache entries using 0 bytes of memory', 'BGP using ' + (pfx * 248 + paths * 136 + Math.max(1, paths) * 280) + ' total bytes of memory', 'BGP activity ' + pfx + '/0 prefixes, ' + paths + '/0 paths, scan interval 60 secs', ''];
     if (!S2.length) return L.join('\n');
     L.push('Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd');
-    S2.forEach(function (s) {
+    S2.sort(function (x, y) { return S.ip2n(x.nbr) - S.ip2n(y.nbr); }).forEach(function (s) {
       var rcv = 0; if (s.est) Object.keys(T).forEach(function (k) { T[k].forEach(function (p) { if (!p.local && p.from === s.nbr) rcv++; }); });
       var up = s.est ? updown(lab.clock - s.since) : 'never', age = s.est ? Math.max(3, Math.floor((lab.clock - s.since) / 60) + 5) : 0;
-      L.push(pad(s.nbr, 16) + '4' + lpad(s.remoteAs, 12) + lpad(age, 8) + lpad(age + 1, 8) + lpad(s.est ? 2 + pfx : 1, 8) + lpad(0, 5) + lpad(0, 5) + ' ' + pad(up, 9) + (s.est ? rcv : s.state));
+      L.push(pad(s.nbr, 16) + '4' + lpad(s.remoteAs, 12) + lpad(age, 8) + lpad(age + 1, 8) + lpad(s.est ? tblVer(lab, id) : 1, 8) + lpad(0, 5) + lpad(0, 5) + ' ' + pad(up, 9) + (s.est ? rcv : s.state));
     });
     return L.join('\n');
   }
@@ -340,12 +348,12 @@
       var out = bgpRows(lab, id, function (o) { return T[o.k].some(function (p) { return p.best && !(p.ibgp && s.ibgp) && !(p.from === s.nbr); }); }); var cnt = out.length;
       var rows = [];
       Object.keys(T).map(function (k) { var q = k.split('/'); return { k: k, n: +q[0], l: +q[1] }; }).sort(function (a, c) { return a.n - c.n || a.l - c.l; }).forEach(function (o) { T[o.k].forEach(function (p) { if (!p.best || (p.ibgp && s.ibgp) || p.from === s.nbr) return; var nh = s.ibgp ? ((nb.nhs || p.local) ? s.localIp : p.nh) : s.localIp; var shown = p.local ? '0.0.0.0' : nh; rows.push(' *> ' + pad(S.pfxStr(o.n, o.l), 17) + pad(shown, 20) + lpad(p.metric, 6) + ' ' + pad(s.ibgp ? lpad(p.lp, 6) : '', 6) + ' ' + lpad(p.local ? 32768 : 0, 6) + ' ' + (p.path.length ? p.path.join(' ') + ' ' : '') + p.origin); }); });
-      void cnt; return ['BGP table version is ' + (3 + rows.length) + ', local router ID is ' + lab.D.bgp.rid[id]].concat(BGP_HDR, ['     Network          Next Hop            Metric LocPrf Weight Path'], rows, ['', 'Total number of prefixes ' + rows.length]).join('\n');
+      void cnt; return ['BGP table version is ' + tblVer(lab, id) + ', local router ID is ' + lab.D.bgp.rid[id]].concat(BGP_HDR, ['     Network          Next Hop            Metric LocPrf Weight Path'], rows, ['', 'Total number of prefixes ' + rows.length]).join('\n');
     }
     if (what === 'routes' || what === 'received-routes') {
       if (!s || !s.est) return '%No such neighbor or address family';
       var r2 = []; Object.keys(T).map(function (k) { var q = k.split('/'); return { k: k, n: +q[0], l: +q[1] }; }).sort(function (a, c) { return a.n - c.n || a.l - c.l; }).forEach(function (o) { T[o.k].forEach(function (p) { if (p.local || p.from !== s.nbr) return; r2.push(' *' + (p.best ? '>' : ' ') + (p.ibgp ? 'i' : ' ') + ' ' + pad(S.pfxStr(o.n, o.l), 17) + pad(p.nh, 20) + lpad(p.metric, 6) + ' ' + (p.ibgp ? lpad(p.lp, 6) : pad('', 6)) + ' ' + lpad(p.weight, 6) + ' ' + (p.path.length ? p.path.join(' ') + ' ' : '') + p.origin); }); });
-      return ['BGP table version is ' + (3 + r2.length) + ', local router ID is ' + lab.D.bgp.rid[id]].concat(BGP_HDR, ['     Network          Next Hop            Metric LocPrf Weight Path'], r2, ['', 'Total number of prefixes ' + r2.length]).join('\n');
+      return ['BGP table version is ' + tblVer(lab, id) + ', local router ID is ' + lab.D.bgp.rid[id]].concat(BGP_HDR, ['     Network          Next Hop            Metric LocPrf Weight Path'], r2, ['', 'Total number of prefixes ' + r2.length]).join('\n');
     }
     var L = ['BGP neighbor is ' + ip + ',  remote AS ' + nb.remote + ', ' + (nb.remote === b.asn ? 'internal' : 'external') + ' link'];
     if (nb.desc) L.push(' Description: ' + nb.desc);
@@ -404,6 +412,8 @@
     o = o || {}; var cnt = o.repeat || 5, size = o.size || 100, D = lab.D;
     var srcIp = o.source || null, fwd = S.trace(lab, id, dst, { df: o.df, size: size, srcIp: srcIp }), line = '', ok = 0, res = { out: '', ok: false, dt: 6, fwd: fwd, back: null };
     var hdr = ['Type escape sequence to abort.', 'Sending ' + cnt + ', ' + size + '-byte ICMP Echos to ' + dst + ', timeout is 2 seconds:'];
+    if (srcIp) hdr.push('Packet sent with a source address of ' + srcIp);
+    if (o.df) hdr.push('Packet sent with the DF bit set');
     if (S.owns(lab, D, id, dst)) { ok = cnt; line = Array(cnt + 1).join('!'); res.dt = 1; }
     else if (fwd.status === 'delivered') {
       var sip = srcIp || fwd.srcIp, back = sip ? S.trace(lab, fwd.at, sip, { srcIp: dst }) : { status: 'noroute-local' }; res.back = back;

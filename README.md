@@ -15,7 +15,7 @@ A ideia é acessibilidade: quem não pode pagar curso ou livro deve conseguir es
 - **Método de estudo:** hábito, técnicas que funcionam, semana-modelo e um temporizador de foco.
 - **Recursos:** cursos gratuitos (com a situação de certificado e voucher), canais, ferramentas de laboratório (Packet Tracer, CML-Free, DevNet Sandbox) e uma aba só com fontes oficiais para o CCIE.
 
-O progresso fica salvo no navegador (localStorage) e pode ser exportado e importado em *Sobre > Meu progresso*. Não há conta, servidor nem rastreamento.
+O progresso fica salvo no navegador (localStorage) e pode ser exportado e importado em *Sobre > Meu progresso*. Na Central, o atendimento em andamento também fica no navegador, para ser retomado. Não há conta, servidor nem rastreamento; relatos de erro só saem do site se você abrir a issue no GitHub ou copiar o texto.
 
 ## Como rodar
 

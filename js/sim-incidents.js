@@ -30,6 +30,8 @@
     titulo: 'Filial Recife sem acesso ao ERP',
     empresa: 'Mercado Maré Atacadista (empresa fictícia)',
     contexto: 'Rede de atacarejo com matriz em Salvador e filiais no Nordeste. O ERP (estoque, faturamento e PDV) roda no datacenter da matriz. A filial Recife chega à matriz pelo roteador de agregação WAN (R2-WAN). Roteamento interno: OSPF, área única.',
+    contextoNeutro: 'Rede de atacarejo com matriz em Salvador e filiais no Nordeste. O ERP (estoque, faturamento e PDV) roda no datacenter da matriz. A filial Recife chega à matriz pelo roteador de agregação WAN (R2-WAN).',
+    descricaoNeutra: 'Desde o início da manhã, os caixas e o estoque da filial Recife não conseguem abrir o ERP. A equipe local diz que "a internet está funcionando" e que nada foi mexido na loja. Outras filiais não reclamaram. Ontem à noite houve uma janela de mudança programada (CHG-1907) nos equipamentos da filial.',
     chamado: { id: 'INC-4821', aberto: 'há 34 min', solicitante: 'Coordenação de TI da filial Recife (fictícia)', canal: 'Telefone + NOC',
       descricao: 'Desde o início da manhã, os caixas e o estoque da filial Recife não conseguem abrir o ERP. A equipe local diz que "a internet está funcionando" e que nada foi mexido na loja. Outras filiais não reclamaram. Ontem à noite houve uma janela de mudança programada na rede (CHG-1907, "ajustes de desempenho nos equipamentos da filial").' },
     severidade: { nivel: 'S2 — Alta', motivo: 'Uma loja inteira sem faturamento no sistema; vendas em contingência (manual).' },
@@ -87,13 +89,13 @@
       { id: 'e-link', label: 'Enlace R2–R3 está up/up (camadas 1 e 2 funcionam)', peso: 1, chave: false, devs: ['R2', 'R3'], cmd: /^show (ip interface brief|interfaces)/, out: /GigabitEthernet0\/[01]\s+10\.10\.23\.\d+\s+YES\s+\w+\s+up\s+up|GigabitEthernet0\/[01] is up, line protocol is up/ }
     ],
     hipoteses: [
-      { id: 'h-timers', txt: 'Timers hello/dead diferentes entre R2 e R3', certa: false, refuta: ['e-params'] },
-      { id: 'h-area', txt: 'Áreas OSPF diferentes no enlace R2–R3', certa: false, refuta: ['e-params'] },
-      { id: 'h-mask', txt: 'Máscara/sub-rede diferente no enlace R2–R3', certa: false, refuta: ['e-params', 'e-adj'] },
-      { id: 'h-fisico', txt: 'Falha física ou interface desligada no enlace R2–R3', certa: false, refuta: ['e-link', 'e-adj'] },
-      { id: 'h-mtu', txt: 'MTU diferente nas pontas do enlace R2–R3 impede a troca do banco de dados (DBD)', certa: true, apoia: ['e-mtu', 'e-adj', 'e-log', 'e-debug'] },
-      { id: 'h-rid', txt: 'Router-ID OSPF duplicado', certa: false, refuta: ['e-adj', 'e-params'] },
-      { id: 'h-erp', txt: 'Problema no próprio servidor do ERP', certa: false, refuta: ['e-rotas', 'e-adj'] }
+      { id: 'h-timers', g: 'g-ospf-params', txt: 'Timers hello/dead diferentes entre R2 e R3', certa: false, refuta: ['e-params'] },
+      { id: 'h-area', g: 'g-ospf-params', txt: 'Áreas OSPF diferentes no enlace R2–R3', certa: false, refuta: ['e-params'] },
+      { id: 'h-mask', g: 'g-ospf-params', txt: 'Máscara/sub-rede diferente no enlace R2–R3', certa: false, refuta: ['e-params', 'e-adj'] },
+      { id: 'h-fisico', g: 'g-fisico', txt: 'Falha física ou interface desligada no enlace R2–R3', certa: false, refuta: ['e-link', 'e-adj'] },
+      { id: 'h-mtu', g: 'g-ospf-mtu', txt: 'MTU diferente nas pontas do enlace R2–R3 impede a troca do banco de dados (DBD)', certa: true, apoia: ['e-mtu', 'e-adj', 'e-log', 'e-debug'] },
+      { id: 'h-rid', g: 'g-rid', txt: 'Router-ID OSPF duplicado', certa: false, refuta: ['e-adj', 'e-params'] },
+      { id: 'h-erp', g: 'g-servidor', txt: 'Problema no próprio servidor do ERP', certa: false, refuta: ['e-rotas', 'e-adj'] }
     ],
     diagnosticos: [
       { id: 'd-mtu', txt: 'IP MTU 1400 configurado só em R3 Gi0/0: o OSPF não conclui a troca de DBD (EXSTART/EXCHANGE), não há adjacência FULL e R3 não aprende rotas.', certo: true },
@@ -123,6 +125,7 @@
       { id: 'p-lan', label: 'LAN da filial continua anunciada só como rede passiva (sem vizinhos na LAN)', test: function (lab) { var o = lab.devices.R3.cfg.ospf; return !!o && (o.passiveAll || o.passive.indexOf('GigabitEthernet0/1') >= 0); } },
       { id: 'p-shut', label: 'Nenhuma interface de produção foi desligada', test: function (lab) { return ['R1', 'R2', 'R3'].every(function (d) { return ['GigabitEthernet0/0', 'GigabitEthernet0/1'].every(function (n) { return !ifc(lab, d, n).shutdown; }); }); } }],
     docChave: /mtu/i,
+    diagAval: { devs: ['R3'], parcial: ['R2'], cats: ['mtu', 'ospf'], chave: /mtu/i },
     resolucao: [
       'O que aconteceu: na janela CHG-1907 alguém configurou "ip mtu 1400" em R3 Gi0/0 (provavelmente pensando em overhead de túnel). R2 Gi0/1 ficou com 1500. O enlace continuou up/up e os hellos continuaram funcionando — por isso a vizinhança aparece, mas não completa.',
       'Por que trava: no estado EXSTART/EXCHANGE os roteadores trocam pacotes DBD, que carregam o MTU da interface. Pela RFC 2328 (seção 10.6), quem recebe um DBD com MTU maior que o seu descarta o pacote. R3 (1400) rejeita os DBDs de R2 (1500): R3 fica em EXSTART, R2 em EXCHANGE, e a adjacência cai por excesso de retransmissões e recomeça.',
@@ -143,16 +146,18 @@
     titulo: 'Financeiro do 2º andar sem acesso ao sistema de faturamento',
     empresa: 'Clínica Vida Plena (empresa fictícia)',
     contexto: 'Clínica com três andares. O switch de núcleo (SW-CORE) faz o roteamento entre VLANs: 10 ADMINISTRATIVO, 20 FINANCEIRO, 30 SERVIDORES. Cada andar tem um switch de acesso ligado ao núcleo por um tronco 802.1Q. O sistema de faturamento fica na VLAN de servidores.',
+    contextoNeutro: 'Clínica com três andares. O switch de núcleo (SW-CORE) faz o roteamento entre os setores Administrativo, Financeiro e Servidores. Cada andar tem um switch de acesso ligado ao núcleo. O sistema de faturamento fica ligado diretamente ao núcleo.',
+    descricaoNeutra: 'Os computadores do Financeiro no 2º andar não abrem o sistema de faturamento nem o compartilhamento de arquivos. O Financeiro do 1º andar está normal, e o Administrativo do 2º andar também. Na sexta-feira houve uma janela de mudança no switch de núcleo (CHG-2203).',
     chamado: { id: 'INC-5530', aberto: 'há 18 min', solicitante: 'Supervisão do Financeiro (fictícia)', canal: 'Portal de serviços',
       descricao: 'Os computadores do Financeiro no 2º andar não abrem o sistema de faturamento nem o compartilhamento de arquivos. O Financeiro do 1º andar está normal, e o Administrativo do 2º andar também. Na sexta-feira houve uma "padronização dos troncos" no núcleo (CHG-2203).' },
     severidade: { nivel: 'S3 — Média', motivo: 'Faturamento atrasado no 2º andar; há contorno manual (o 1º andar emite as guias).' },
     impacto: 'Financeiro do 2º andar (8 usuários) sem rede corporativa. Demais setores sem impacto.',
     epoch: Date.UTC(2026, 11, 7, 8, 12, 0),
     devices: [
-      { id: 'CORE', kind: 'l3switch', label: 'SW-CORE', role: 'Núcleo e roteamento entre VLANs', platform: PLAT_L3, ifaces: ['GigabitEthernet0/1', 'GigabitEthernet0/2', 'GigabitEthernet0/3'], pos: { x: 50, y: 10 } },
+      { id: 'CORE', kind: 'l3switch', label: 'SW-CORE', role: 'Núcleo e roteamento entre VLANs', roleNeutro: 'Switch de núcleo', platform: PLAT_L3, ifaces: ['GigabitEthernet0/1', 'GigabitEthernet0/2', 'GigabitEthernet0/3'], pos: { x: 50, y: 10 } },
       { id: 'A1', kind: 'switch', label: 'SW-ANDAR1', role: 'Acesso — 1º andar', platform: PLAT_L2, ifaces: ['GigabitEthernet0/1', 'FastEthernet0/1', 'FastEthernet0/2'], pos: { x: 24, y: 50 } },
       { id: 'A2', kind: 'switch', label: 'SW-ANDAR2', role: 'Acesso — 2º andar', platform: PLAT_L2, ifaces: ['GigabitEthernet0/1', 'FastEthernet0/1', 'FastEthernet0/2'], pos: { x: 76, y: 50 } },
-      { id: 'SRV', kind: 'host', label: 'SRV-FATURA', role: 'Sistema de faturamento (VLAN 30)', platform: PLAT_H, ifaces: ['Ethernet0'], pos: { x: 50, y: 56 } },
+      { id: 'SRV', kind: 'host', label: 'SRV-FATURA', role: 'Sistema de faturamento (VLAN 30)', roleNeutro: 'Sistema de faturamento', platform: PLAT_H, ifaces: ['Ethernet0'], pos: { x: 50, y: 56 } },
       { id: 'ADM1', kind: 'host', label: 'PC-ADM-1A', role: 'Administrativo, 1º andar', platform: PLAT_H, ifaces: ['Ethernet0'], pos: { x: 5, y: 92 } },
       { id: 'FIN1', kind: 'host', label: 'PC-FIN-1A', role: 'Financeiro, 1º andar', platform: PLAT_H, ifaces: ['Ethernet0'], pos: { x: 39, y: 92 } },
       { id: 'FIN2', kind: 'host', label: 'PC-FIN-2A', role: 'Financeiro, 2º andar', platform: PLAT_H, ifaces: ['Ethernet0'], pos: { x: 61, y: 92 } },
@@ -168,11 +173,11 @@
         'interface GigabitEthernet0/3', ' description SRV-FATURA', ' switchport mode access', ' switchport access vlan 30',
         'interface Vlan10', ' ip address 10.20.10.1 255.255.255.0', ' no shutdown', 'interface Vlan20', ' ip address 10.20.20.1 255.255.255.0', ' no shutdown', 'interface Vlan30', ' ip address 10.20.30.1 255.255.255.0', ' no shutdown'].join('\n'),
       A1: ['hostname SW-ANDAR1', 'vlan 10', ' name ADMINISTRATIVO', 'vlan 20', ' name FINANCEIRO', 'vlan 99', ' name NATIVA-ANTIGA',
-        'interface GigabitEthernet0/1', ' description UPLINK SW-CORE', ' switchport mode trunk', ' switchport trunk native vlan 99',
+        'interface GigabitEthernet0/1', ' description UPLINK SW-CORE', ' switchport trunk encapsulation dot1q', ' switchport mode trunk', ' switchport trunk native vlan 99',
         'interface FastEthernet0/1', ' description PC-ADM-1A', ' switchport mode access', ' switchport access vlan 10',
         'interface FastEthernet0/2', ' description PC-FIN-1A', ' switchport mode access', ' switchport access vlan 20'].join('\n'),
       A2: ['hostname SW-ANDAR2', 'vlan 10', ' name ADMINISTRATIVO', 'vlan 20', ' name FINANCEIRO',
-        'interface GigabitEthernet0/1', ' description UPLINK SW-CORE', ' switchport mode trunk',
+        'interface GigabitEthernet0/1', ' description UPLINK SW-CORE', ' switchport trunk encapsulation dot1q', ' switchport mode trunk',
         'interface FastEthernet0/1', ' description PC-FIN-2A', ' switchport mode access', ' switchport access vlan 20',
         'interface FastEthernet0/2', ' description PC-ADM-2A', ' switchport mode access', ' switchport access vlan 10'].join('\n')
     },
@@ -194,13 +199,13 @@
       { id: 'e-svi', label: 'A SVI Vlan20 do núcleo está up/up', peso: 1, chave: false, devs: ['CORE'], cmd: /^show (ip interface|interfaces)/, out: /Vlan20\s+10\.20\.20\.1\s+YES\s+\w+\s+up\s+up|Vlan20 is up, line protocol is up/ }
     ],
     hipoteses: [
-      { id: 'h-porta', txt: 'A porta do PC-FIN-2A está na VLAN errada', certa: false, refuta: ['e-vlan'] },
-      { id: 'h-vlan', txt: 'A VLAN 20 não existe ou está inativa no SW-ANDAR2', certa: false, refuta: ['e-vlan'] },
-      { id: 'h-tronco', txt: 'O tronco entre SW-CORE e SW-ANDAR2 não transporta a VLAN 20', certa: true, apoia: ['e-tronco', 'e-gw', 'e-mac', 'e-escopo'] },
-      { id: 'h-nativa', txt: 'A native VLAN divergente (tronco do 1º andar) derruba o Financeiro', certa: false, refuta: ['e-escopo'] },
-      { id: 'h-svi', txt: 'A SVI Vlan20 (gateway do Financeiro) está desligada', certa: false, refuta: ['e-svi', 'e-escopo'] },
-      { id: 'h-roteamento', txt: 'Falta roteamento entre VLANs no núcleo (ip routing)', certa: false, refuta: ['e-escopo', 'e-gw'] },
-      { id: 'h-cabo', txt: 'Cabo ou placa de rede do PC-FIN-2A com defeito', certa: false, refuta: ['e-vlan'] }
+      { id: 'h-porta', g: 'g-porta-vlan', txt: 'A porta do PC-FIN-2A está na VLAN errada', certa: false, refuta: ['e-vlan'] },
+      { id: 'h-vlan', g: 'g-vlan-inexistente', txt: 'A VLAN 20 não existe ou está inativa no SW-ANDAR2', certa: false, refuta: ['e-vlan'] },
+      { id: 'h-tronco', g: 'g-tronco', txt: 'O tronco entre SW-CORE e SW-ANDAR2 não transporta a VLAN 20', certa: true, apoia: ['e-tronco', 'e-gw', 'e-mac', 'e-escopo'] },
+      { id: 'h-nativa', g: 'g-nativa', txt: 'A native VLAN divergente (tronco do 1º andar) derruba o Financeiro', certa: false, refuta: ['e-escopo'] },
+      { id: 'h-svi', g: 'g-svi', txt: 'A SVI Vlan20 (gateway do Financeiro) está desligada', certa: false, refuta: ['e-svi', 'e-escopo'] },
+      { id: 'h-roteamento', g: 'g-intervlan', txt: 'Falta roteamento entre VLANs no núcleo (ip routing)', certa: false, refuta: ['e-escopo', 'e-gw'] },
+      { id: 'h-cabo', g: 'g-fisico', txt: 'Cabo ou placa de rede do PC-FIN-2A com defeito', certa: false, refuta: ['e-vlan'] }
     ],
     diagnosticos: [
       { id: 'd-tronco', txt: 'Na padronização dos troncos, a VLAN 20 ficou fora da lista "allowed" de SW-CORE Gi0/2. O SW-ANDAR2 envia os quadros da VLAN 20, mas o núcleo os descarta: o Financeiro do 2º andar fica isolado, sem gateway.', certo: true },
@@ -229,6 +234,7 @@
       { id: 'p-seg', label: 'PC-FIN-2A continua na VLAN 20 (segmentação do Financeiro preservada)', test: function (lab) { return ifc(lab, 'A2', 'FastEthernet0/1').sw.access === 20 && ifc(lab, 'A2', 'FastEthernet0/1').sw.mode === 'access'; } },
       { id: 'p-shut', label: 'Nenhuma porta de produção foi desligada', test: function (lab) { return ['CORE', 'A1', 'A2'].every(function (d) { var c = lab.devices[d].cfg; return c.order.every(function (n) { return S.isSvi(n) || !c.ifaces[n].shutdown; }); }); } }],
     docChave: /tronco|trunk|allowed|permitid/i,
+    diagAval: { devs: ['CORE'], parcial: ['A2'], cats: ['tronco'], chave: /allowed|permit|lista|transport|passa|bloque/i },
     resolucao: [
       'O que aconteceu: na padronização CHG-2203 os troncos do núcleo passaram a usar lista explícita de VLANs. Em Gi0/2 (tronco do 2º andar) a lista ficou "10,30" — a VLAN 20 foi esquecida.',
       'Por que o sintoma é assim: o SW-ANDAR2 permite todas as VLANs e envia os quadros da VLAN 20 com tag; o núcleo descarta quadros de VLANs que não estão na sua lista. O PC-FIN-2A não recebe resposta de ARP do gateway (10.20.20.1). O Administrativo do 2º andar (VLAN 10) e o Financeiro do 1º andar (outro tronco) seguem normais.',
@@ -248,22 +254,24 @@
     titulo: 'Usuários sem acesso ao portal do parceiro de pagamentos',
     empresa: 'Cooperativa Agro Sul (empresa fictícia)',
     contexto: 'A cooperativa tem um provedor de trânsito (AS 65000, simulado) e usa o AS 65010. O roteador de borda (R1-BORDA) fala eBGP com o provedor e iBGP com o roteador de núcleo (R2-NUCLEO), que atende a rede dos usuários (192.0.2.0/25). OSPF é o IGP interno. O portal do parceiro de pagamentos está em 203.0.113.0/24.',
+    contextoNeutro: 'A cooperativa tem um provedor de trânsito. O roteador de borda (R1-BORDA) liga a cooperativa ao provedor e ao roteador de núcleo (R2-NUCLEO), que atende a rede dos usuários (192.0.2.0/25). O portal do parceiro de pagamentos está em 203.0.113.0/24.',
+    descricaoNeutra: 'Os atendentes não conseguem abrir o portal do parceiro de pagamentos (203.0.113.10). O provedor informa que, do lado dele, não há falha. Na madrugada, o roteador de núcleo foi substituído por um modelo novo (CHG-3310) e a configuração foi refeita a partir do modelo padrão.',
     chamado: { id: 'INC-6114', aberto: 'há 26 min', solicitante: 'Central de atendimento aos cooperados (fictícia)', canal: 'NOC',
       descricao: 'Os atendentes não conseguem abrir o portal do parceiro de pagamentos (203.0.113.10). O provedor informa que a sessão BGP com a cooperativa está estável e que está anunciando o prefixo do parceiro normalmente. Na madrugada, o roteador de núcleo foi substituído por um modelo novo (CHG-3310) e a configuração de BGP foi refeita "a partir do modelo padrão".' },
     severidade: { nivel: 'S2 — Alta', motivo: 'Atendimento aos cooperados parado para pagamentos; sem contorno.' },
     impacto: 'Toda a rede de usuários (192.0.2.0/25) sem acesso ao parceiro. Acesso entre redes internas funcionando.',
     epoch: Date.UTC(2026, 11, 3, 14, 5, 0),
     devices: [
-      { id: 'ISP', kind: 'router', label: 'ISP-AS65000', role: 'Provedor de trânsito (simulado, fora da sua gestão)', platform: PLAT_R, ifaces: ['GigabitEthernet0/0', 'Loopback100'], pos: { x: 12, y: 30 } },
-      { id: 'R1', kind: 'router', label: 'R1-BORDA', role: 'Borda da cooperativa (eBGP + iBGP)', platform: PLAT_R, ifaces: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'Loopback0'], pos: { x: 44, y: 30 } },
-      { id: 'R2', kind: 'router', label: 'R2-NUCLEO', role: 'Núcleo (iBGP) e gateway dos usuários', platform: PLAT_R, ifaces: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'Loopback0'], pos: { x: 76, y: 30 } },
+      { id: 'ISP', kind: 'router', label: 'ISP-TRANSITO', role: 'Provedor de trânsito (simulado, fora da sua gestão)', platform: PLAT_R, ifaces: ['GigabitEthernet0/0', 'Loopback100'], pos: { x: 12, y: 30 } },
+      { id: 'R1', kind: 'router', label: 'R1-BORDA', role: 'Borda da cooperativa (eBGP + iBGP)', roleNeutro: 'Roteador de borda', platform: PLAT_R, ifaces: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'Loopback0'], pos: { x: 44, y: 30 } },
+      { id: 'R2', kind: 'router', label: 'R2-NUCLEO', role: 'Núcleo (iBGP) e gateway dos usuários', roleNeutro: 'Roteador de núcleo e gateway dos usuários', platform: PLAT_R, ifaces: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'Loopback0'], pos: { x: 76, y: 30 } },
       { id: 'PC', kind: 'host', label: 'PC-ATEND07', role: 'Atendente (rede de usuários)', platform: PLAT_H, ifaces: ['Ethernet0'], pos: { x: 76, y: 82 } }
     ],
     links: [['ISP:Gi0/0', 'R1:Gi0/0'], ['R1:Gi0/1', 'R2:Gi0/0'], ['R2:Gi0/1', 'PC:Ethernet0']],
     hosts: { PC: { ip: '192.0.2.10', mask: '255.255.255.128', gw: '192.0.2.1', name: 'pc-atend07' } },
     gerenciavel: ['R1', 'R2', 'PC'],
     configs: {
-      ISP: ['hostname ISP-AS65000', 'interface Loopback100', ' description Bloco do parceiro de pagamentos (simulado)', ' ip address 203.0.113.10 255.255.255.0', 'interface GigabitEthernet0/0', ' description Cliente Cooperativa Agro Sul', ' ip address 198.51.100.1 255.255.255.252', ' no shutdown',
+      ISP: ['hostname ISP-TRANSITO', 'interface Loopback100', ' description Bloco do parceiro de pagamentos (simulado)', ' ip address 203.0.113.10 255.255.255.0', 'interface GigabitEthernet0/0', ' description Cliente Cooperativa Agro Sul', ' ip address 198.51.100.1 255.255.255.252', ' no shutdown',
         'router bgp 65000', ' bgp router-id 198.51.100.1', ' neighbor 198.51.100.2 remote-as 65010', ' neighbor 198.51.100.2 description COOPERATIVA', ' network 203.0.113.0 mask 255.255.255.0'].join('\n'),
       R1: ['hostname R1-BORDA', 'interface Loopback0', ' ip address 10.255.0.1 255.255.255.255', 'interface GigabitEthernet0/0', ' description Transito AS65000', ' ip address 198.51.100.2 255.255.255.252', ' no shutdown',
         'interface GigabitEthernet0/1', ' description Para R2-NUCLEO', ' ip address 10.30.12.1 255.255.255.252', ' no shutdown',
@@ -275,7 +283,8 @@
         'router ospf 1', ' router-id 10.255.0.2', ' passive-interface GigabitEthernet0/1', ' network 10.30.12.0 0.0.0.3 area 0', ' network 192.0.2.0 0.0.0.127 area 0', ' network 10.255.0.2 0.0.0.0 area 0',
         'router bgp 65010', ' bgp router-id 10.255.0.2', ' neighbor 10.30.12.1 remote-as 65010', ' neighbor 10.30.12.1 description R1-BORDA'].join('\n')
     },
-    envelhecer: [{ re: /bgp\|R2|bgp\|R1\|10\.30/, secs: 9 * 3600 + 1500 }, { re: /./, secs: 12 * 86400 }],
+    /* troca do R2 há ~9 h (ver histórico): a adjacência OSPF R1–R2 ficou FULL às 9 h 27 min atrás e a sessão iBGP subiu 2 min depois */
+    envelhecer: [{ re: /^ospf\|R1:GigabitEthernet0\/1\|R2:/, secs: 9 * 3600 + 1620 + 14 }, { re: /bgp\|R2|bgp\|R1\|10\.30/, secs: 9 * 3600 + 1500 }, { re: /./, secs: 12 * 86400 }],
     historico: [
       { dev: 'R1', ago: 9 * 3600 + 1900, text: '%BGP-5-ADJCHANGE: neighbor 10.30.12.2 Down Peer closed the session' },
       { dev: 'R1', ago: 9 * 3600 + 1890, text: '%OSPF-5-ADJCHG: Process 1, Nbr 10.255.0.2 on GigabitEthernet0/1 from FULL to DOWN, Neighbor Down: Interface down or detached' },
@@ -297,12 +306,12 @@
       { id: 'e-ospf', label: 'OSPF entre R1 e R2 está FULL (IGP funcionando)', peso: 1, chave: false, devs: ['R1', 'R2'], cmd: /^show ip ospf neighbor/, out: /FULL/ }
     ],
     hipoteses: [
-      { id: 'h-sessao', txt: 'A sessão iBGP R1–R2 caiu na troca do roteador', certa: false, refuta: ['e-sess'] },
-      { id: 'h-isp', txt: 'O provedor não está anunciando o prefixo do parceiro', certa: false, refuta: ['e-borda'] },
-      { id: 'h-nh', txt: 'R2 recebe o prefixo, mas o next-hop (endereço do provedor) é inalcançável para ele', certa: true, apoia: ['e-nh', 'e-rib', 'e-cfg'] },
-      { id: 'h-ospf', txt: 'A adjacência OSPF R1–R2 não está FULL', certa: false, refuta: ['e-ospf', 'e-sess'] },
-      { id: 'h-retorno', txt: 'O provedor não tem rota de volta para a rede dos usuários', certa: false, refuta: ['e-nh'] },
-      { id: 'h-filtro', txt: 'Uma política (route-map/prefix-list) filtra o prefixo na entrada de R2', certa: false, refuta: ['e-nh'] }
+      { id: 'h-sessao', g: 'g-bgp-sessao', txt: 'A sessão iBGP R1–R2 caiu na troca do roteador', certa: false, refuta: ['e-sess'] },
+      { id: 'h-isp', g: 'g-bgp-anuncio', txt: 'O provedor não está anunciando o prefixo do parceiro', certa: false, refuta: ['e-borda'] },
+      { id: 'h-nh', g: 'g-bgp-nh', txt: 'R2 recebe o prefixo, mas o next-hop (endereço do provedor) é inalcançável para ele', certa: true, apoia: ['e-nh', 'e-rib', 'e-cfg'] },
+      { id: 'h-ospf', g: 'g-ospf-params', txt: 'A adjacência OSPF R1–R2 não está FULL', certa: false, refuta: ['e-ospf', 'e-sess'] },
+      { id: 'h-retorno', g: 'g-retorno', txt: 'O provedor não tem rota de volta para a rede dos usuários', certa: false, refuta: ['e-nh'] },
+      { id: 'h-filtro', g: 'g-filtro', txt: 'Uma política (route-map/prefix-list) filtra o prefixo na entrada de R2', certa: false, refuta: ['e-nh'] }
     ],
     diagnosticos: [
       { id: 'd-nh', txt: 'R1 repassa a R2 (iBGP) a rota do parceiro com o next-hop original do provedor (198.51.100.1), sem next-hop-self. O enlace do provedor não está no OSPF, então R2 não resolve esse next-hop: a rota fica "inaccessible", não é a melhor e não entra na tabela de rotas.', certo: true },
@@ -333,6 +342,7 @@
       { id: 'p-ospf', label: 'OSPF R1–R2 continua FULL', test: function (lab) { return nbrState(lab, 'R2', '10.255.0.1') === 'FULL'; } },
       { id: 'p-isp', label: 'A configuração do provedor não foi alterada (equipamento de terceiro)', test: function (lab, ini) { return !ini || JSON.stringify(lab.devices.ISP.cfg) === JSON.stringify(ini.ISP); } }],
     docChave: /next.?hop/i,
+    diagAval: { devs: ['R1'], parcial: ['R2'], cats: ['bgp'], chave: /next.?hop|pr[oó]ximo salto/i },
     resolucao: [
       'O que aconteceu: ao refazer a configuração "a partir do modelo padrão" na troca do núcleo, o "neighbor 10.30.12.2 next-hop-self" que existia em R1-BORDA não foi reaplicado (o modelo antigo tinha essa linha no lado da borda e ninguém conferiu). A sessão iBGP voltou normalmente.',
       'Regra do BGP: em iBGP o atributo NEXT_HOP aprendido de um vizinho eBGP é repassado sem alteração. R2 recebe 203.0.113.0/24 com next-hop 198.51.100.1 (o endereço do provedor). O enlace 198.51.100.0/30 não está no OSPF, então R2 não tem rota para esse next-hop.',
@@ -345,6 +355,36 @@
   };
 
   var LIST = [I1, I2, I3];
+
+  /* ---------- catálogo geral de hipóteses (modo avaliação): cobre as tecnologias de TODOS os incidentes, para não antecipar a do chamado ---------- */
+  var HIPOTESES = [
+    { id: 'g-fisico', txt: 'Falha física, interface desligada ou enlace inativo no caminho' },
+    { id: 'g-enderecamento', txt: 'Endereço IP, máscara ou gateway padrão incorretos em algum ponto do caminho' },
+    { id: 'g-porta-vlan', txt: 'Porta de acesso configurada na VLAN errada' },
+    { id: 'g-vlan-inexistente', txt: 'VLAN inexistente ou inativa em algum switch' },
+    { id: 'g-tronco', txt: 'Um tronco 802.1Q não transporta a VLAN afetada' },
+    { id: 'g-nativa', txt: 'Native VLAN divergente entre as pontas de um tronco' },
+    { id: 'g-svi', txt: 'Interface de gateway da VLAN (SVI) desligada ou sem endereço' },
+    { id: 'g-intervlan', txt: 'Falta roteamento entre VLANs (ip routing desabilitado)' },
+    { id: 'g-ospf-params', txt: 'Vizinhança OSPF não forma ou não está FULL por parâmetro incompatível (área, timers, tipo de rede, sub-rede)' },
+    { id: 'g-ospf-mtu', txt: 'Vizinhança OSPF trava na troca do banco de dados por MTU diferente entre as pontas' },
+    { id: 'g-rid', txt: 'Router-ID duplicado' },
+    { id: 'g-custo', txt: 'Custo ou métrica levando o tráfego por um caminho inadequado' },
+    { id: 'g-bgp-sessao', txt: 'Sessão BGP não estabelecida' },
+    { id: 'g-bgp-anuncio', txt: 'Prefixo de destino não anunciado pelo vizinho ou pelo provedor' },
+    { id: 'g-bgp-nh', txt: 'Rota BGP recebida, mas com next-hop inalcançável' },
+    { id: 'g-filtro', txt: 'Política ou filtro descartando rotas ou tráfego' },
+    { id: 'g-retorno', txt: 'Falta rota de retorno para a origem' },
+    { id: 'g-servidor', txt: 'Problema no próprio servidor ou aplicação de destino' }
+  ];
+  var CATEGORIAS = [
+    ['fisica', 'Camada física ou interface desligada'], ['vlan', 'VLAN ou porta de acesso'], ['tronco', 'Tronco 802.1Q'], ['enderecamento', 'Endereçamento IP, máscara ou gateway'],
+    ['estatica', 'Roteamento estático'], ['ospf', 'OSPF'], ['bgp', 'BGP'], ['mtu', 'MTU / tamanho de pacote'], ['servidor', 'Servidor ou aplicação'], ['outro', 'Outra']
+  ];
+  /* textos do modo avaliação: sem área, protocolo ou pistas da mudança */
+  function neutral(def) {
+    return { contexto: def.contextoNeutro || def.contexto, descricao: def.descricaoNeutra || def.chamado.descricao, role: function (id) { var x = def.devices.filter(function (d) { return d.id === id; })[0]; return x ? (x.roleNeutro || x.role) : ''; } };
+  }
 
   /* ---------- referências (fontes oficiais; usadas para conferir o comportamento simulado) ---------- */
   var REFERENCIAS = {
@@ -370,8 +410,11 @@
     'BGP: sessões entre endereços diretamente conectados (sem update-source/multihop), seleção de melhor caminho simplificada (weight, local-pref, origem local, AS_PATH, eBGP > iBGP, router-ID), sem route-maps, prefix-lists, comunidades ou políticas.',
     'Switching: VLANs, portas de acesso, troncos 802.1Q (lista de VLANs permitidas e native VLAN), SVIs e tabela MAC derivada. Sem STP, VTP, DTP real, EtherChannel, port-security ou vazamento de tráfego pela native VLAN.',
     'Sem ACLs, NAT, QoS, IPv6, HSRP/VRRP e sem perda de pacotes aleatória. Ping e traceroute seguem a tabela de rotas e conferem o caminho de volta.',
-    'Os hosts têm um terminal Linux mínimo (ping, traceroute, ip addr, ip route).',
-    'O progresso de um incidente em andamento fica só na memória da página; ao recarregar, o atendimento recomeça. Apenas o resultado final é salvo no seu navegador.'
+    'Os hosts têm um terminal Linux mínimo (ping, traceroute, ip addr, ip route) e só para leitura: alterar endereço ou rota do host responde "Operation not permitted".',
+    'Sem STP: num tronco com native VLAN divergente, um switch real também registraria %SPANTREE-2-BLOCK_PVID_* e bloquearia só as VLANs nativas envolvidas; aqui aparece apenas o aviso do CDP.',
+    'OSPF com MTU divergente: as mensagens "Too many retransmissions" e "Ignore timer expired" seguem a cadência documentada pela Cisco, mas durante a janela de espera a tabela de vizinhos continua mostrando EXSTART/EXCHANGE.',
+    'O buffer de logs guarda o histórico do cenário e os últimos minutos de mensagens periódicas; um buffer real (4096 bytes por padrão) descartaria as mensagens mais antigas.',
+    'O atendimento em andamento é salvo neste navegador (registro das suas ações) e pode ser retomado depois. Ele não sincroniza entre abas, aparelhos ou navegadores; limpar os dados do site apaga o atendimento.'
   ];
 
   /* ---------- montagem ---------- */
@@ -396,5 +439,5 @@
     return lab;
   }
 
-  return { list: LIST, get: get, build: build, reach: reach, nbrState: nbrState, bgpBest: bgpBest, bgpEst: bgpEst, REFERENCIAS: REFERENCIAS, SIM_LIMITES: SIM_LIMITES };
+  return { list: LIST, get: get, build: build, HIPOTESES: HIPOTESES, CATEGORIAS: CATEGORIAS, neutral: neutral, reach: reach, nbrState: nbrState, bgpBest: bgpBest, bgpEst: bgpEst, REFERENCIAS: REFERENCIAS, SIM_LIMITES: SIM_LIMITES };
 });
