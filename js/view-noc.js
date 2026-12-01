@@ -168,6 +168,9 @@
     }, h('option', { value: '', disabled: true }, 'Selecione a hipótese'), scenario.hypotheses.map(item =>
       h('option', { value: item.id }, item.label)));
     hypothesis.value = snap.hypothesis || '';
+    const hypothesisField = h('div', { class: 'noc-hypothesis-field', hidden: true },
+      h('label', { for: 'noc-hypothesis' }, 'Hipótese principal'), hypothesis);
+    const hypothesisHint = h('p', { class: 'noc-hint' }, 'Colete duas evidências para registrar uma hipótese.');
     const notes = h('textarea', {
       id: 'noc-notes', maxlength: '2000', rows: '4', 'aria-describedby': 'noc-notes-help',
       onInput: event => {
@@ -285,6 +288,8 @@
       evidence.replaceChildren(snap.evidence.length ? h('ul', { class: 'noc-evidence-list' }, snap.evidence.map(item =>
         h('li', null, h('strong', null, item.label), h('p', null, item.observation)))) :
         h('p', { class: 'muted' }, 'Colete observações no terminal antes da primeira alteração.'));
+      hypothesisField.hidden = snap.evidence.length < 2 && !snap.hypothesis;
+      hypothesisHint.hidden = !hypothesisField.hidden;
       updateTopology();
       updateTerminal(shouldScroll);
       updateAssessment();
@@ -356,22 +361,23 @@
 
     const terminal = h('section', { class: 'noc-terminal', 'aria-labelledby': 'noc-terminal-title' },
       h('div', { class: 'noc-terminal-head' },
-        h('h3', { id: 'noc-terminal-title' }, 'Terminal simulado'),
+        h('h3', { id: 'noc-terminal-title' }, 'Console didático · Cisco IOS'),
         h('div', { class: 'noc-device-select' }, h('label', { for: 'noc-device' }, 'Equipamento'), deviceSelect)),
+      h('p', { class: 'noc-hint' }, 'Modelo de comandos inspirado no Cisco IOS. As saídas são geradas pelo cenário no navegador.'),
       h('div', { class: 'noc-console' }, output,
         h('form', { class: 'noc-cli-form', onSubmit: runCommand },
           h('label', { for: 'noc-command', class: 'sr-only' }, 'Comando'), prompt, command,
           h('button', { type: 'submit' }, 'Executar'))),
       h('p', { id: 'noc-cli-hint', class: 'noc-hint' },
-        'Simulação didática de um subconjunto do Cisco IOS. Digite ', h('code', null, '?'), ' para ver os comandos do modo atual.'),
+        'Para consultar os comandos disponíveis no modo atual, digite ', h('code', null, '?'), ' para ver os comandos do modo atual.'),
       h('div', { class: 'noc-terminal-actions' }, undo, reset), resetPanel, status,
-      h('div', { class: 'noc-guides' }, predefined('Comandos de investigação', scenario.diagnostics),
-        predefined('Comandos de validação', scenario.validation)));
+      h('details', null, h('summary', null, 'Consultar dicas do incidente'),
+        h('div', { class: 'noc-guides' }, predefined('Comandos de investigação', scenario.diagnostics),
+          predefined('Comandos de validação', scenario.validation))));
 
     const investigation = h('section', { class: 'noc-investigation', 'aria-labelledby': 'noc-investigation-title' },
       h('h3', { id: 'noc-investigation-title' }, 'Evidências coletadas'), evidence,
-      h('label', { for: 'noc-hypothesis' }, 'Hipótese principal'), hypothesis,
-      h('p', { class: 'noc-hint' }, 'Registre a hipótese com base nas observações do terminal.'));
+      hypothesisHint, hypothesisField);
     const handoff = h('section', { class: 'noc-handoff', 'aria-labelledby': 'noc-handoff-title' },
       h('h3', { id: 'noc-handoff-title' }, 'Documentação'),
       h('label', { for: 'noc-notes' }, 'Registro do atendimento'), notes,
@@ -384,7 +390,7 @@
     workspace.replaceChildren(
       h('header', { class: 'noc-ticket-head' },
         h('div', { class: 'noc-ticket-meta' },
-          h('span', { class: 'noc-ticket-id' }, `${scenario.ticket} · ${scenario.protocol}`),
+          h('span', { class: 'noc-ticket-id' }, `${scenario.ticket}`),
           h('span', { class: `noc-priority noc-${scenario.severity.toLowerCase()}` },
             `${scenario.severity} · ${priorities[scenario.severity] || scenario.severity}`), phase),
         title, h('p', { class: 'noc-context' }, scenario.context),

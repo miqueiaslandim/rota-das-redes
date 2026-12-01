@@ -92,10 +92,10 @@
 
   const ospf = {
     id: 'ospf-timers', ticket: 'INC-101', title: 'ERP indisponível na filial', protocol: 'OSPF', severity: 'P1',
-    site: 'Campinas · São Paulo', time: '09:41', alert: 'Perda da adjacência entre a filial e a sede.',
+    site: 'Campinas · São Paulo', time: '09:41', alert: 'A sonda da filial deixou de receber resposta do ERP.',
     context: 'Às 09h41, a filial de Campinas deixou de alcançar o ERP da sede depois de uma janela de manutenção. O monitoramento ainda alcança os endereços do enlace WAN.',
     impact: 'O faturamento da filial está bloqueado. O ERP continua disponível na sede.',
-    objective: 'Restabeleça a vizinhança OSPF entre os roteadores e confirme acesso ao endereço de teste do ERP.',
+    objective: 'Identifique o ponto da falha e confirme o acesso da filial ao endereço de teste do ERP.',
     devices: [
       { id: 'R-CPS', label: 'R-CPS', role: 'Roteador da filial', address: '10.12.0.1/30', terminal: true },
       { id: 'R-SP', label: 'R-SP', role: 'Roteador da sede', address: '10.12.0.2/30', terminal: true }
@@ -207,9 +207,9 @@ Gi1/0/24    ${allowed}`;
   const vlan = {
     id: 'vlan-trunk', ticket: 'INC-102', title: 'PDVs sem comunicação entre switches', protocol: 'VLAN', severity: 'P2',
     site: 'Loja Recife', time: '10:18', alert: 'Pontos de venda perderam comunicação entre os setores.',
-    context: 'Os PDVs da loja continuam ativos nas portas locais, mas dois setores do mesmo domínio de camada 2 deixaram de se comunicar após uma mudança no enlace entre switches.',
+    context: 'Os PDVs seguem ligados e trabalham dentro de cada setor. Após uma janela de manutenção, a sincronização entre os dois setores parou.',
     impact: 'O fluxo de venda funciona dentro de cada setor. A sincronização entre os setores está interrompida.',
-    objective: 'Recupere a conectividade da VLAN 20 entre os switches preservando o transporte da VLAN 10.',
+    objective: 'Recupere a comunicação entre os setores e preserve o tráfego administrativo.',
     devices: [
       { id: 'PDV-A', label: 'PDV-A', role: 'Ponto de venda · setor A', address: '192.0.2.10/24', terminal: false },
       { id: 'SW-A', label: 'SW-A', role: 'Switch de acesso · setor A', address: 'Vlan20 · 192.0.2.2/24', terminal: true },
@@ -349,9 +349,9 @@ Gi1/0/24    ${allowed}`;
   const bgp = {
     id: 'bgp-next-hop', ticket: 'INC-103', title: 'Prefixo do parceiro inalcançável', protocol: 'BGP', severity: 'P3',
     site: 'Datacenter São Paulo', time: '11:09', alert: 'A sonda do núcleo perdeu o endereço do serviço de homologação.',
-    context: 'A sonda do núcleo perdeu acesso ao ambiente de homologação de um parceiro. O roteador de borda ainda alcança o destino e o monitoramento mantém as sessões BGP disponíveis.',
+    context: 'A sonda do núcleo perdeu acesso ao ambiente de homologação de um parceiro. Uma segunda sonda, na borda, ainda recebe resposta do mesmo destino.',
     impact: 'A validação da integração com o parceiro está bloqueada. Os serviços de produção não usam esse prefixo.',
-    objective: 'Faça o núcleo alcançar o ambiente via BGP sem mudar os ASNs nem derrubar as sessões existentes.',
+    objective: 'Restabeleça o acesso do núcleo ao destino de homologação, preservando as sessões existentes.',
     devices: [
       { id: 'CORE-1', label: 'CORE-1', role: 'Núcleo · AS 65010', address: '10.0.12.2/30', terminal: true },
       { id: 'EDGE-1', label: 'EDGE-1', role: 'Borda · AS 65010', address: '10.0.12.1/30 · 192.0.2.2/30', terminal: true },

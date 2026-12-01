@@ -252,6 +252,9 @@ for (const [index, scenario] of scenarios.entries()) {
       const phase = page.locator('#noc-phase');
       const reveal = page.getByRole('button', { name: 'Consultar resolução', exact: true });
       assert.equal(await phase.innerText(), 'Em aberto');
+      assert.ok(await page.getByRole('heading', { name: 'Console didático · Cisco IOS' }).isVisible());
+      assert.ok(await page.locator('#noc-hypothesis').isHidden());
+      assert.ok(await page.getByText('Comandos de investigação', { exact: true }).isHidden());
       assert.ok(await reveal.isDisabled());
       assert.equal(await page.getByRole('heading', { name: 'Resolução comentada' }).count(), 0);
 
