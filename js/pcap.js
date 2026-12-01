@@ -9,6 +9,7 @@
 
   /* ---------- limites (protegem a memória em capturas grandes) ---------- */
   var MAX_FLOWS = 300000, MAX_SRC = 5000, MAX_SET = 2000, MAX_PENDING = 5000;
+  var MAX_TCP_GAPS = 32, MAX_TCP_JUMP = 0x1000000, MAX_TCP_RECENT = 8192;
 
   var LINK_NAMES = { 0: 'Loopback (NULL)', 1: 'Ethernet', 12: 'IP bruto', 14: 'IP bruto', 101: 'IP bruto', 108: 'Loopback', 113: 'Linux cooked (SLL)', 228: 'IPv4 bruto', 229: 'IPv6 bruto', 276: 'Linux cooked v2 (SLL2)' };
   var PORT_NAMES = { 20: 'FTP-data', 21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 53: 'DNS', 67: 'DHCP', 68: 'DHCP', 69: 'TFTP', 80: 'HTTP', 110: 'POP3', 123: 'NTP', 143: 'IMAP', 161: 'SNMP', 162: 'SNMP trap', 179: 'BGP', 389: 'LDAP', 443: 'HTTPS/QUIC', 445: 'SMB', 514: 'Syslog', 587: 'SMTP', 636: 'LDAPS', 830: 'NETCONF', 853: 'DNS-over-TLS', 993: 'IMAPS', 1812: 'RADIUS', 1813: 'RADIUS', 3389: 'RDP', 5060: 'SIP', 5353: 'mDNS', 8080: 'HTTP-alt', 8443: 'HTTPS-alt' };
@@ -269,7 +270,15 @@
   function fnv(u, o, n) { var h = 2166136261; for (var i = 0; i < n; i++) { h ^= u[o + i]; h = Math.imul(h, 16777619); } return h >>> 0; }
   function median(a) { if (!a.length) return 0; var s = a.slice().sort(function (x, y) { return x - y; }); return s[Math.floor(s.length / 2)]; }
   function addCap(set, v, cap) { if (set.size < cap) set.add(v); }
-  function newDir() { return { next: null, seg: 0, retr: 0, lost: 0, lastAck: -1, lastWin: -1, dup: 0, zw: 0, synSeq: null, zwT: -1, sentT: new Map(), bytes: 0, firstT: -1, lastT: -1, gaps: [] }; }
+  function newDir() { return { next: null, seqBase: 0, missing: null, seg: 0, retr: 0, lastAck: -1, lastWin: -1, advertisedWin: null, dup: 0, zw: 0, synSeq: null, zwT: -1, seqId: 0, bytes: 0, firstT: -1, lastT: -1, gaps: [] }; }
+
+  function framesMatch(previous, bytes, rec) {
+    if (rec.c !== rec.l || previous.c !== rec.c || previous.link !== rec.link) return false;
+    for (var i = 0; i < rec.c; i++) {
+      if (previous.bytes[previous.o + i] !== bytes[rec.o + i]) return false;
+    }
+    return true;
+  }
 
   function ipPart(ep) { var i = String(ep).lastIndexOf(':'); return i > 0 ? String(ep).slice(0, i) : String(ep); }
   function portPart(ep) { var i = String(ep).lastIndexOf(':'); return i > 0 ? String(ep).slice(i + 1) : ''; }
@@ -281,7 +290,7 @@
       bins: [], binW: 0.001,
       bcast: 0, mcast: 0, bcastSec: new Map(), loopSec: -1, loopMap: new Map(), loopMax: 0, loopInfo: null,
       flows: new Map(), flowsDropped: 0, scanners: new Map(), floods: new Map(), rtts: [], rttMax: { v: 0, f: '' }, retrDelays: [], fastRetr: 0, fastFlows: new Set(), zwStall: { v: 0, f: '' }, ttfb: [], 
-      segTotal: 0, retrTotal: 0, lostTotal: 0, synTotal: 0, synRetr: 0, dupEv: 0, dupFlows: new Set(), rstTotal: 0, rstEst: 0, resetBy: new Map(), refused: new Map(), zwTotal: 0, zwFlows: new Set(), mssMin: 0, mssSeen: new Map(),
+      segTotal: 0, retrTotal: 0, reordered: 0, identical: 0, uncertainSeq: 0, omittedGaps: 0, synTotal: 0, synRetr: 0, dupEv: 0, dupFlows: new Set(), rstTotal: 0, rstEst: 0, resetBy: new Map(), refused: new Map(), zwTotal: 0, zwFlows: new Set(), mssMin: 0, mssSeen: new Map(),
       arpReq: 0, arpRep: 0, grat: 0, arpPending: new Map(), arpMacs: new Map(), arpProbed: new Set(), dad: new Set(),
       icmp: { echoReq: 0, echoRep: 0, unreach: new Map(), ttlEx: 0, redirect: 0, ptb: 0, fragNeeded: 0, sweeps: new Map(), v6: new Map() }, raSrc: new Map(),
       dnsQ: 0, dnsR: 0, dnsNx: 0, dnsFail: 0, dnsPending: new Map(), dnsLong: new Map(), dnsLongTotal: 0, dnsTxt: new Map(), dnsNxNames: new Map(),
@@ -289,7 +298,8 @@
       stp: { bpdu: 0, tc: 0, roots: new Map(), srcs: new Set() },
       frags: 0, plain: new Map(), plainHosts: new Map(), lldp: 0, cdp: 0, ospf: 0, eigrp: 0, vrrp: 0, ipv4: 0, ipv6: 0
     };
-    var lastDi = 0;
+    var lastDi = 0, nextSeqId = 0;
+    var recent = new Map(), recentSlots = [], recentCursor = 0;
 
     function binAdd(t, by) {
       if (A.t0 === null) A.t0 = t;
@@ -315,7 +325,62 @@
     }
     function server(f) { return f.synDir === 0 ? f.b : f.a; }
 
-    function tcp(p, t) {
+    function observeSequence(d, T, bytes, rec) {
+      // Faixas [início, fim) em coordenadas contínuas. A diferença com sinal
+      // mantém a ordem ao cruzar 2^32, desde que o salto seja menor que 2^31.
+      var start = d.next === null ? T.seq : d.next + ((T.seq - d.next) | 0);
+      var end = start + T.pl, seen = 0, filled = false, uncertain = false;
+      if (d.next === null) d.seqBase = start;
+      else if (start - d.next >= MAX_TCP_JUMP) {
+        A.omittedGaps += 1 + (d.missing ? d.missing.length : 0);
+        d.seqBase = start; d.missing = null;
+        uncertain = true;
+      } else if (start > d.next) {
+        if (!d.missing) d.missing = [];
+        d.missing.push([d.next, start]);
+      } else if (start < d.next) {
+        uncertain = start < d.seqBase;
+        seen = Math.max(0, Math.min(end, d.next) - Math.max(start, d.seqBase));
+        for (var i = 0; d.missing && i < d.missing.length; i++) {
+          var gap = d.missing[i];
+          if (gap[0] >= end) break;
+          var low = Math.max(start, gap[0]), high = Math.min(end, gap[1]);
+          if (low >= high) continue;
+          seen -= high - low; filled = true;
+          if (low === gap[0] && high === gap[1]) { d.missing.splice(i, 1); i--; }
+          else if (low === gap[0]) gap[0] = high;
+          else if (high === gap[1]) gap[1] = low;
+          else { d.missing.splice(i + 1, 0, [high, gap[1]]); gap[1] = low; }
+        }
+      }
+      if (d.missing && d.missing.length > MAX_TCP_GAPS) {
+        d.seqBase = d.missing.shift()[1]; A.omittedGaps++;
+      }
+      if (d.next === null || end > d.next) d.next = end;
+      if (filled) A.reordered++;
+      if (uncertain) A.uncertainSeq++;
+
+      if (!d.seqId) d.seqId = ++nextSeqId;
+      // A chave combina a direção (até 600 mil IDs) e a sequência TCP de 32 bits.
+      var key = d.seqId * 0x100000000 + T.seq;
+      var previous = seen > 0 ? recent.get(key) : undefined;
+      if (previous && previous.start !== start) previous = undefined;
+      var identical = seen > 0 && previous && framesMatch(previous, bytes, rec);
+      if (identical) A.identical++;
+      // Uma leitura truncada pode indicar a faixa TCP pelo cabeçalho IP, mas
+      // seus bytes disponíveis são insuficientes para comparar quadros completos.
+      if (start >= d.seqBase && rec.c === rec.l) {
+        var expired = recentSlots[recentCursor];
+        if (expired && recent.get(expired.key) === expired) recent.delete(expired.key);
+        var entry = { key: key, start: start, t: rec.t, c: rec.c, o: rec.o, link: rec.link, bytes: bytes };
+        recent.set(key, entry);
+        recentSlots[recentCursor] = entry;
+        recentCursor = (recentCursor + 1) % MAX_TCP_RECENT;
+      }
+      return { repeated: seen > 0 && !identical, identical: identical, uncertain: uncertain, previous: previous };
+    }
+
+    function tcp(p, t, bytes, rec) {
       var T = p.tcp, fl = T.flags, SYN = (fl & 2) !== 0, ACK = (fl & 16) !== 0, FIN = (fl & 1) !== 0, RST = (fl & 4) !== 0;
       var f = flowFor(p); if (!f) return;
       var di = lastDi, d = f.d[di]; f.pk++;
@@ -339,7 +404,7 @@
       if (SYN && ACK) {
         var sc2 = A.scanners.get(p.dst); if (sc2) sc2.ok++;
         if (f.syn && di !== f.synDir && !f.synack) {
-          f.synack = true; d.lastAck = T.ack; d.lastWin = T.win;
+          f.synack = true; d.lastAck = T.ack; d.lastWin = T.win; d.advertisedWin = T.win;
           var rtt = t - f.synT;
           if (rtt >= 0 && A.rtts.length < 50000) A.rtts.push(rtt);
           if (rtt > A.rttMax.v) { A.rttMax.v = rtt; A.rttMax.f = f.a + ' ⇄ ' + f.b; }
@@ -353,6 +418,7 @@
         return;
       }
       if (f.synack) f.est = true;
+      if (ACK) d.advertisedWin = T.win;
       if (T.win === 0 && !FIN) { d.zw++; A.zwTotal++; A.zwFlows.add(f.a + ' ⇄ ' + f.b); if (d.zwT < 0) d.zwT = t; }
       else if (d.zwT >= 0 && T.win > 0) {
         var stall = t - d.zwT; d.zwT = -1;
@@ -360,23 +426,17 @@
       }
       if (T.pl > 0) {
         A.segTotal++; d.seg++;
-        var endSeq = (T.seq + T.pl) >>> 0, isRetr = false;
-        if (d.next === null) d.next = endSeq;
-        else {
-          var diff = (T.seq - d.next) | 0;
-          if (diff < 0) {
-            if (!(T.pl <= 1 && diff === -1)) {
-              d.retr++; A.retrTotal++; isRetr = true;
-              var ot = d.sentT.get(T.seq); if (ot !== undefined && A.retrDelays.length < 2000) A.retrDelays.push({ v: t - ot, f: f.a + ' ⇄ ' + f.b });
-              var od = f.d[1 - di];
-              if (od.dup >= 2 && od.lastAck === T.seq) { A.fastRetr++; A.fastFlows.add(f.a + ' ⇄ ' + f.b); }
-            }
-            if (((endSeq - d.next) | 0) > 0) d.next = endSeq;
-          } else { if (diff > 0 && diff < 0x1000000) { d.lost++; A.lostTotal++; } d.next = endSeq; }
+        var endSeq = (T.seq + T.pl) >>> 0, od = f.d[1 - di];
+        var probe = T.pl === 1 && d.next !== null && ((T.seq - d.next) | 0) === -1 && od.advertisedWin === 0;
+        var seq = probe || p.frag ? null : observeSequence(d, T, bytes, rec);
+        var isRetr = seq && seq.repeated;
+        if (isRetr) {
+          d.retr++; A.retrTotal++;
+          var label = f.a + ' ⇄ ' + f.b;
+          if (od.dup >= 3 && od.lastAck === T.seq) { A.fastRetr++; A.fastFlows.add(label); }
+          else if (seq.previous && A.retrDelays.length < 2000) A.retrDelays.push({ v: t - seq.previous.t, f: label });
         }
-        if (!isRetr) {
-          if (d.sentT.size >= 256) d.sentT.delete(d.sentT.keys().next().value);
-          d.sentT.set(T.seq, t);
+        if (seq && !isRetr && !seq.identical && !seq.uncertain) {
           if (d.lastT >= 0 && d.gaps.length < 200) d.gaps.push(t - d.lastT);
           d.bytes += T.pl; if (d.firstT < 0) d.firstT = t; d.lastT = t;
         }
@@ -525,7 +585,7 @@
         var cv = A.convs.get(ck); if (!cv && A.convs.size < 100000) { cv = { pk: 0, by: 0 }; A.convs.set(ck, cv); } if (cv) { cv.pk++; cv.by += rec.l; }
       }
 
-      if (k === 'tcp' && p.tcp && !p.bad) tcp(p, t);
+      if (k === 'tcp' && p.tcp && !p.bad) tcp(p, t, u8, rec);
       else if (k === 'udp' && p.udp) {
         var un = PORT_NAMES[p.udp.dport] || PORT_NAMES[p.udp.sport];
         if (un && p.udp.pl > 0) bump(A.apps, un + ' (UDP)');
@@ -547,47 +607,54 @@
       function pc(a, b) { return b ? (100 * a / b) : 0; }
       function r1(x) { return Math.round(x * 10) / 10; }
 
-      /* TCP: retransmissões */
-      var flowRank = [], halfOpen = new Map(), refusedFlows = 0;
+      /* TCP: observações de sequência e hipóteses */
+      var flowRank = [], halfOpen = new Map(), missingGaps = 0;
       A.flows.forEach(function (f) {
         var retr = f.d[0].retr + f.d[1].retr, seg = f.d[0].seg + f.d[1].seg;
+        f.d.forEach(function (d) { if (d.missing) missingGaps += d.missing.length; });
         if (retr > 0) flowRank.push({ f: f.a + ' ⇄ ' + f.b, a: f.a, b: f.b, retr: retr, seg: seg });
         if (f.syn && !f.est) bump(halfOpen, server(f));
       });
       flowRank.sort(function (a, b) { return b.retr - a.retr; });
       var rr = pc(A.retrTotal, A.segTotal);
       if (A.retrTotal >= 5 && rr >= 2) {
-        find(rr >= 5 ? 'alta' : 'media', 'retrans', 'Retransmissões TCP acima do normal',
-          'Cerca de ' + r1(rr) + '% dos segmentos com dados foram reenviados (' + A.retrTotal + ' de ' + A.segTotal + '). Isso aponta perda de pacotes, congestionamento, erro de enlace ou um dispositivo no meio descartando tráfego. A conta também inclui alguns pacotes fora de ordem.',
-          flowRank.slice(0, 5).map(function (x) { return x.f + ': ' + x.retr + ' retransmissões em ' + x.seg + ' segmentos'; }),
-          'Descubra em qual salto está a perda: compare capturas nos dois lados do caminho. Veja show interfaces (CRC, input errors, output drops), duplex e fila da interface.',
-          'tcp.analysis.retransmission');
+        find(rr >= 5 ? 'alta' : 'media', 'retrans', 'Sobreposições frequentes de sequência TCP',
+          A.retrTotal + ' de ' + A.segTotal + ' segmentos com dados (' + r1(rr) + '%) cobrem bytes de sequência já observados. Isso é compatível com retransmissão ou duplicação da captura.',
+          flowRank.slice(0, 5).map(function (x) { return x.f + ': ' + x.retr + ' sobreposições em ' + x.seg + ' segmentos'; }),
+          'Compare capturas nos dois sentidos e nos dois lados do trecho. Confira a origem das duplicatas e os contadores de CRC e descartes.',
+          'tcp.analysis.retransmission || tcp.analysis.spurious_retransmission');
       } else if (A.retrTotal > 0) {
-        find('info', 'retrans-low', 'Algumas retransmissões TCP (' + A.retrTotal + ')', 'É um volume baixo (' + r1(rr) + '% dos segmentos com dados). Isso é normal em qualquer rede e só importa se o usuário relatar lentidão.', flowRank.slice(0, 3).map(function (x) { return x.f + ': ' + x.retr; }), '', 'tcp.analysis.retransmission');
+        find('info', 'retrans-low', 'Sobreposição de sequência TCP (' + A.retrTotal + ')', r1(rr) + '% dos segmentos com dados cobrem bytes de sequência já observados. Compare os ACKs e os tempos para investigar a hipótese de retransmissão.', flowRank.slice(0, 3).map(function (x) { return x.f + ': ' + x.retr; }), '', 'tcp.analysis.retransmission');
       }
       if (A.dupEv >= 3) {
-        find('media', 'dupack', 'ACKs duplicados (sinal de perda)', 'Foram vistos ' + A.dupEv + ' episódios de 3 ou mais ACKs repetidos. O receptor está pedindo de novo um segmento que não chegou, o que dispara a retransmissão rápida do TCP.', Array.from(A.dupFlows).slice(0, 5), 'Procure perda ou reordenação no caminho (balanceamento por pacote, enlace com erros, policiamento de banda).', 'tcp.analysis.duplicate_ack');
+        find('media', 'dupack', 'ACKs TCP repetidos', 'Foram vistos ' + A.dupEv + ' episódios de três ou mais ACKs repetidos com a mesma janela anunciada. A sequência confirmada pelo receptor parou de avançar nesses episódios observados.', Array.from(A.dupFlows).slice(0, 5), 'Compare a ordem de chegada, os ACKs e as retransmissões nas duas pontas. Perda, reordenação e duplicação podem produzir padrões parecidos.', 'tcp.analysis.duplicate_ack');
       }
-      if (A.lostTotal >= 5) {
-        find('baixa', 'lost', 'Segmentos ausentes na captura', 'Houve ' + A.lostTotal + ' saltos de numeração de sequência: o TCP avançou sem que o segmento anterior aparecesse. Ou o pacote se perdeu antes do ponto de captura, ou a própria captura descartou quadros.', [], 'Se capturou em uma porta SPAN, verifique se ela não está sobrecarregada. Se o ponto de captura é bom, a perda está a montante dele.', 'tcp.analysis.lost_segment');
+      if (A.reordered) {
+        find('info', 'reordered', 'Dados TCP observados fora de ordem', A.reordered + ' segmento(s) preencheram total ou parcialmente faixas de sequência que ainda não tinham aparecido. A ordem no arquivo é compatível com reordenação, chegada posterior de uma retransmissão ou ordem de coleta das interfaces.', [], 'Compare a primeira ocorrência da faixa nos dois lados e verifique os horários de captura.', 'tcp.analysis.out_of_order');
+      }
+      if (A.identical) {
+        find('info', 'identical-frames', 'Registros idênticos com dados TCP', A.identical + ' segmento(s) tinham bytes capturados idênticos aos de um registro recente. Espelhamento, duplicação no caminho e uma retransmissão idêntica podem produzir esse padrão.', [], 'Revise as interfaces e as direções espelhadas. Compare a origem e o horário dos registros com uma segunda captura no emissor.', '');
+      }
+      if (missingGaps) {
+        find(missingGaps >= 5 ? 'baixa' : 'info', 'lost', 'Lacunas de sequência abertas na captura', 'Ao final da captura ficaram ' + missingGaps + ' intervalo(s) de bytes TCP sem observação. Uma lacuna pode corresponder a vários segmentos. Recorte, espelhamento, filtragem e perda no caminho podem produzir esse padrão.', [], 'Compare as mesmas faixas de sequência em capturas sincronizadas e confira os descartes no coletor.', 'tcp.analysis.lost_segment');
       }
       if (A.zwTotal >= 3 || A.zwStall.v >= 0.5) {
         find(A.zwStall.v >= 1 || A.zwTotal >= 3 ? 'media' : 'baixa', 'zerowin', 'Janela TCP zero', 'O receptor anunciou janela 0 em ' + A.zwTotal + (A.zwTotal === 1 ? ' pacote' : ' pacotes') + (A.zwStall.v > 0 ? ', e a transferência ficou parada por ' + r1(A.zwStall.v) + ' s até a janela reabrir' : '') + ': ele não consegue consumir os dados na velocidade em que chegam. Normalmente o gargalo é a aplicação ou o servidor, e não a rede.', Array.from(A.zwFlows).slice(0, 5), 'Olhe CPU, disco e o buffer da aplicação do lado que anunciou janela zero. Aumentar banda não resolve.', 'tcp.analysis.zero_window');
       }
-      /* retransmissão por timeout: o pacote só foi reenviado depois de esperar (RTO), então o usuário sente o atraso inteiro */
+      /* Intervalo medido entre duas observações, sem inferir o temporizador do emissor. */
       var rtoList = A.retrDelays.filter(function (x) { return x.v >= 0.2; });
       if (rtoList.length) {
         var worst = rtoList.reduce(function (m, x) { return x.v > m ? x.v : m; }, 0);
-        find(rtoList.length >= 3 || worst >= 1 ? 'media' : 'baixa', 'rto', 'Retransmissão por timeout (pacote reenviado após esperar)',
-          rtoList.length + (rtoList.length === 1 ? ' segmento foi reenviado' : ' segmentos foram reenviados') + ' só depois de ' + Math.round(worst * 1000) + ' ms sem resposta (no pior caso). Sem ACKs duplicados antes, o TCP só descobre a perda quando o temporizador estoura, e cada ocorrência soma esse atraso à conexão. É o padrão de perda isolada em tráfego de poucos pacotes (um pedido que some), de caminho com descarte ou de destino sobrecarregado.',
-          rtoList.slice(0, 5).map(function (x) { return x.f + ': reenviado após ' + Math.round(x.v * 1000) + ' ms'; }),
-          'Procure onde o pacote some: capture dos dois lados e compare. Veja drops e erros nas interfaces do caminho e, se houver, o log de descartes do firewall.', 'tcp.analysis.retransmission');
+        find(rtoList.length >= 3 || worst >= 1 ? 'media' : 'baixa', 'rto', 'Sobreposição TCP após um intervalo',
+          rtoList.length + ' sobreposição(ões) começaram na mesma sequência após pelo menos 200 ms. O maior intervalo observado foi de ' + Math.round(worst * 1000) + ' ms. Esses tempos são medidos no ponto de captura.',
+          rtoList.slice(0, 5).map(function (x) { return x.f + ': intervalo de ' + Math.round(x.v * 1000) + ' ms'; }),
+          'Compare os ACKs e os horários nos dois lados. Consulte o emissor para verificar se expirou o temporizador de retransmissão.', 'tcp.analysis.retransmission');
       }
       /* retransmissão rápida: ACKs duplicados e depois o reenvio do segmento que faltava */
       if (A.fastRetr > 0) {
-        find('media', 'fastretr', 'Retransmissão rápida após ACKs duplicados',
-          'O receptor repetiu o mesmo ACK (pedindo um segmento que não chegou) e o emissor reenviou esse segmento (' + A.fastRetr + (A.fastRetr === 1 ? ' vez' : ' vezes') + '). Isso é perda no meio de um fluxo de dados contínuo: os segmentos seguintes chegaram, e o do meio ficou para trás.',
-          Array.from(A.fastFlows).slice(0, 5), 'Procure perda ou reordenação no caminho: erros na interface (CRC, output drops), policiamento de banda, ou balanceamento por pacote em links paralelos.', 'tcp.analysis.fast_retransmission || tcp.analysis.duplicate_ack');
+        find('media', 'fastretr', 'Padrão compatível com retransmissão rápida',
+          'Houve ' + A.fastRetr + ' sobreposição(ões) de sequência precedidas por pelo menos três ACKs repetidos para a mesma posição. O padrão admite perda, reordenação ou visibilidade parcial da captura.',
+          Array.from(A.fastFlows).slice(0, 5), 'Confira os ACKs nas duas pontas e a ordem de chegada dos segmentos. Compare com contadores de descartes e de erros de interface.', 'tcp.analysis.fast_retransmission || tcp.analysis.duplicate_ack');
       }
       /* servidor demora a entregar a primeira resposta */
       var slowSrv = A.ttfb.filter(function (x) { return x.v >= 1 && !x.retr && !x.fl.d[0].zw && !x.fl.d[1].zw; });
@@ -648,7 +715,7 @@
       A.flows.forEach(function (f) {
         [0, 1].forEach(function (i) {
           var d = f.d[i], dur2 = d.lastT - d.firstT;
-          if (d.bytes >= 10000 && dur2 >= 1 && d.retr === 0 && d.zw === 0 && d.gaps.length >= 8) {
+          if (d.bytes >= 10000 && dur2 >= 1 && d.retr === 0 && d.zw === 0 && !d.missing?.length && d.gaps.length >= 8) {
             var rate = d.bytes * 8 / dur2;
             if (rate < 1e6) {
               var g = d.gaps.slice().sort(function (x, y) { return x - y; }), gm = g[Math.floor(g.length / 2)];
@@ -662,7 +729,7 @@
         slowX.sort(function (a2, b2) { return a2.rate - b2.rate; });
         var sx = slowX[0], reg = slowX.some(function (x) { return x.regular; });
         find(sx.rate < 3e5 ? 'media' : 'baixa', 'slowxfer', 'Transferência lenta' + (reg ? ' e com ritmo regular' : ''),
-          'Um fluxo enviou ' + Math.round(sx.bytes / 1000) + ' KB em ' + r1(sx.dur) + ' s, cerca de ' + Math.round(sx.rate / 1000) + ' kbps, sem retransmissão e sem janela zero.' + (reg ? ' Os segmentos saem em intervalos quase iguais (cerca de ' + Math.round(sx.gap * 1000) + ' ms), o que lembra limitação de taxa (shaping/policing), um servidor entregando aos poucos ou um serviço com banda reservada.' : ' Sem perda, o limite está na banda disponível, no servidor ou em uma limitação de taxa.') + ' Em streaming ou em cliente com enlace fraco isso pode ser normal.',
+          'Um fluxo apresentou ' + Math.round(sx.bytes / 1000) + ' KB em ' + r1(sx.dur) + ' s, cerca de ' + Math.round(sx.rate / 1000) + ' kbps, sem sobreposições de sequência nem janela zero observadas.' + (reg ? ' Os segmentos aparecem em intervalos quase iguais (cerca de ' + Math.round(sx.gap * 1000) + ' ms), o que pode indicar limitação de taxa, um servidor entregando aos poucos ou um serviço com banda reservada.' : ' Verifique a banda disponível, a aplicação e as políticas de tráfego.') + ' Em streaming ou em cliente com enlace fraco isso pode ser normal.',
           slowX.slice(0, 3).map(function (x) { return x.f + ': ' + Math.round(x.bytes / 1000) + ' KB em ' + r1(x.dur) + ' s (' + Math.round(x.rate / 1000) + ' kbps)'; }),
           'Compare com um teste de banda fora da aplicação (iperf3). Se o iperf3 é rápido, o limite é do serviço ou de uma política por aplicação (QoS, shaping). Se também é lento, é o enlace.', 'ip.addr == ' + ipPart(sx.a) + ' && ip.addr == ' + ipPart(sx.b) + ' && tcp.port == ' + portPart(sx.a) + ' && tcp.port == ' + portPart(sx.b));
       }
@@ -818,14 +885,14 @@
         packets: A.n, bytes: A.bytes, start: A.t0, duration: dur, pps: dur > 0 ? A.n / dur : 0, bps: dur > 0 ? A.bytes * 8 / dur : 0,
         categories: cats, apps: topN(A.apps, 10).map(function (e) { return { name: e[0], pk: e[1] }; }), talkers: talkers, convs: convs,
         timeline: { w: A.binW, bins: A.bins }, ipv4: A.ipv4, ipv6: A.ipv6, bcast: A.bcast, mcast: A.mcast, peakBcast: peakB, vlans: Array.from(A.vlans),
-        tcp: { flows: A.flows.size, segments: A.segTotal, retrans: A.retrTotal, retransPct: pc(A.retrTotal, A.segTotal), dupAckEvents: A.dupEv, rst: A.rstTotal, zeroWindow: A.zwTotal, rttMedianMs: Math.round(rttMed * 1000 * 10) / 10, rttMaxMs: Math.round(A.rttMax.v * 1000 * 10) / 10, syn: A.synTotal, fastRetrans: A.fastRetr, zeroWindowStallSec: Math.round(A.zwStall.v * 10) / 10, ttfbMaxSec: Math.round(A.ttfb.reduce(function (m, x) { return x.v > m ? x.v : m; }, 0) * 100) / 100 },
+        tcp: { flows: A.flows.size, segments: A.segTotal, retrans: A.retrTotal, retransPct: pc(A.retrTotal, A.segTotal), reordered: A.reordered, identicalFrames: A.identical, sequenceUncertain: A.uncertainSeq, sequenceOmittedGaps: A.omittedGaps, dupAckEvents: A.dupEv, rst: A.rstTotal, zeroWindow: A.zwTotal, rttMedianMs: Math.round(rttMed * 1000 * 10) / 10, rttMaxMs: Math.round(A.rttMax.v * 1000 * 10) / 10, syn: A.synTotal, fastRetrans: A.fastRetr, zeroWindowStallSec: Math.round(A.zwStall.v * 10) / 10, ttfbMaxSec: Math.round(A.ttfb.reduce(function (m, x) { return x.v > m ? x.v : m; }, 0) * 100) / 100 },
         dns: { queries: A.dnsQ, responses: A.dnsR, nxdomain: A.dnsNx },
         arp: { requests: A.arpReq, replies: A.arpRep, gratuitous: A.grat },
         retransFlows: flowRank.slice(0, 30).map(function (x) { return { a: x.a, b: x.b, retr: x.retr, seg: x.seg }; }),
         arpConflicts: conflicts.slice(0, 20).map(function (c) { return { ip: c.ip, macs: c.macs.map(function (x) { return { mac: x[0], n: x[1] }; }) }; }),
         arpMacIps: macIps.slice(0, 10),
         icmpInfo: { fragNeeded: I.fragNeeded, ptb: I.ptb, ttlEx: I.ttlEx, unreach: Array.from(I.unreach.entries()) },
-        mssMin: A.mssMin || 0, lostSeg: A.lostTotal, synRetr: A.synRetr, refused: refTot, rstEst: A.rstEst, dupFlows: A.dupFlows.size,
+        mssMin: A.mssMin || 0, lostSeg: missingGaps, synRetr: A.synRetr, refused: refTot, rstEst: A.rstEst, dupFlows: A.dupFlows.size,
         findings: F, counts: counts
       };
     }
@@ -920,31 +987,19 @@
       }
     }
 
-    /* ---- perda de pacotes, atraso, janela ---- */
+    /* ---- sequência TCP, atraso, janela ---- */
     var totalRetr = (R.tcp && R.tcp.retrans) || 0;
     if (has('retrans') || has('rto') || has('fastretr') || (has('dupack') && totalRetr > 0)) {
       var rf = R.retransFlows || [], byHost = {}, sum = 0;
       rf.forEach(function (x) { sum += x.retr; [ipOf(x.a), ipOf(x.b)].forEach(function (h) { byHost[h] = (byHost[h] || 0) + x.retr; }); });
-      var hostsSorted = Object.keys(byHost).sort(function (a, b) { return byHost[b] - byHost[a]; }), share = sum ? byHost[hostsSorted[0]] / sum : 0;
-      var inAll = hostsSorted.filter(function (h) { return byHost[h] === sum; });
-      var where = inAll.length === 1 ? inAll[0] : inAll.length === 2 ? inAll[0] + ' e ' + inAll[1] : hostsSorted[0];
-      var rto = (R.tcp.dupAckEvents || 0) === 0;
-      var local = rf.length >= 1 && rf.length <= 3 && inAll.length >= 1;
-      var causes = [];
-      causes.push('Erros físicos na interface: show interfaces <x> (CRC, input errors, runts, giants), cabo, SFP, duplex/velocidade diferentes dos dois lados.');
-      causes.push('Congestionamento: show interfaces | include drops e show policy-map interface <x> (output drops, fila cheia). Compare a taxa com a banda do enlace.');
-      causes.push('Policiamento ou shaping descartando acima de um limite (policer de QoS, limite do provedor). Descartes que começam sempre em um mesmo valor de taxa apontam para isso.');
-      causes.push('Dispositivo no meio (firewall, IPS, balanceador) descartando ou reiniciando fluxos. Verifique os logs de drop dele.');
-      dx('perda', local ? 'Perda de pacotes concentrada em ' + (inAll.length === 2 ? 'um único par de hosts' : where) : 'Perda de pacotes espalhada pelo tráfego', has('retrans') && (has('dupack') || has('lost')) ? 'alta' : 'media', ['lento', 'cai'],
-        local ? (inAll.length === 2 ? 'Todas as retransmissões estão em ' + rf.length + ' conexão(ões) entre ' + where + '. O problema tende a estar no trecho entre esses dois (interface, cabo, porta, enlace) ou em um deles estar sobrecarregado.' : 'Todas as retransmissões envolvem ' + where + '. O problema tende a estar nesse host ou no trecho de rede que leva até ele (interface, cabo, porta do switch, ou o próprio host sobrecarregado).')
-          : 'As retransmissões aparecem em vários hosts, então é mais provável um enlace compartilhado (uplink, WAN, firewall) com perda ou congestionamento do que um único host com defeito.',
-        [has('retrans') ? ev('retrans') : '', has('rto') ? byId.rto.detail : '', has('fastretr') ? byId.fastretr.detail : '', has('dupack') ? 'ACKs duplicados indicam perda com tráfego contínuo: o receptor pede de novo o segmento que não chegou.' : '',
-          rto ? 'Não há ACKs duplicados. Retransmissão sem ACK duplicado costuma ser timeout (RTO): o caminho ficou mudo por instantes. Pense em link flap, reconvergência (STP, OSPF), failover de firewall ou fila lotada.' : '',
-          has('lost') ? 'Há saltos de sequência sem o segmento anterior: o ponto de captura também pode estar perdendo quadros.' : '',
-          has('pmtud') ? 'Também há ICMP de MTU no caminho: veja o diagnóstico de MTU/MSS, que pode ser a causa real destas retransmissões.' : ''],
-        ['Isolar o trecho: capture nos dois lados do caminho e compare. O pacote que aparece só no lado de entrada se perdeu no meio.'].concat(causes).concat(['Prove com um teste fora da aplicação: iperf3 entre os mesmos pontos (a perda aparece nas retransmissões do iperf3 e no UDP).']),
-        ['show interfaces <x> | include errors|CRC|drops', 'show policy-map interface <x>', 'iperf3 -c <destino> -t 30'], refs(['retrans', 'retrans-low', 'rto', 'fastretr', 'dupack', 'lost']),
-        'A captura é de um ponto só: ela mostra que houve retransmissão, não onde o pacote se perdeu. Capturas nos dois lados resolvem isso.', 'tcp.analysis.retransmission');
+      var common = Object.keys(byHost).filter(function (h) { return byHost[h] === sum; });
+      var focus = sum === totalRetr && common.length ? ' Os fluxos com sobreposição compartilham ' + common.join(' e ') + '.' : '';
+      dx('perda', 'Investigar retransmissão TCP e possível perda', has('fastretr') ? 'media' : 'baixa', ['lento', 'cai'],
+        'As sobreposições de sequência são compatíveis com retransmissão de um emissor e com duplicação na coleta ou no caminho. Se houve retransmissão, atraso, perda e reordenação são hipóteses a verificar.' + focus,
+        [ev('retrans') || ev('retrans-low'), has('rto') ? byId.rto.detail : '', has('fastretr') ? byId.fastretr.detail : '', ev('dupack'), ev('lost'), ev('reordered'), ev('identical-frames'), ev('pmtud')],
+        ['Compare capturas sincronizadas nas duas pontas, a direção dos ACKs e os contadores de descarte do coletor.', 'Correlacione o horário com CRC, descartes e filas nas interfaces. Confira políticas de QoS e logs de firewall quando houver evidência de descarte.', 'Consulte as métricas TCP do emissor para verificar retransmissões e temporizadores. Meça também o impacto na aplicação.'],
+        ['show interfaces <x> | include errors|CRC|drops', 'show policy-map interface <x>'], refs(['retrans', 'retrans-low', 'rto', 'fastretr', 'dupack', 'lost', 'reordered', 'identical-frames']),
+        'A confiança média requer sobreposição e pelo menos três ACKs repetidos para a mesma sequência. A confirmação de perda depende da visibilidade e da qualidade das capturas.', 'tcp.analysis.retransmission || tcp.analysis.fast_retransmission');
     }
     if (has('zerowin')) {
       dx('janela', 'Receptor lento: janela TCP chegando a zero', ((R.tcp && (R.tcp.zeroWindow >= 3 || R.tcp.zeroWindowStallSec >= 3)) ? 'alta' : 'media'), ['lento', 'servico'],
@@ -966,7 +1021,7 @@
         ['iperf3 -c <destino> -t 20', 'show policy-map interface <x>'], refs(['slowxfer']), 'Streaming e clientes com enlace fraco também têm esse padrão: confirme o que o usuário esperava.', byId.slowxfer.filter);
     }
     if (has('pmtud') || (R.mssMin && R.mssMin < 1380 && (has('retrans') || has('frag') || has('zerowin')))) {
-      dx('mtu', 'Problema de MTU / MSS no caminho', has('pmtud') && (has('retrans') || has('lost')) ? 'alta' : has('pmtud') ? 'media' : 'baixa', ['servico', 'lento'],
+      dx('mtu', 'Problema de MTU / MSS no caminho', has('pmtud') && (has('retrans') || R.lostSeg >= 5) ? 'alta' : has('pmtud') ? 'media' : 'baixa', ['servico', 'lento'],
         'Em algum ponto do caminho (túnel, VPN, PPPoE, enlace com jumbo ou MTU reduzido) os pacotes grandes não passam. O handshake funciona porque os pacotes são pequenos, mas a transferência trava ou fica lenta. É o clássico "abre a página, mas não carrega".',
         [has('pmtud') ? ev('pmtud') : '', R.mssMin && R.mssMin < 1380 ? 'O MSS anunciado foi ' + R.mssMin + ', menor que o usual de 1460, o que indica túnel ou ajuste de MSS no caminho.' : '', has('frag') ? ev('frag') : ''],
         ['Meça o MTU real: ping <destino> size 1472 df-bit (IOS) ou ping -M do -s 1472 <destino> (Linux), reduzindo até passar. Some 28 bytes ao tamanho que passou para achar o MTU.', 'Corrija com ip tcp adjust-mss <valor> na interface do túnel (por exemplo 1360 para um túnel IPsec/GRE típico) ou alinhe o MTU dos dois lados.', 'Não bloqueie ICMP tipo 3 código 4 (e ICMPv6 tipo 2): é por ele que o Path MTU Discovery funciona.'],
@@ -1083,7 +1138,7 @@
     /* ---- sem falha ---- */
     var serious = D.filter(function (d) { return d.confidence === 'alta' || d.confidence === 'media'; });
     if (!serious.length && R.packets > 0) {
-      dx('sem-falha', 'Nada nesta captura explica um problema de rede', 'info', [],
+      dx('sem-falha', 'Sem indício forte de problema de rede', 'info', [],
         'Nenhuma das regras de camadas 2 a 4 disparou com força. Isso não prova que a rede está boa: a captura pode ter pego o momento ou o ponto errado, ou o problema está acima da rede (aplicação, servidor, autenticação).',
         [], ['Capture durante o sintoma, não antes nem depois. Anote o horário exato em que o usuário percebeu a falha.', 'Capture nos dois lados (cliente e servidor): se o pacote sai de um lado e não chega no outro, a rede perdeu; se chega e o servidor demora, o problema é do servidor.', 'Capture em um ponto que veja o tráfego do usuário afetado (porta dele ou uplink), com o filtro de host dele.', 'Se o tráfego é TLS, a aplicação não aparece: use os logs do servidor e o tempo de resposta por requisição.'],
         [], [], '');
@@ -1093,7 +1148,8 @@
     var limits = [];
     if (R.duration > 0 && R.duration < 5) limits.push('A captura tem só ' + (Math.round(R.duration * 10) / 10) + ' s. Regras baseadas em taxa e repetição têm pouco poder em janelas tão curtas.');
     if (R.packets > 0 && R.packets < 200) limits.push('São poucos pacotes (' + R.packets + '). Padrões estatísticos podem não aparecer.');
-    if (R.lostSeg >= 5) limits.push('Há ' + R.lostSeg + ' saltos de sequência TCP sem o segmento anterior: o ponto de captura pode estar perdendo quadros (SPAN sobrecarregado) e isso distorce a análise.');
+    if (R.lostSeg) limits.push('As ' + R.lostSeg + ' lacuna(s) TCP abertas representam intervalos sem observação na captura. Revise filtros, duração e descartes no coletor.');
+    if (R.tcp && (R.tcp.sequenceUncertain || R.tcp.sequenceOmittedGaps)) limits.push('A análise de sequência TCP começa no primeiro dado capturado de cada direção. Segmentos fora da faixa acompanhada e lacunas descartadas pelos limites de memória ou continuidade ficam indeterminados.');
     if (R.truncatedFile) limits.push('O arquivo está cortado no final: o que veio depois não foi analisado.');
     if (R.counts && byId.snaplen) limits.push('Muitos pacotes foram gravados truncados (snaplen), então a análise de DNS e DHCP fica limitada.');
     limits.push('A captura vê um ponto da rede. Ela mostra o que passou ali, não o que aconteceu antes ou depois.');

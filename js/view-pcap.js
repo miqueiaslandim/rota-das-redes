@@ -46,7 +46,7 @@
       add(eth(MAC.cli, MAC.gw, 0x0800, ip(17, IP.dns, IP.cli, udp(53, 40000 + i, dns(100 + i, n, true, nx ? 3 : 0)), 300 + i)), 0.01);
     });
 
-    /* TCP 10.0.0.10 -> 10.0.0.50:443 com 8 segmentos retransmitidos */
+    /* TCP 10.0.0.10 -> 10.0.0.50:443 com segmentos retransmitidos */
     var cs = 1000, ss = 5000, id = 1000;
     function cli(flags, seq, ack, n) { add(eth(MAC.gw, MAC.cli, 0x0800, ip(6, IP.cli, IP.srv, tcp(50000, 443, seq, ack, flags, 64000, n), id++)), 0.004); }
     function srv(flags, seq, ack, n) { add(eth(MAC.cli, MAC.gw, 0x0800, ip(6, IP.srv, IP.cli, tcp(443, 50000, seq, ack, flags, 64000, n), id++)), 0.004); }
@@ -120,10 +120,10 @@
     var PC = ui.pc;
     var page = h('div', { class: 'page' });
     page.append(h('h1', { class: 'page-title' }, 'Analisador de captura (PCAP)'),
-      h('p', { class: 'lead small' }, 'Envie um arquivo .pcap ou .pcapng e receba uma leitura dos comportamentos suspeitos: retransmissões, varredura de portas, ARP estranho, loop de camada 2, DNS com erro e mais.'));
+      h('p', { class: 'lead small' }, 'Abra uma captura .pcap ou .pcapng para investigar sequência TCP, ARP, loops de camada 2, DNS e outros protocolos.'));
     page.append(h('div', { class: 'explain-box' },
       h('p', null, h('b', null, 'Privacidade: '), 'o arquivo é lido dentro do seu navegador. Nada é enviado para servidor nenhum, nem para mim. Mesmo assim, capturas reais podem conter dados sensíveis: use as de laboratório ou sanitize antes.'),
-      h('p', null, h('b', null, 'Honestidade: '), 'a análise é por regras (heurísticas). Ela entrega a hipótese mais bem apoiada pelos pacotes, com passos para confirmar, mas não substitui o Wireshark nem o seu julgamento. Cada ponto traz o filtro para você conferir lá.')));
+      h('p', null, 'A análise usa heurísticas. Veja as evidências observadas, as hipóteses e os passos para confirmar no ambiente ou no Wireshark.')));
     var symSel = h('select', { id: 'pc-sym', class: 'field', style: 'max-width:320px' }, W.Pcap.SYMPTOMS.map(function (x) { return h('option', { value: x[0], selected: PC.symptom === x[0] }, x[1]); }));
     symSel.addEventListener('change', function () { PC.symptom = symSel.value; ctx.rerender(true); });
     page.append(h('div', null, h('label', { class: 'lbl', for: 'pc-sym' }, 'O que o usuário relata? (opcional, ajuda a priorizar)'), symSel));
@@ -182,6 +182,13 @@
       box.append(h('div', { class: 'card' }, h('div', { class: 'kv' },
         kv(fmtN(R.packets), 'pacotes'), kv(fmtBytes(R.bytes), 'volume'), kv(fmtDur(R.duration), 'duração'),
         kv(fmtN(Math.round(R.pps)) + ' pps', 'média'), kv(fmtBps(R.bps), 'taxa média'), kv(R.formatLabel || (R.format + ' · ' + R.linkName), 'formato · enlace'))));
+      if (R.tcp && R.tcp.segments) {
+        box.append(h('h3', { class: 'sub' }, 'Sequência TCP'), h('div', { class: 'kv' },
+          kv(fmtN(R.tcp.reordered), 'segmentos que preencheram lacunas'),
+          kv(fmtN(R.lostSeg), 'lacunas ao final da captura'),
+          kv(fmtN(R.tcp.retrans), 'sobreposições de sequência'),
+          kv(fmtN(R.tcp.identicalFrames), 'registros idênticos observados')));
+      }
       if (R.truncatedFile) box.append(h('p', { class: 'callout' }, 'O arquivo termina no meio de um pacote (captura interrompida ou truncada). Analisei o que foi possível.'));
 
       var c = R.counts;
