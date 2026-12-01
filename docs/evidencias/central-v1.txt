@@ -1,0 +1,159 @@
+Central de Operações v1 — evidências de teste
+Gerado em 2026-12-01T07:08Z na branch claude/evolution (antes do commit da Fase 4).
+Ambiente: Node v22.23.5, Python 3.13.18, Playwright/Chromium local. Firefox e WebKit: só no CI.
+
+== npm run test:node
+PASS diag.test.js  (122 ms)
+PASS expect.test.js  (185 ms)
+PASS game.test.js  (40 ms)
+PASS net.test.js  (112 ms)
+PASS noc.test.js  (491 ms)
+PASS pcap.test.js  (240 ms)
+PASS progress.test.js  (37 ms)
+PASS recursos.test.js  (28 ms)
+PASS sample.test.js  (44 ms)
+PASS sim-engine.test.js  (121 ms)
+PASS store.test.js  (40 ms)
+PASS tcpseq.test.js  (68 ms)
+PASS topo.test.js  (30 ms)
+13/13 arquivos de teste passaram
+
+== tests/node/sim-engine.test.js
+PASS IPv4: conversões e máscaras
+PASS nomes de interface: abreviações
+PASS listas de VLAN
+PASS OSPF converge para FULL e instala rotas O
+PASS OSPF: MTU diferente prende em EXSTART (lado menor) / EXCHANGE (lado maior) e não instala rotas
+PASS OSPF: mtu-ignore no lado menor permite FULL (contorno)
+PASS OSPF: mudar o MTU com a adjacência já FULL não derruba (só no próximo reinício)
+PASS OSPF: timers diferentes impedem a vizinhança
+PASS OSPF: área diferente impede a vizinhança
+PASS convergência leva tempo: estados intermediários aparecem
+PASS logs de transição: shutdown gera LINK/LINEPROTO/OSPF
+PASS CLI: abreviações não ambíguas, ambíguas e inválidas
+PASS CLI: modo usuário não executa comandos privilegiados
+PASS CLI: ajuda contextual com ?
+PASS CLI: modos de configuração, prompt, do, end, histórico
+PASS CLI: filtros | include / exclude / begin / count (inclusive abreviados)
+PASS CLI: running-config reflete mudanças (no ip address, description)
+PASS CLI: rejeita endereço sobreposto e máscara inválida
+PASS ping e traceroute seguem a tabela de rotas e conferem a volta
+PASS host Linux: ip addr / ip route / comando desconhecido
+PASS estado ↔ saídas: show ip route e show ip ospf neighbor concordam com o estado derivado
+PASS determinismo: duas montagens iguais produzem saídas idênticas
+22/22
+
+== tests/node/noc.test.js
+PASS três incidentes, todos montam sem erro de configuração
+PASS estrutura pedagógica completa em cada incidente
+PASS a causa raiz não aparece no título, nos alertas iniciais nem nos nomes da topologia
+PASS estado inicial: serviço quebrado, causa presente, proteções íntegras
+PASS alertas derivados do estado: sonda do sintoma falha, as demais passam
+PASS I1: correção recomendada restaura o serviço e é classificada como correção
+PASS I1: saídas mudam com o tempo depois da correção (EXSTART → FULL) e o caixa passa a alcançar o ERP
+PASS I1: "ip ospf mtu-ignore" restaura, mas é contorno (causa continua)
+PASS I1: baixar o MTU de R2 para 1400 também é contorno
+PASS I1: mudar timers só de um lado é prejudicial (derruba nada novo, mas não resolve) — classificada como desnecessária
+PASS I1: desligar o enlace R1–R2 é detectado como prejudicial
+PASS I1: "clear ip ospf process" não é mudança de configuração
+PASS I2: "switchport trunk allowed vlan add 20" no núcleo resolve (correção)
+PASS I2: erro clássico "allowed vlan 20" (sem add) substitui a lista e quebra o Administrativo do 2º andar
+PASS I2: liberar todas as VLANs é contorno; corrigir a native VLAN é higiene e não resolve
+PASS I2: mover o PC do Financeiro para a VLAN 10 quebra a segmentação (prejudicial)
+PASS I3: next-hop-self em R1 resolve (correção) e R2 passa a mostrar *>i
+PASS I3: anunciar o enlace do provedor no OSPF com passive-interface é alternativa válida; sem passive é contorno
+PASS I3: rota padrão estática em R2 é contorno (rota BGP continua inválida)
+PASS I3: rota estática para o enlace do provedor é correção alternativa (citada pela Cisco), com nota menor que next-hop-self
+PASS I3: mexer no equipamento do provedor viola a proteção; derrubar o eBGP é prejudicial
+PASS desfazer volta a configuração e o estado derivado
+PASS reverter todas as alterações e reiniciar o cenário
+PASS I1: dois caminhos diferentes chegam às mesmas evidências-chave
+PASS fixar evidência associa as regras; log do syslog também vira evidência
+PASS comandos de investigação não tiram pontos
+PASS atendimento completo e bem documentado tira nota alta e "resolveu e compreendeu"
+PASS corrigir "no chute" resolve, mas não demonstra compreensão
+PASS diagnóstico correto sem resolver: compreendeu, mas não resolveu
+PASS hipótese incorreta confirmada tira pontos; dicas custam pouco
+PASS validação: sem teste fim a fim e sem salvar a configuração perde pontos
+PASS resultado resumido para salvar (sem dados pessoais nem comandos)
+PASS relatório traz a resolução comentada e a lista de mudanças legível
+PASS topologia (sobreposição de protocolos) e terminal contam a mesma história
+34/34
+
+== tests/node/store.test.js (final)
+PASS noc: valores válidos mantidos, nota limitada a 100, item inválido descartado
+PASS noc: progresso antigo (sem o campo) abre com noc vazio
+PASS noc: mesclagem pega o máximo de cada campo e não soma
+PASS noc: mesclagem idempotente
+PASS noc: resumo conta incidentes resolvidos
+PASS noc: grava e lê de volta
+
+78/78 verificações de armazenamento
+
+== python3 tests/run-ui.py (Chromium, RR_URL=http://127.0.0.1:8765/index.html)
+PASS axe3_test.py  (54 s)
+PASS noc_test.py  (11 s)
+PASS persist_test.py  (51 s)
+PASS privacy_test.py  (3 s)
+PASS ui2_test.py  (20 s)
+PASS ui3_test.py  (8 s)
+PASS ui4_test.py  (10 s)
+PASS ui5_test.py  (12 s)
+PASS ui_test.py  (23 s)
+
+9/9 arquivos de UI passaram
+EXIT 0
+
+== tests/ui/noc_test.py (detalhe, reexecutado após o último ajuste da lista de logs)
+PASS fila mostra 3 chamados
+PASS limites da simulação visíveis na fila
+PASS axe fila
+PASS terminal abre no equipamento afetado
+PASS alerta crítico do sintoma
+PASS título não revela a causa
+PASS ping do caixa falha com Destination Net Unreachable
+PASS clicar na topologia troca o terminal
+PASS topologia acessível pelo teclado (Enter)
+PASS enable muda o prompt
+PASS Tab completa o comando
+PASS ? mostra ajuda contextual sem apagar a linha
+PASS comando inválido marcado com o ^ do IOS
+PASS ↑ recupera o histórico
+PASS vizinho preso em EXSTART
+PASS evidências contadas no caderno
+PASS axe atendimento-evidencias
+PASS logs filtráveis
+PASS linha de log vira evidência
+PASS axe atendimento-logs
+PASS hipóteses marcadas
+PASS axe atendimento-hipoteses
+PASS Ctrl+Z sai do modo de configuração
+PASS mudança aparece no caderno
+PASS desfazer remove a mudança
+PASS após a correção a vizinhança chega a FULL
+PASS alertas se atualizam sozinhos (todos OK)
+PASS topologia mostra as vizinhanças FULL
+PASS caixa alcança o ERP
+PASS validação confirma o serviço
+PASS axe atendimento-fechamento
+PASS avaliação alta para atendimento completo
+PASS resolveu e compreendeu
+PASS resolução comentada e referências
+PASS XP complementar concedido
+PASS axe avaliacao
+PASS resultado salvo no navegador
+PASS substituir a lista de VLANs derruba outro setor
+PASS reiniciar limpa terminal e mudanças
+PASS traceroute mostra !N no gateway (dark 390)
+PASS axe atendimento-dark-390
+PASS sem rolagem horizontal da página (dark 390)
+PASS traceroute mostra !N no gateway (light 390)
+PASS axe atendimento-light-390
+PASS sem rolagem horizontal da página (light 390)
+PASS traceroute mostra !N no gateway (dark 1280)
+PASS axe atendimento-dark-1280
+PASS sem rolagem horizontal da página (dark 1280)
+39/39 verificações da Central
+
+== js/pcap.js em relação a 43c2fed
+linhas alteradas: 0

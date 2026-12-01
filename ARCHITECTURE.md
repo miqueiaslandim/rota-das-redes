@@ -12,6 +12,8 @@ js/progress.js      progresso automático por estação
 js/net.js           cálculo de IPv4/IPv6, subnetting, VLSM
 js/pcap.js          leitor (.pcap/.pcapng) e analisador de capturas (UMD)
 js/view-pcap.js     tela do analisador
+js/sim-*.js         Central de Operações: motor de simulação, terminal, incidentes e sessão (UMD)
+js/view-noc.js      tela da Central de Operações
 js/data-*.js        conteúdo: trilha, plano, quiz, labs, recursos, topologias, comandos
 js/trainer.js, topo.js, view-*.js   treino, diagramas e telas
 ```
@@ -41,3 +43,11 @@ js/trainer.js, topo.js, view-*.js   treino, diagramas e telas
 4. Sequência TCP (Fase 2): números desenrolados, cobertura por intervalos de bytes, classificação de lacunas por timestamp TCP, ACKs duplicados/SACK, IP ID e atraso relativo ao RTT; sem evidência suficiente, "indeterminado".
 
 Nada é enviado a servidor (verificado por `tests/ui/privacy_test.py`).
+
+## Central de Operações (`js/sim-*.js`, `js/view-noc.js`)
+
+- **Uma fonte de verdade:** o modelo de configuração de cada equipamento. Estado das interfaces, domínios de camada 2, OSPF, BGP, tabela de rotas, logs, ping/traceroute, alertas e topologia são **derivados** dele a cada mudança (`compute`). O terminal só altera a configuração.
+- **Tempo simulado** (`lab.clock`) com convergência encurtada; cada condição de adjacência guarda "desde quando" vale (`lab.since`), o que permite estados intermediários, logs periódicos, desfazer "como se nada tivesse acontecido" e envelhecer o cenário.
+- **Incidentes são dados** (`sim-incidents.js`): configurações em texto aplicadas pelo próprio terminal, histórico de logs, sondas, evidências, hipóteses, regras de mudança e verificações (`servico`, `raiz`, `protecao`).
+- **Avaliação** (`sim-session.js`): validação num clone convergido; mudanças classificadas por regra do incidente ou, se não previstas, por ablação.
+- Detalhes, limites, critérios e roteiro de expansão: [docs/central-de-operacoes.md](docs/central-de-operacoes.md).

@@ -4,6 +4,16 @@ Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua
 
 ## Em desenvolvimento (branch `claude/evolution`, não publicado)
 
+### Fase 4 — Central de Operações de Redes v1
+- Nova aba **Central** (`#noc`): fila de chamados, atendimento com chamado, monitoramento, topologia interativa, terminal por equipamento, syslog central, caderno (evidências, hipóteses, mudanças, dicas, diagnóstico e registro), validação e avaliação.
+- Motor de simulação com estado compartilhado (`js/sim-core.js`): interfaces, VLAN/tronco, OSPF (vizinhança por estados, DR/BDR, SPF, MTU), BGP (sessões, next-hop, melhor caminho), tabela de rotas, encaminhamento, ping/traceroute com volta, logs e tempo simulado.
+- Terminal estilo Cisco IOS (`js/sim-cli.js`, `js/sim-show.js`): abreviações, `?`, Tab, histórico, modos, `no`, `do`, filtros `|`, erros com `^`; terminal Linux mínimo nas estações.
+- Três incidentes completos (`js/sim-incidents.js`): OSPF (filial sem ERP), VLAN/tronco (Financeiro do 2º andar), BGP (portal do parceiro). Causa não revelada no título, na topologia nem nos alertas.
+- Avaliação (`js/sim-session.js`): evidências, hipóteses, diagnóstico, correção (correção, alternativa, contorno, higiene, desnecessária, prejudicial), validação pós-mudança, documentação e dicas; "resolveu × compreendeu". Comandos de investigação não tiram pontos.
+- Progresso: campo opcional `noc` no armazenamento (nota, resolveu, compreendeu, nº de atendimentos). Dados antigos abrem sem alteração.
+- Acessibilidade: `.tagc.warn` com cor de texto mais escura (contraste AA).
+- Testes: `tests/node/sim-engine.test.js` (22), `tests/node/noc.test.js` (34), 6 verificações novas em `store.test.js`, `tests/ui/noc_test.py` (fluxo completo + axe em desktop/celular, claro/escuro).
+
 ### Fase 2 — Análise de sequência TCP
 - Retransmissão deixa de ser "sequência menor que a maior já vista". Agora usa intervalos de bytes, lacunas e evidência (timestamp TCP, ACKs duplicados/SACK, IP ID, atraso/RTT).
 - Corrigido: reordenação era contada como retransmissão e gerava diagnóstico de perda com confiança alta.

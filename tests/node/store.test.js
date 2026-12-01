@@ -191,5 +191,17 @@ const V1 = Store.KEY_V1, V2 = Store.KEY_V2;
 { const ls = new FakeLS(); ls.setItem(V1, '{ruim'); const st = mk(ls); st.load(); const l = st.listBackups();
   ok('cópias: listadas com data e tamanho, e legíveis para download', l.length === 1 && l[0].bytes === 5 && st.readBackup(l[0].key) === '{ruim'); }
 
+// Central de Operações (campo noc): validação, mesclagem por máximo, resumo e compatibilidade com dados antigos
+{ const blankN = () => Object.assign(blank(), { noc: {} });
+  const r = Store.sanitize({ noc: { 'inc-a': { sc: 87, r: true, u: 0, n: 2 }, 'inc-b': { sc: '400', r: 1, u: 1, n: -3 }, 'inc-c': 'lixo', '__proto__': { sc: 1 } } }, blankN);
+  ok('noc: valores válidos mantidos, nota limitada a 100, item inválido descartado', r.data.noc['inc-a'].sc === 87 && r.data.noc['inc-a'].r === 1 && r.data.noc['inc-b'].sc === 100 && r.data.noc['inc-b'].n === 0 && !('inc-c' in r.data.noc) && r.changes.indexOf('noc.inc-c') >= 0, r);
+  const old = Store.sanitize({ labs: { lab1: true } }, blankN); ok('noc: progresso antigo (sem o campo) abre com noc vazio', JSON.stringify(old.data.noc) === '{}' && old.changes.length === 0, old);
+  const A = blankN(), B = blankN(); A.noc['inc-a'] = { sc: 60, r: 1, u: 0, n: 1 }; B.noc['inc-a'] = { sc: 45, r: 0, u: 1, n: 3 }; B.noc['inc-b'] = { sc: 90, r: 1, u: 1, n: 1 };
+  Store.mergeInto(A, B); ok('noc: mesclagem pega o máximo de cada campo e não soma', JSON.stringify(A.noc['inc-a']) === JSON.stringify({ sc: 60, r: 1, u: 1, n: 3 }) && A.noc['inc-b'].sc === 90, A.noc);
+  const A2 = JSON.parse(JSON.stringify(A)); Store.mergeInto(A2, B); ok('noc: mesclagem idempotente', JSON.stringify(A2.noc) === JSON.stringify(A.noc));
+  ok('noc: resumo conta incidentes resolvidos', Store.summary(A).incidentes === 2);
+  const ls = new FakeLS(), st = Store.create({ storage: ls, blank: blankN, now, rand: () => 'x' + Math.random() }); const S = st.load().state; S.noc['inc-a'] = { sc: 70, r: 1, u: 1, n: 1 }; st.save(S);
+  const S2 = Store.create({ storage: ls, blank: blankN, now }).load().state; ok('noc: grava e lê de volta', S2.noc['inc-a'].sc === 70 && S2.noc['inc-a'].u === 1, S2.noc); }
+
 console.log('\n' + (n - bad) + '/' + n + ' verificações de armazenamento');
 process.exit(bad ? 1 : 0);

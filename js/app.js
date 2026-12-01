@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var TABS = [['trilha', 'Trilha'], ['treinar', 'Treinar'], ['labs', 'Labs'], ['recursos', 'Recursos'], ['comandos', 'Comandos'], ['pcap', 'PCAP'], ['metodo', 'Método'], ['sobre', 'Sobre']];
+  var TABS = [['trilha', 'Trilha'], ['treinar', 'Treinar'], ['labs', 'Labs'], ['noc', 'Central'], ['recursos', 'Recursos'], ['comandos', 'Comandos'], ['pcap', 'PCAP'], ['metodo', 'Método'], ['sobre', 'Sobre']];
   var SUBS = [['subnet', 'Subnetting'], ['calc', 'Calculadora'], ['vlsm', 'VLSM'], ['ipv6', 'IPv6'], ['quiz', 'Quiz'], ['tickets', 'Tickets']];
   var LVNAME = { 1: 'Fundamentos', 2: 'CCNA', 3: 'CCNP', 4: 'CCIE' };
   var LVINFO = { 1: 'Para quem está começando: o que é rede, endereços, switch, roteador e o básico do dia a dia.',
@@ -49,7 +49,7 @@
   /* ---------- armazenamento do progresso (js/store.js) ----------
      Todo acesso passa pelo Store: valida o que lê, guarda cópia antes de corrigir dado ruim,
      nunca grava por cima de dado ilegível sem cópia e junta o que outras abas gravaram. */
-  function blank() { return { labs: {}, tickets: {}, qh: {}, trlv: {}, pcapN: 0, trainer: { answered: 0, correct: 0, streak: 0, best: 0 }, quiz: { best: {} }, placement: null, gm: Game.blankGm() }; }
+  function blank() { return { labs: {}, tickets: {}, qh: {}, trlv: {}, pcapN: 0, noc: {}, trainer: { answered: 0, correct: 0, streak: 0, best: 0 }, quiz: { best: {} }, placement: null, gm: Game.blankGm() }; }
   var ID_ALIASES = {}; // { 'id-antigo': 'id-novo' } quando um lab, ticket ou pergunta for renomeado
   function safeStorage() {
     try { return window.localStorage; } catch (e) {
@@ -932,7 +932,7 @@
     store.setMeta('lastExport', new Date().toISOString());
     toast('Progresso baixado. Guarde o arquivo em um lugar seguro.');
   }
-  function resumo(sm) { return sm.xp + ' XP · ' + sm.labs + ' labs · ' + sm.tickets + ' tickets · ' + sm.acertadas + ' perguntas acertadas · ' + sm.capturas + ' capturas'; }
+  function resumo(sm) { return sm.xp + ' XP · ' + sm.labs + ' labs · ' + sm.tickets + ' tickets · ' + sm.acertadas + ' perguntas acertadas · ' + sm.capturas + ' capturas · ' + (sm.incidentes || 0) + ' incidentes resolvidos'; }
   function meuProgresso() {
     var box = h('div', { class: 'card', id: 'meu-progresso' }), prev = h('div', { id: 'pg-preview' });
     var sm = Store.summary(S);
@@ -1008,7 +1008,7 @@
       state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, AUTHOR: AUTHOR };
   }
   function extView(name) { return function () { var v = window.RR_VIEWS && window.RR_VIEWS[name]; return v ? v(viewCtx()) : h('div', { class: 'page' }, h('p', null, 'Esta seção não carregou. Recarregue a página.')); }; }
-  var VIEWS = { trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, recursos: extView('recursos'), comandos: viewComandos, pcap: extView('pcap'), metodo: extView('metodo'), sobre: viewSobre };
+  var VIEWS = { trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, noc: extView('noc'), recursos: extView('recursos'), comandos: viewComandos, pcap: extView('pcap'), metodo: extView('metodo'), sobre: viewSobre };
 
   ui.tab = parseHash();
   render(false);

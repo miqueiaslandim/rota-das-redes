@@ -70,6 +70,8 @@
   var asTrue = function (v) { return v ? true : undefined; };
   var asCount = function (v) { var n = num(v, undefined); return n === undefined ? undefined : n; };
   var asBit = function (v) { var n = num(v, undefined); return n === undefined ? undefined : (n ? 1 : 0); };
+  /* resultado de um incidente da Central de Operações: melhor nota, se já resolveu/compreendeu e nº de atendimentos encerrados */
+  var asNoc = function (v) { if (!isObj(v)) return undefined; return { sc: Math.min(100, num(v.sc, 0)), r: v.r ? 1 : 0, u: v.u ? 1 : 0, n: Math.min(9999, num(v.n, 0)) }; };
   var asDay = function (v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; };
 
   function sanitize(raw, blank, aliases) {
@@ -84,6 +86,7 @@
     d.qh = mapOf(raw.qh, asBit, 'qh', changes);
     d.trlv = mapOf(raw.trlv, asCount, 'trlv', changes);
     d.pcapN = cnt(raw.pcapN, 'pcapN');
+    if ('noc' in base) d.noc = mapOf(raw.noc, asNoc, 'noc', changes);
     var t = isObj(raw.trainer) ? raw.trainer : (raw.trainer === undefined ? {} : (changes.push('trainer'), {}));
     d.trainer = {};
     ['answered', 'correct', 'streak', 'best'].forEach(function (k) { d.trainer[k] = cnt(t[k], 'trainer.' + k); });
@@ -128,6 +131,7 @@
     var mx = function (f) { if (skip[f]) return; Object.keys(s[f] || {}).forEach(function (k) { t[f][k] = Math.max(t[f][k] || 0, s[f][k] || 0); }); };
     u('labs'); u('tickets'); mx('qh'); mx('trlv');
     if (!skip.pcapN) t.pcapN = Math.max(t.pcapN || 0, s.pcapN || 0);
+    if (!skip.noc && isObj(s.noc)) { t.noc = isObj(t.noc) ? t.noc : {}; Object.keys(s.noc).forEach(function (k) { var a = t.noc[k] || { sc: 0, r: 0, u: 0, n: 0 }, b = s.noc[k] || {}; t.noc[k] = { sc: Math.max(a.sc || 0, b.sc || 0), r: Math.max(a.r || 0, b.r || 0), u: Math.max(a.u || 0, b.u || 0), n: Math.max(a.n || 0, b.n || 0) }; }); }
     if (!skip.trainer) ['answered', 'correct', 'streak', 'best'].forEach(function (k) { t.trainer[k] = Math.max(t.trainer[k] || 0, (s.trainer || {})[k] || 0); });
     if (!skip.quiz) { t.quiz = t.quiz || { best: {} }; Object.keys((s.quiz || {}).best || {}).forEach(function (k) { t.quiz.best[k] = Math.max(t.quiz.best[k] || 0, s.quiz.best[k] || 0); }); }
     if (!skip.placement && !t.placement && s.placement) t.placement = s.placement;
@@ -152,7 +156,7 @@
   function summary(d) {
     return { labs: Object.keys(d.labs || {}).length, tickets: Object.keys(d.tickets || {}).length,
       respondidas: Object.keys(d.qh || {}).length, acertadas: Object.keys(d.qh || {}).filter(function (k) { return d.qh[k] === 1; }).length,
-      xp: (d.gm && d.gm.xp) || 0, capturas: d.pcapN || 0 };
+      xp: (d.gm && d.gm.xp) || 0, capturas: d.pcapN || 0, incidentes: Object.keys(d.noc || {}).filter(function (k) { return d.noc[k] && d.noc[k].r; }).length };
   }
 
   /* ---------- exportação e importação ---------- */
@@ -323,7 +327,7 @@
       var before = null; try { before = JSON.stringify(S); } catch (e) { /* ignora */ }
       if (L.mode === 'rw' && before) { if (!backup(JSON.stringify(envelope(JSON.parse(before))), 'antes-de-importar')) return { ok: false, error: 'Não consegui guardar uma cópia do progresso atual, então não importei. Baixe-o antes.' }; }
       if (mode === 'replace') replaceContents(S, parsed.data); else mergeInto(S, parsed.data);
-      var st = save(S, mode === 'replace' ? { authoritative: ['labs', 'tickets', 'qh', 'trlv', 'pcapN', 'trainer', 'quiz', 'placement', 'gm'] } : undefined);
+      var st = save(S, mode === 'replace' ? { authoritative: ['labs', 'tickets', 'qh', 'trlv', 'pcapN', 'noc', 'trainer', 'quiz', 'placement', 'gm'] } : undefined);
       return { ok: true, status: st };
     }
 

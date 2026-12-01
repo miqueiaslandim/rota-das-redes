@@ -10,7 +10,7 @@ Estado em 01/12/2026. A versão publicada (`main`, commit `d26cf7a`) não foi al
 | 1 | Persistência do progresso: esquema v2, backup, rollback, exportar/importar, várias abas | Aprovada (`43c2fed`) |
 | 2 | Análise de sequência TCP baseada em evidência (reordenação x retransmissão x perda) | Aprovada (`43c2fed`) |
 | 3 | Estabilização: pendências abaixo | Parcialmente aberta (ver pendências) |
-| 4 | Central de Operações de Redes v1 com 3 incidentes completos (OSPF, VLAN/trunk, BGP) | Autorizada; em desenvolvimento em `claude/evolution` |
+| 4 | Central de Operações de Redes v1 com 3 incidentes completos (OSPF, VLAN/trunk, BGP) | Implementada em `claude/evolution`; aguardando avaliação do mantenedor (sem merge, sem publicação) |
 
 ## Pendências da estabilização
 
@@ -27,10 +27,19 @@ Registradas na aprovação de 01/12/2026. Nenhuma foi resolvida ainda.
 
 Para a persistência, avaliar no futuro um modelo de **eventos identificados individualmente**, que contabilize atividades independentes sem duplicar. Não será implementado sem demonstrar a necessidade (por exemplo, com um teste que mostre perda de XP real em uso normal).
 
+## Pendências da Central de Operações v1
+
+1. **Validação em laboratório real** (CML ou equipamento) das saídas e dos comportamentos simulados, junto com o mantenedor. Até lá, as saídas seguem a documentação pública e podem divergir em detalhes.
+2. **Firefox e WebKit** da Central só rodam no CI (localmente só o Chromium foi executado).
+3. **Atendimento em andamento não sobrevive a recarregar a página** (fica na memória). Opção futura: regravar a sessão a partir do registro de comandos, que é determinístico.
+4. **Documentação do aluno** é avaliada por presença e palavra-chave, uma heurística aproximada.
+5. **Leitores de tela:** a saída do terminal é uma região `role="log"`; ainda não foi testada com NVDA/VoiceOver reais.
+6. **Expansão de incidentes:** ver a seção 9 de [docs/central-de-operacoes.md](docs/central-de-operacoes.md).
+
 ## Depois (ideias, sem compromisso)
 
 - Evolução do método de estudo, banco de questões maior e avaliações práticas quando fizerem sentido pedagógico (aprovado em direção, ainda sem escopo fechado).
-- Terminal simulado e simuladores de protocolos (ARP, TCP, STP, OSPF, BGP, HSRP, NAT).
+- Novos incidentes na Central (ACL, NAT, HSRP, STP, políticas BGP), conforme o roteiro de expansão.
 - Biblioteca de capturas sintéticas com gabarito e comparação com TShark.
 - Domínio por estados e repetição espaçada.
 

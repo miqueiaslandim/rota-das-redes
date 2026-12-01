@@ -10,6 +10,7 @@ A ideia é acessibilidade: quem não pode pagar curso ou livro deve conseguir es
 - **Quiz com 106 perguntas**, com explicação de cada resposta, XP, níveis e medalhas.
 - **Treino de subnetting e VLSM**, calculadora IPv4/IPv6.
 - **10 laboratórios com diagramas** e checkpoints, e **11 tickets de troubleshooting**.
+- **Central de Operações** (em avaliação, não publicada): atenda chamados numa rede simulada com terminal estilo Cisco IOS, topologia, logs e avaliação do raciocínio (evidências, hipóteses, correção, validação). Três incidentes: OSPF, VLAN/tronco e BGP.
 - **Analisador de capturas (.pcap e .pcapng):** lê o arquivo no próprio navegador, sem enviar nada a servidor, e aponta retransmissões, servidor lento, varredura de portas, ARP e DNS estranhos, com o filtro do Wireshark para conferir.
 - **Método de estudo:** hábito, técnicas que funcionam, semana-modelo e um temporizador de foco.
 - **Recursos:** cursos gratuitos (com a situação de certificado e voucher), canais, ferramentas de laboratório (Packet Tracer, CML-Free, DevNet Sandbox) e uma aba só com fontes oficiais para o CCIE.
@@ -42,6 +43,7 @@ js/data-*.js      conteúdo: trilha, plano por estação, quiz, labs, recursos
 js/pcap.js        leitor e analisador de capturas
 js/progress.js    cálculo automático de progresso
 js/store.js       armazenamento do progresso (backup, exportar/importar)
+js/sim-*.js       Central de Operações: motor de simulação, terminal, incidentes, avaliação
 tests/            testes automáticos (Node e navegador) e capturas sintéticas
 docs/evidencias/  resultados de antes/depois das correções
 ```
@@ -58,7 +60,7 @@ Detalhes, CI e configurações do repositório em [TESTING.md](TESTING.md).
 
 ## Mais documentação
 
-[VISION.md](VISION.md) · [ROADMAP.md](ROADMAP.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [TESTING.md](TESTING.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md)
+[VISION.md](VISION.md) · [ROADMAP.md](ROADMAP.md) · [Central de Operações](docs/central-de-operacoes.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [TESTING.md](TESTING.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md)
 
 ## Sobre o conteúdo
 
