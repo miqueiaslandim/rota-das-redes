@@ -1,0 +1,49 @@
+# Testes
+
+Tudo roda sem build. Os testes ficam em `tests/`.
+
+## Rodar localmente
+
+```bash
+npm ci                      # só instala o axe-core
+npm run test:node           # 11 arquivos: dados, lógica, PCAP, armazenamento
+python3 -m http.server 8000 &            # serve o site
+pip install playwright scapy && playwright install chromium
+python3 tests/run-ui.py     # 8 arquivos de interface (usa RR_URL, RR_BROWSER, RR_CHROME_PATH)
+```
+
+Variáveis do `run-ui.py`: `RR_URL` (padrão: o `index.html` local, via `file://`; o CI usa `http://127.0.0.1:8000/index.html`), `RR_BROWSER` (`chromium`, `firefox` ou `webkit`) e `RR_CHROME_PATH` (para usar um Chrome já instalado).
+
+## O que cada grupo cobre
+
+| Grupo | Arquivos | Cobre |
+|---|---|---|
+| Node | `tests/node/*.test.js` | dados do quiz/labs/trilha, subnetting, XP, PCAP (decodificação, achados, diagnóstico, sequência TCP), armazenamento (`store.test.js`) |
+| UI | `tests/ui/*_test.py` | navegação, quiz, labs, PCAP na tela, acessibilidade (axe-core), privacidade, persistência |
+| Capturas sintéticas | `tests/gen/*.py` → `tests/fixtures/` | geradas por scapy, com gabarito (`expected.json`) fixado na construção |
+| Reprodução de bugs | `tests/repro/` | scripts que apontam para qualquer versão do site (`RR_URL`) para comparar antes/depois |
+
+Evidências de antes/depois ficam em `docs/evidencias/`.
+
+## CI
+
+`.github/workflows/test.yml` roda em todo push para `main` e `claude/**` e em pull requests: Node 22 e a interface em Chromium, Firefox e WebKit. Teste com falha deixa o check vermelho.
+
+`.github/workflows/deploy.yml` só publica se os testes da `main` passaram **e** a variável `PAGES_VIA_ACTIONS` for `true`. Enquanto ela não existir, o workflow não faz nada e o GitHub Pages continua publicando direto da branch como antes.
+
+### Configurações que dependem do mantenedor
+
+Não dá para fazer por código. Nada disso foi alterado:
+
+1. **Pages via Actions:** Settings > Pages > Source = *GitHub Actions*, depois criar a variável de repositório `PAGES_VIA_ACTIONS` = `true` (Settings > Secrets and variables > Actions > Variables). Faça os dois juntos; só o primeiro tira o site do ar até o próximo deploy.
+2. **Proteção da `main`:** Settings > Branches > regra para `main` exigindo os checks `Node (dados, logica, PCAP)` e `Interface (chromium|firefox|webkit)` antes do merge.
+3. **Relato privado de vulnerabilidade:** Settings > Code security > *Private vulnerability reporting* (usado em `SECURITY.md`).
+
+## Limites conhecidos da validação
+
+- **Gabarito do PCAP = gerador.** As capturas sintéticas provam que o analisador acerta o que o gerador construiu. Não foram comparadas com o TShark (indisponível no ambiente de desenvolvimento). Comparar com `tshark -Y tcp.analysis.*` é um próximo passo.
+- **Firefox e WebKit** só rodam no CI; localmente só o Chromium foi executado.
+- **Laboratórios** (comandos e topologias) não foram validados em simulador. Isso será feito em conjunto com o mantenedor.
+- **Memória do navegador** com capturas muito grandes (acima de 100 MB) não foi medida.
+- **XP em duas abas ao mesmo tempo:** a mesclagem usa o maior valor, nunca a soma. Se duas abas ganham XP diferente no mesmo instante, o total pode ficar abaixo da soma. Isso evita duplicar XP e é uma escolha deliberada.
+- `navigator.storage.persist()` é só um pedido ao navegador, não garantia. Por isso o app oferece exportar o progresso.

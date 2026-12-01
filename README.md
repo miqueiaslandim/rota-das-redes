@@ -14,7 +14,7 @@ A ideia é acessibilidade: quem não pode pagar curso ou livro deve conseguir es
 - **Método de estudo:** hábito, técnicas que funcionam, semana-modelo e um temporizador de foco.
 - **Recursos:** cursos gratuitos (com a situação de certificado e voucher), canais, ferramentas de laboratório (Packet Tracer, CML-Free, DevNet Sandbox) e uma aba só com fontes oficiais para o CCIE.
 
-O progresso fica salvo no navegador (localStorage). Não há conta, servidor nem rastreamento.
+O progresso fica salvo no navegador (localStorage) e pode ser exportado e importado em *Sobre > Meu progresso*. Não há conta, servidor nem rastreamento.
 
 ## Como rodar
 
@@ -41,7 +41,24 @@ js/app.js         navegação, trilha, quiz, treino e laboratórios
 js/data-*.js      conteúdo: trilha, plano por estação, quiz, labs, recursos
 js/pcap.js        leitor e analisador de capturas
 js/progress.js    cálculo automático de progresso
+js/store.js       armazenamento do progresso (backup, exportar/importar)
+tests/            testes automáticos (Node e navegador) e capturas sintéticas
+docs/evidencias/  resultados de antes/depois das correções
 ```
+
+## Testes
+
+```bash
+npm ci
+npm run test:node        # lógica, dados, PCAP, armazenamento
+python3 tests/run-ui.py  # interface em navegador real (Playwright)
+```
+
+Detalhes, CI e configurações do repositório em [TESTING.md](TESTING.md).
+
+## Mais documentação
+
+[VISION.md](VISION.md) · [ROADMAP.md](ROADMAP.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [TESTING.md](TESTING.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md)
 
 ## Sobre o conteúdo
 
@@ -51,7 +68,7 @@ js/progress.js    cálculo automático de progresso
 
 ## Contribuir
 
-Achou um link quebrado, uma pergunta errada ou quer sugerir um recurso gratuito? Abra uma issue ou um pull request.
+Achou um link quebrado, uma pergunta errada ou quer sugerir um recurso gratuito? Abra uma issue ou um pull request. Veja [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licença
 
