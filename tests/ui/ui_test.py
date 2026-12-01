@@ -171,8 +171,8 @@ with sync_playwright() as p:
 
     # labs
     pg.click("button.tab:has-text('Labs')")
-    pg.wait_for_selector(".acc-h")
-    ok("10 labs", pg.locator(".acc").count() == 10, pg.locator(".acc").count())
+    pg.wait_for_selector("[id^=lh-]")  # cabecalho de lab (o seletor .acc-h tambem existe nos tickets e dava falso positivo)
+    ok("10 labs", pg.locator("[id^=lh-]").count() == 10, pg.locator("[id^=lh-]").count())
     pg.click("#lh-lab4"); pg.wait_for_selector("#lab-lab4 .acc-b")
     ok("lab4 mostra config", "router-id 2.2.2.2" in pg.inner_text("#lab-lab4"))
     ok("lab sem caixa manual", pg.locator("#done-lab4").count() == 0)

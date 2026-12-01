@@ -107,7 +107,7 @@ with sync_playwright() as p:
         txt = svg.text_content()
         if svg.count() != 1 or "undefined" in txt or "NaN" in svg.evaluate("e=>e.outerHTML"): all_ok = False; print("  problema topo", l["id"])
         if not pg.get_attribute("#lab-" + l["id"] + " svg.topo", "aria-label"): all_ok = False
-        pg.screenshot(path=_rr.shot(f"topo-{l['id']}.png"), clip=pg.locator("#lab-" + l["id"] + " .topofig").bounding_box())
+        pg.locator("#lab-" + l["id"] + " .topofig").screenshot(path=_rr.shot(f"topo-{l['id']}.png"))
     ok("10 labs com diagrama, sem NaN/undefined e com aria-label", all_ok)
     lid = labs[0]["id"]; right = labs[0]["check"]["opts"][0] if "check" in labs[0] else None
     pg.click("#lh-" + lid); pg.wait_for_selector("#lc-" + lid + " .opt")
