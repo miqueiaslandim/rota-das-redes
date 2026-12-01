@@ -1,0 +1,36 @@
+# Publicacao no GitHub Pages SOMENTE depois que os testes passam.
+# Fica inativo ate o mantenedor: (1) Settings > Pages > Source = "GitHub Actions" e
+# (2) criar a variavel de repositorio PAGES_VIA_ACTIONS = true.  Ver TESTING.md.
+name: Publicar
+
+on:
+  workflow_run:
+    workflows: ["Testes"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    if: ${{ vars.PAGES_VIA_ACTIONS == 'true' && github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Montar somente o site (sem testes nem arquivos de desenvolvimento)
+        run: |
+          mkdir _site
+          cp -r index.html css js .nojekyll _site/ 2>/dev/null || cp -r index.html css js _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

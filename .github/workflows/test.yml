@@ -1,0 +1,64 @@
+name: Testes
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Node (dados, logica, PCAP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar scapy (so para gerar a captura grande)
+        run: pip install scapy
+      - run: npm ci
+      - run: npm run test:node
+
+  ui:
+    name: Interface (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      RR_BROWSER: ${{ matrix.browser }}
+      RR_URL: http://127.0.0.1:8000/index.html
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: pip install playwright scapy
+      - run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/ensure-fixtures.js
+      - name: Servir o site
+        run: nohup python -m http.server 8000 >/dev/null 2>&1 &
+      - name: Testes de interface
+        run: python tests/run-ui.py
+      - name: Capturas de tela (se falhar)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.browser }}
+          path: tests/.out
+          if-no-files-found: ignore
