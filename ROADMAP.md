@@ -32,7 +32,7 @@ Para a persistência, avaliar no futuro um modelo de **eventos identificados ind
 ## Pendências da Central de Operações v1
 
 1. **Validação em laboratório real** (CML, EVE-NG, GNS3 ou equipamento) das saídas e dos comportamentos simulados, junto com o mantenedor. Os roteiros estão prontos em [docs/roteiros/](docs/roteiros/README.md); o que ainda é "nível C" está em [docs/central-validacao-tecnica.md](docs/central-validacao-tecnica.md). Até a rodada, as saídas seguem a documentação pública e podem divergir em detalhes.
-2. **Firefox e WebKit** da Central só rodam no CI (localmente só o Chromium foi executado).
+2. **Firefox e WebKit** da Central só rodam no CI (localmente só o Chromium foi executado). Na consolidação, os três navegadores passaram (commit `234b3b5`, run 46631905850).
 3. ~~Atendimento em andamento não sobrevive a recarregar a página~~ — **resolvido na consolidação** (registro de ações reproduzido de forma determinística; ver seção 10.1 de [docs/central-de-operacoes.md](docs/central-de-operacoes.md)).
 4. **Documentação e diagnóstico do aluno** são avaliados por heurística (tamanho mínimo, palavras distintas, palavra-chave). Melhorou na consolidação, mas continua aproximada: um texto correto com vocabulário diferente pode perder os pontos da palavra-chave.
 5. **Leitores de tela:** a saída do terminal é uma região `role="log"`; ainda não foi testada com NVDA/VoiceOver reais.

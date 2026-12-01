@@ -8,7 +8,7 @@ Legenda: ✅ feito e verificado nesta branch · ⏳ pendente · 👤 depende do 
 
 - ✅ Testes Node: 15 arquivos verdes (`npm run test:node`), incluindo retomada, modo avaliação, brechas da avaliação, fidelidade e fuzz do terminal (6000 linhas aleatórias por incidente, sem exceção, com retomada idêntica depois).
 - ✅ Testes de interface no Chromium: 10 arquivos verdes localmente (`python3 tests/run-ui.py`).
-- ⏳ Testes de interface no Firefox e no WebKit: só rodam no CI. Conferir o run do último commit da branch antes da beta.
+- ✅ Testes de interface no Firefox e no WebKit (só rodam no CI): verdes no commit `234b3b5` (run 46631905850), junto com Chromium e Node. Conferir de novo no último commit antes da beta.
 - ⏳ Teste intermitente do Firefox (`ui2_test.py`, pendência 9 da estabilização): investigar ou registrar como conhecido antes de exigir o check na `main`.
 - ✅ Roteiros de laboratório coerentes com o simulador (`tests/node/roteiros.test.js`).
 - ⏳ 👤 Rodada dos três roteiros em IOS real (CML, EVE-NG ou GNS3) e registro no modelo de resultado. Divergências viram issue e teste antes da correção.

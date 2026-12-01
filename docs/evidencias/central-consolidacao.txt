@@ -176,3 +176,10 @@ texto do chamado BGP na fila: INC-6114 · Roteamento (BGP) · CCNP |  | Usuário
 inc-ospf-filial | ações 240 | tempo simulado 7440 s | registro 10448 bytes | retomada 393 ms | avisos []
 inc-vlan-andar2 | ações 240 | tempo simulado 7440 s | registro 10632 bytes | retomada 171 ms | avisos []
 inc-bgp-parceiro | ações 240 | tempo simulado 7440 s | registro 10198 bytes | retomada 583 ms | avisos []
+
+== CI (GitHub Actions) do commit 234b3b5 — run 46631905850
+Node (dados, logica, PCAP): sucesso em 22 s
+Interface (chromium): sucesso em 3m27s
+Interface (firefox): sucesso em 3m32s
+Interface (webkit): sucesso em 3m42s
+https://github.com/miqueiaslandim/rota-das-redes/actions/runs/46631905850
