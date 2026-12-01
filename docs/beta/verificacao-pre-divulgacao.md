@@ -1,48 +1,63 @@
-# Verificação antes da divulgação (beta 0.5.0-rc.1)
+# Verificação antes da divulgação (beta 0.5.0-rc.2)
 
-Data: 01/12/2026. Commit verificado: `98187c1` (branch `claude/evolution`). A `main` continua em `d26cf7a`.
+Data: 01/12/2026. Código verificado: commit `208aec0` (branch `claude/evolution`); os commits seguintes mudam só
+documentação e ferramentas. A `main` continua em `d26cf7a`.
 
-## Links externos
+## Pacote
 
-Todos os endereços de `index.html` e `js/*.js` (106 únicos, mais o site oficial e a página de nova issue)
-foram conferidos no GitHub Actions com `tools/verificar-links.py --navegador`. Relatório completo:
-[`docs/evidencias/links-beta-rc1.md`](../evidencias/links-beta-rc1.md).
+| Item | Resultado |
+|---|---|
+| Arquivo | `rota-das-redes-beta-0.5.0-rc.2.zip`, 28 arquivos, cerca de 280 KB |
+| SHA-256 | `7ec86438fcec2eea396900d479b91c06e19ba38e545739527fbeb5ee559d0f07` |
+| Reprodutível | gerado duas vezes: mesmos bytes (datas fixadas no último commit do site) |
+| Conteúdo x código | `js/` e `css/` idênticos ao repositório; `index.html` difere só pela meta `robots noindex`; `_headers` existe só no pacote |
+| Fica de fora | testes, documentação, ferramentas, `node_modules`, `.git` |
+| Segredos e dados | nenhuma chave, token, chave privada ou e-mail. IPs públicos só como exemplos didáticos (IDs de roteador 2.2.2.2, DNS 8.8.8.8, distratores de quiz). Senha `Enable#2026` só no roteiro de laboratório |
+| Formulário no pacote | o oficial (`docs.google.com/forms/...viewform`) |
+| Versão anterior | `rota-das-redes-beta-0.5.0-rc.1.zip` refeito a partir do `a18c1a8`: mesmo SHA-256 da entrega anterior (`464509b6…f9c9`) |
 
-| Resultado | Qtd. | Observação |
+## Testes
+
+| O quê | Onde | Resultado |
 |---|---|---|
-| OK | 70 | inclui os que recusam robôs mas abriram num Chromium (páginas da Cisco, Learning Network) |
-| Redireciona | 32 | conferidos: mesmo conteúdo em endereço novo (RFCs para a página "info", Juniper para o portal da HPE, NetAcad reorganizado, podcasts) |
-| Bloqueado | 4 | ver abaixo |
-| Quebrado | **0** | eram 1 quebrado e 1 desatualizado; corrigidos em `98187c1` |
+| Lógica, incluindo o gerador nas 500 combinações (`fixacao.test.js`) | Node, local e CI | 16/16 arquivos |
+| Interface completa, incluindo `metodo_test.py` e `beta_test.py` | Chromium local, no repositório | 12/12 arquivos |
+| Interface completa sobre o **zip** descompactado e servido | Chromium local | 12/12 arquivos |
+| Interface completa | GitHub Actions, Chromium, Firefox e WebKit (run 46706571943) | 12/12 em cada um |
 
-Corrigidos:
-- **DlteC**: o blog (`/blog`) responde 404 em todos os caminhos; a página inicial da escola só aponta para o canal no YouTube. O item passou a apontar para o canal oficial (`youtube.com/@DLTECdobrasil`).
-- **Skills for All**: foi incorporado ao NetAcad em 2024 e o endereço só redirecionava para a página inicial do NetAcad. Trocado pelo catálogo de cursos de redes do NetAcad.
+Cobertos pelo `metodo_test.py`: Bundinha na Cadeira intacto (9 passos, temporizador, semana); conteúdo da Fixação
+(ciclo, níveis, cuidados, referências, exemplo do autor idêntico ao enviado); campos vazios e só com espaços (erro por
+campo, `aria-invalid`, foco); 100 combinações pela interface iguais ao gerador; avisos de cobertura e de IP; edição e
+cópia; links das IAs sem parâmetros; **nenhuma requisição de rede e nenhuma chamada fetch/XHR/beacon** com o navegador
+offline; nada do que foi digitado no armazenamento do navegador; axe sem violações (claro, escuro, vazio, com erro,
+gerado); 320, 375 e 390 px sem rolagem lateral.
 
-Bloqueados (o site recusa verificação automática; não há indício de que estejam quebrados):
-- `community.cisco.com/...native-vlan-mismatch/tac-p/3130901` (referência do incidente de VLAN nativa): desafio antirrobô também no Chromium. **Conferir à mão.**
-- `linkedin.com/in/miqueias-landim-...`: o LinkedIn recusa robôs (código 999). **Conferir à mão** (é o seu perfil).
-- `jeremysitlab.com/encor-files`: abriu no Chromium numa das rodadas (leva a uma página de cadastro por e-mail, como o site já avisa); na outra, desafio antirrobô.
-- Matriz do CCIE (`.xlsx` da Cisco): o download funcionou (arquivo de 43.648 bytes, formato válido).
+Pulados com aviso (não são falhas, mas não foram verificados): leitura da área de transferência no Firefox e no WebKit
+(o botão responde, mas o conteúdo copiado só é lido no Chromium) e colar no terminal da Central no Firefox.
 
-Limite: um 200 prova que a página existe, não que o conteúdo continua igual ao que foi recomendado.
+## Formulário
 
-## Funcionalidades essenciais
+Lido sem login e **sem enviar resposta**: abre sem pedir conta Google, tem as 8 perguntas descritas em
+`formulario-beta.md` (3 obrigatórias) e nenhum campo de e-mail. Não dá para conferir de fora a coleta de e-mail nas
+configurações nem o "Ver resumo dos resultados": confira os dois no Google Forms.
 
-| O quê | Como foi verificado | Resultado |
-|---|---|---|
-| Lógica (quiz, subnetting, XP, PCAP, armazenamento, Central, roteiros) | `npm run test:node` | 15/15 arquivos |
-| Interface: navegação, quiz, labs, PCAP, acessibilidade (axe), privacidade, persistência, Central, selo e seção beta | `tests/run-ui.py` no repositório, Chromium local | 11/11 arquivos |
-| O **pacote** que vai para o ar (`dist/…zip`, com `noindex`) | o zip descompactado e servido; a mesma suíte de interface | 11/11 arquivos |
-| Pacote com formulário configurado | `beta_test.py` com um endereço de exemplo: botão "Dar minha opinião" aparece e aponta para ele | 84/84 verificações |
-| Três navegadores | GitHub Actions no commit `98187c1` (run 46687069820) | Chromium, Firefox, WebKit e Node verdes |
-| Reprodutibilidade do pacote | gerado duas vezes do mesmo commit | mesmo SHA-256 |
-| Versão final esconde a beta | cópia com `VERSAO = '0.5.0'` | sem selo e sem seção beta |
+## Links
 
-## O que não foi verificado (fica para você ou para a beta)
+117 endereços (`docs/evidencias/links-beta-rc2.md`): **nenhum quebrado**, 74 OK, 33 redirecionam para o mesmo conteúdo,
+10 recusam robôs:
+- 5 DOIs das referências: o DOI resolve e leva à página da editora (SAGE, Science, Taylor & Francis), que recusa robôs (o sexto DOI, da APA, abriu normalmente);
+- Cisco Community (incidente de VLAN nativa), Jeremy's IT Lab (arquivos do ENCOR), Class Central e o LinkedIn do autor;
+- a matriz do CCIE (`.xlsx`): o download funcionou na verificação anterior.
 
-- O endereço público no Cloudflare (não existe ainda): fazer a conferência de `disponibilizar-beta.md` depois de publicar, incluindo o cabeçalho `X-Robots-Tag`.
-- O formulário (não existe ainda): abrir o link numa janela anônima e enviar uma resposta de teste.
-- Celulares e leitores de tela reais; colar no terminal da Central no Firefox de verdade.
-- Os dois links bloqueados acima.
+**Conferir à mão antes de divulgar:** o documento da Cisco Community e o seu LinkedIn.
+
+## O que não foi verificado
+
+- O endereço público no Cloudflare (ainda não existe): fazer a conferência de `disponibilizar-beta.md` depois de publicar.
+- Os prompts gerados não foram testados numa conversa real com Gemini, ChatGPT ou Claude: o teste garante o texto, não o comportamento da IA.
+- Celulares e leitores de tela reais; copiar no Safari e no Firefox de verdade.
 - Uso por pessoas reais: é o objetivo da beta.
+
+## Histórico
+
+A verificação da rc.1 (commit `98187c1`, 106 links, 2 corrigidos) está em `docs/evidencias/links-beta-rc1.md`.

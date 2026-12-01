@@ -10,7 +10,7 @@
 #   - _headers (Cloudflare Pages/Netlify): X-Robots-Tag: noindex e X-Content-Type-Options: nosniff;
 #   - outro endereço de formulário, se informado (o padrão é o de js/app.js; vazio, o botão "Dar minha opinião" não aparece).
 # Saem do pacote: testes, documentação, ferramentas, node_modules, .git e qualquer outro arquivo fora do site.
-# O .zip é reprodutível: mesmo commit + mesmo formulário = mesmos bytes (datas fixadas na data do commit).
+# O .zip é reprodutível: mesmo conteúdo do site + mesmo formulário = mesmos bytes (datas fixadas no último commit do site).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -50,8 +50,9 @@ PY
 
 printf '/*\n  X-Robots-Tag: noindex\n  X-Content-Type-Options: nosniff\n' > "$OUT/_headers"
 
-# zip reprodutível: datas fixas (data do commit), ordem fixa, sem atributos extras
-DATA=$(git log -1 --format=%cI)
+# zip reprodutível: datas fixas (data do último commit que mudou o site), ordem fixa, sem atributos extras.
+# Commits só de documentação ou testes não mudam os bytes do pacote.
+DATA=$(git log -1 --format=%cI -- index.html css js)
 find "$OUT" -exec touch -h -d "$DATA" {} +
 # index.html fica na raiz do .zip (sem pasta intermediária), como os hosts esperam
 ( cd "$OUT" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | TZ=UTC zip -X -D -q "../$NOME.zip" -@ )
@@ -59,6 +60,6 @@ find "$OUT" -exec touch -h -d "$DATA" {} +
 
 echo "Pacote: dist/$NOME.zip ($(du -h "dist/$NOME.zip" | cut -f1), $(find "$OUT" -type f | wc -l) arquivos)"
 echo "SHA-256: $(sha256sum "dist/$NOME.zip" | cut -d' ' -f1)"
-echo "Commit:  $(git rev-parse --short HEAD)"
+echo "Commit:  $(git rev-parse --short HEAD) (último commit do site: $(git log -1 --format=%h -- index.html css js))"
 USADO=$(grep -o "var FORMULARIO_BETA = '[^']*'" "$OUT/js/app.js" | cut -d"'" -f2)
 echo "Formulário: ${USADO:-(nenhum: o botão 'Dar minha opinião' fica oculto)}"

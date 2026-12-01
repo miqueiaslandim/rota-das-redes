@@ -73,7 +73,7 @@ def verificar(url):
         try:
             st, final, corpo = pedir(url)
             txt = corpo[:200000].decode("utf-8", "ignore").lower()
-            if "cf-chl" in txt or "just a moment..." in txt or "captcha" in txt[:5000]:
+            if "cf-chl" in txt or "just a moment..." in txt or "um momento…" in txt or "captcha" in txt[:5000]:
                 return url, "BLOQUEADO", "desafio antirrobô (HTTP %d)" % st, final
             yt = youtube_indisponivel(url)
             if yt:
@@ -118,7 +118,7 @@ def no_navegador(res):
                 pg.wait_for_timeout(1500)
                 st = r.status if r else 0
                 tit = (pg.title() or "").strip().replace("|", "/")[:70]
-                desafio = any(k in tit.lower() for k in ("just a moment", "access denied", "attention required", "captcha", "security check"))
+                desafio = any(k in tit.lower() for k in ("just a moment", "um momento", "access denied", "attention required", "captcha", "security check"))
                 if 200 <= st < 400 and not desafio:
                     novos.append((u, "OK", "navegador: HTTP %d · %s (antes: %s)" % (st, tit, det), pg.url if pg.url != u else ""))
                 elif st in (404, 410) and not desafio:
