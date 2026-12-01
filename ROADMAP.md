@@ -30,7 +30,8 @@ Para a persistência, avaliar no futuro um modelo de **eventos identificados ind
 ## Pendências da Central de Operações v1
 
 1. **Validação em laboratório real** (CML ou equipamento) das saídas e dos comportamentos simulados, junto com o mantenedor. Até lá, as saídas seguem a documentação pública e podem divergir em detalhes.
-2. **Firefox e WebKit** da Central só rodam no CI (localmente só o Chromium foi executado).
+2. **Firefox e WebKit** da Central só rodam no CI (localmente só o Chromium foi executado). No commit `399eaee` os três navegadores passaram (run 46596077869).
+7. **Teste intermitente no Firefox (anterior à Central):** `ui2_test.py` falhou uma vez no CI do PR #1 (commit `43c2fed`, run 46587823327), e o mesmo commit passou no push. A investigar; o `run-ui.py` só mostra as últimas 30 linhas, então a verificação que falhou não ficou registrada.
 3. **Atendimento em andamento não sobrevive a recarregar a página** (fica na memória). Opção futura: regravar a sessão a partir do registro de comandos, que é determinístico.
 4. **Documentação do aluno** é avaliada por presença e palavra-chave, uma heurística aproximada.
 5. **Leitores de tela:** a saída do terminal é uma região `role="log"`; ainda não foi testada com NVDA/VoiceOver reais.

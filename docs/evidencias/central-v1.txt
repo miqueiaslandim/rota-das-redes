@@ -157,3 +157,10 @@ PASS sem rolagem horizontal da página (dark 1280)
 
 == js/pcap.js em relação a 43c2fed
 linhas alteradas: 0
+
+== CI (GitHub Actions) do commit 399eaee — run 46596077869 (push em claude/evolution)
+Node (dados, logica, PCAP): success
+Interface (chromium): success
+Interface (firefox): success
+Interface (webkit): success
+https://github.com/miqueiaslandim/rota-das-redes/actions/runs/46596077869
