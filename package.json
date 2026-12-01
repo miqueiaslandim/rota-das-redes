@@ -1,0 +1,15 @@
+{
+  "name": "rota-das-redes",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/noc-engine.test.mjs tests/pcap.test.mjs tests/progress.test.mjs",
+    "test:browser": "node --test tests/browser.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "axe-core": "4.11.1",
+    "playwright": "1.58.2"
+  }
+}

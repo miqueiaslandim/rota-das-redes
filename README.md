@@ -10,11 +10,12 @@ A ideia é acessibilidade: quem não pode pagar curso ou livro deve conseguir es
 - **Quiz com 106 perguntas**, com explicação de cada resposta, XP, níveis e medalhas.
 - **Treino de subnetting e VLSM**, calculadora IPv4/IPv6.
 - **10 laboratórios com diagramas** e checkpoints, e **11 tickets de troubleshooting**.
+- **Central de Operações (experimental):** três incidentes sintéticos de OSPF, VLAN e BGP, com topologia, terminal simulado, correção, validação e relatório.
 - **Analisador de capturas (.pcap e .pcapng):** lê o arquivo no próprio navegador, sem enviar nada a servidor, e aponta retransmissões, servidor lento, varredura de portas, ARP e DNS estranhos, com o filtro do Wireshark para conferir.
 - **Método de estudo:** hábito, técnicas que funcionam, semana-modelo e um temporizador de foco.
 - **Recursos:** cursos gratuitos (com a situação de certificado e voucher), canais, ferramentas de laboratório (Packet Tracer, CML-Free, DevNet Sandbox) e uma aba só com fontes oficiais para o CCIE.
 
-O progresso fica salvo no navegador (localStorage). Não há conta, servidor nem rastreamento.
+O progresso fica salvo no navegador (localStorage). Em **Sobre → Dados de estudo**, é possível exportar um backup, validar e restaurar um arquivo. Não há conta, servidor de aplicação nem rastreamento.
 
 ## Como rodar
 
@@ -24,8 +25,21 @@ O progresso fica salvo no navegador (localStorage). Não há conta, servidor nem
 git clone https://github.com/miqueiaslandim/rota-das-redes.git
 cd rota-das-redes
 # abra o index.html no navegador, ou sirva a pasta:
-python3 -m http.server 8000
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
+
+Para testar a branch experimental, execute `git switch codex/next-gen` no checkout que contém a branch. Abra `http://localhost:8000/#noc` para acessar a Central. Use uma porta diferente da que você usa para testar a versão original. O armazenamento local é vinculado à origem (esquema, host e porta).
+
+### Verificações
+
+```bash
+npm ci
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+Os testes usam Node.js 22 ou mais recente. Para a suíte de navegador, `BROWSER=firefox` ou `BROWSER=webkit` seleciona o navegador correspondente depois da instalação pelo Playwright. `CHROMIUM_PATH=/usr/bin/chromium` usa uma instalação local do Chromium. Veja a [auditoria da versão original](docs/BASELINE.md), a [entrega experimental](docs/NEXT-GEN.md) e o [roadmap](ROADMAP.md).
 
 ## Publicar no GitHub Pages
 
@@ -40,7 +54,10 @@ css/style.css     estilos
 js/app.js         navegação, trilha, quiz, treino e laboratórios
 js/data-*.js      conteúdo: trilha, plano por estação, quiz, labs, recursos
 js/pcap.js        leitor e analisador de capturas
-js/progress.js    cálculo automático de progresso
+js/progress.js    progresso por estação, validação, backup e persistência
+js/noc-*.js       cenários e motor da Central de Operações
+js/view-noc.js    interface da Central
+tests/            testes unitários e testes de navegador
 ```
 
 ## Sobre o conteúdo
