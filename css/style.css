@@ -62,6 +62,7 @@ a { color: inherit; text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .skip { position: absolute; left: -999px; top: 0; background: var(--brand); color: var(--on-brand); padding: 8px 12px; z-index: 50; }
 .skip:focus { left: 8px; top: 8px; }
+#app { scroll-margin-top: 115px; }
 .boot { padding: 48px 20px; color: var(--muted); }
 
 /* ---------- barra superior ---------- */
@@ -70,12 +71,19 @@ a { color: inherit; text-underline-offset: 3px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex: none; }
 .mark { color: var(--ink); }
 .brand-name { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; font-variation-settings: "wdth" 112; font-size: 1.05rem; letter-spacing: -0.01em; white-space: nowrap; }
-.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-left: auto; min-width: 0; }
-.tabs::-webkit-scrollbar { display: none; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; margin-left: auto; min-width: 0; padding: 4px; }
 .tab { border: 0; background: transparent; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem; color: var(--muted); white-space: nowrap; }
 .tab:hover { color: var(--ink); background: var(--surface2); }
 .tab[aria-current="page"] { color: var(--on-brand); background: var(--brand); }
 @media (max-width: 560px) { .brand-name { display: none; } }
+
+.storage-status { max-width: 1048px; margin: 16px auto 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.storage-status[hidden], .progress-settings [hidden] { display: none; }
+.progress-settings { display: grid; justify-items: start; gap: 12px; scroll-margin-top: 115px; }
+.progress-settings input { width: 100%; }
+.progress-settings input::file-selector-button { font: inherit; }
+.progress-settings [role="status"]:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 1080px) { .storage-status { margin-inline: 16px; } }
 
 /* ---------- páginas ---------- */
 .page { max-width: 1080px; margin: 0 auto; padding: 24px 16px 56px; display: flex; flex-direction: column; gap: 28px; }
@@ -378,7 +386,7 @@ svg.topo { display: block; width: 100%; min-width: 600px; height: auto; }
 .rtags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tagc { display: inline-flex; padding: 2px 9px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; border: 1px solid var(--line); background: var(--surface2); }
 .tagc.good { background: var(--ok-bg); border-color: var(--ok-t); color: var(--ok-t); }
-.tagc.warn { background: transparent; border-color: var(--l3); color: var(--l3); }
+.tagc.warn { background: transparent; border-color: var(--l3); color: var(--l3t); }
 .tagc.proof { font-family: var(--font-mono); font-weight: 500; color: var(--muted); }
 .rcard .links a { word-break: break-word; }
 .rcard .copyline { font-size: 0.88rem; }

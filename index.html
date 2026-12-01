@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/noc.css">
 </head>
 <body>
 <a class="skip" href="#app">Ir para o conteúdo</a>
@@ -29,6 +30,10 @@
   <div class="xpwrap"><div id="xp"></div></div>
 </header>
 <div id="toasts" class="toasts" role="status"></div>
+<aside id="storage-status" class="storage-status" aria-label="Estado dos dados de estudo" hidden>
+  <p id="storage-message" role="status"></p>
+  <button id="storage-open" class="btn small" type="button">Abrir dados de estudo</button>
+</aside>
 <main id="app" tabindex="-1"><p class="boot">Carregando a trilha…</p></main>
 <footer class="foot">
   <p>Uma iniciativa e ideia de <a href="https://www.linkedin.com/in/miqueias-landim-507817291" target="_blank" rel="noopener noreferrer">Miqueias Landim</a>, para a comunidade de redes do Brasil. Projeto aberto e gratuito, construído com a ajuda do Claude, da Anthropic.</p>
@@ -51,6 +56,9 @@
 <script src="js/view-recursos.js"></script>
 <script src="js/view-pcap.js"></script>
 <script src="js/view-metodo.js"></script>
+<script src="js/noc-scenarios.js"></script>
+<script src="js/noc-engine.js"></script>
+<script src="js/view-noc.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

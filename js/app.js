@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var TABS = [['trilha', 'Trilha'], ['treinar', 'Treinar'], ['labs', 'Labs'], ['recursos', 'Recursos'], ['comandos', 'Comandos'], ['pcap', 'PCAP'], ['metodo', 'Método'], ['sobre', 'Sobre']];
+  var TABS = [['trilha', 'Trilha'], ['noc', 'Central de Operações'], ['treinar', 'Treinar'], ['labs', 'Labs'], ['recursos', 'Recursos'], ['comandos', 'Comandos'], ['pcap', 'PCAP'], ['metodo', 'Método'], ['sobre', 'Sobre']];
   var SUBS = [['subnet', 'Subnetting'], ['calc', 'Calculadora'], ['vlsm', 'VLSM'], ['ipv6', 'IPv6'], ['quiz', 'Quiz'], ['tickets', 'Tickets']];
   var LVNAME = { 1: 'Fundamentos', 2: 'CCNA', 3: 'CCNP', 4: 'CCIE' };
   var LVINFO = { 1: 'Para quem está começando: o que é rede, endereços, switch, roteador e o básico do dia a dia.',
@@ -47,16 +47,132 @@
   function btn(label, onClick, cls) { return h('button', { type: 'button', class: 'btn ' + (cls || ''), onClick: onClick }, label); }
 
   /* ---------- armazenamento (opcional; pode falhar no frame) ---------- */
-  var KEY = 'rota-das-redes:v1';
-  function blank() { return { labs: {}, tickets: {}, qh: {}, trlv: {}, pcapN: 0, trainer: { answered: 0, correct: 0, streak: 0, best: 0 }, quiz: { best: {} }, placement: null, gm: Game.blankGm() }; }
-  var S = blank(), persisted = true;
-  try {
-    var raw = window.localStorage.getItem(KEY);
-    if (raw) { var parsed = JSON.parse(raw); S = Object.assign(blank(), parsed); }
-    Game.ensure(S);
-  } catch (e) { persisted = false; }
-  Game.ensure(S);
-  function save() { try { window.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { persisted = false; } }
+  var store = Progress.openStore(function () { return window.localStorage; });
+  var S = store.state;
+  var storageMessages = {
+    corrupt: 'O progresso salvo não pôde ser lido. Os dados originais foram preservados.',
+    unavailable: 'O navegador não pôde salvar o progresso. Exporte um backup antes de sair.',
+    conflict: 'O progresso salvo mudou em outra aba. Exporte um backup desta sessão antes de recarregar a cópia salva.',
+    invalid: 'O progresso atual tem dados inválidos e a última cópia salva foi preservada.'
+  };
+  function renderStorageStatus() {
+    var message = storageMessages[store.status] || '';
+    var box = $('#storage-status');
+    box.hidden = !message;
+    var status = $('#storage-message');
+    if (status.textContent !== message) status.textContent = message;
+  }
+  function save() {
+    var saved = store.save(S);
+    renderStorageStatus();
+    return saved;
+  }
+
+  function downloadProgress(contents, name) {
+    var url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
+    var link = h('a', { href: url, download: name });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function openProgress() {
+    ui.scrollTo = 'dados-de-estudo';
+    ui.focusProgress = true;
+    go('sobre');
+  }
+
+  function progressPanel() {
+    var sectionTitle = h('h2', { id: 'dados-de-estudo-titulo' }, 'Dados de estudo');
+    var file = h('input', { id: 'progress-backup', type: 'file', accept: '.json,application/json' });
+    var message = h('p', { role: 'status' });
+    var confirmation = h('div', { class: 'row', hidden: true });
+    var readAttempt = 0;
+    function clearConfirmation() {
+      confirmation.hidden = true;
+      confirmation.replaceChildren();
+    }
+    function confirmChange(text, label, apply) {
+      var accept = btn(label, apply, 'small');
+      confirmation.replaceChildren(h('p', null, text), accept, btn('Cancelar', function () {
+        clearConfirmation();
+        file.focus();
+      }, 'small'));
+      confirmation.hidden = false;
+      accept.focus();
+    }
+    function replace(next, success) {
+      clearConfirmation();
+      if (!store.replace(next)) {
+        renderStorageStatus();
+        message.textContent = storageMessages[store.status] || 'Não foi possível salvar os dados.';
+        file.focus();
+        return;
+      }
+      S = store.state;
+      ui.open = null;
+      finish(success);
+    }
+    function finish(success) {
+      render(true);
+      $('#dados-de-estudo').focus({ preventScroll: true });
+      toast(success);
+    }
+    function restore() {
+      var selected = file.files[0];
+      var attempt = ++readAttempt;
+      clearConfirmation();
+      message.textContent = '';
+      if (!selected) { message.textContent = 'Selecione um arquivo de backup.'; file.focus(); return; }
+      if (selected.size > Progress.MAX_BACKUP_LENGTH) { message.textContent = 'O arquivo excede o tamanho aceito.'; return; }
+      selected.text().then(function (contents) {
+        if (attempt !== readAttempt || !file.isConnected) return;
+        var next = Progress.readBackup(contents);
+        confirmChange('A restauração substitui o progresso deste navegador. Você pode exportar uma cópia antes de confirmar.',
+          'Confirmar restauração', function () { replace(next, 'Backup restaurado.'); });
+      }).catch(function () {
+        if (attempt === readAttempt) message.textContent = 'Arquivo de backup inválido ou incompatível.';
+      });
+    }
+    file.addEventListener('change', function () {
+      readAttempt++;
+      clearConfirmation();
+      message.textContent = '';
+    });
+    return h('section', { id: 'dados-de-estudo', class: 'card progress-settings', 'data-status': store.status, 'aria-labelledby': sectionTitle.id, tabindex: '-1' },
+      sectionTitle,
+      h('p', null, 'Exporte seu progresso em JSON para restaurá-lo em outro navegador ou recuperar uma cópia anterior.'),
+      h('div', { class: 'row' },
+        btn('Exportar backup', function () {
+          try { downloadProgress(Progress.exportBackup(S), 'rota-das-redes-backup.json'); }
+          catch (e) { message.textContent = 'Não foi possível exportar o progresso atual.'; }
+        }, 'small'),
+        store.status === 'corrupt' && typeof store.raw === 'string' ? btn('Exportar dados originais', function () {
+          downloadProgress(store.raw, 'rota-das-redes-dados-originais.json');
+        }, 'small') : null,
+        store.status === 'conflict' || store.status === 'unavailable' ? btn('Recarregar progresso salvo', function () {
+          confirmChange('Recarregar substitui o progresso desta sessão pela cópia salva.', 'Confirmar recarregamento', function () {
+            var next = store.reload();
+            if (store.status !== 'ready') {
+              render(true);
+              $('#dados-de-estudo').focus({ preventScroll: true });
+              return;
+            }
+            S = next;
+            finish('Progresso salvo carregado.');
+          });
+        }, 'small') : null),
+      h('label', { for: file.id }, 'Arquivo de backup'), file,
+      h('div', { class: 'row' }, btn('Restaurar backup', restore, 'small'),
+        btn('Apagar meu progresso neste navegador', function () {
+          readAttempt++;
+          confirmChange('Esta ação apaga o progresso salvo neste navegador.', 'Confirmar exclusão', function () {
+            replace(Progress.blankState(), 'Progresso apagado.');
+          });
+        }, 'small')),
+      confirmation, message);
+  }
 
   /* ---------- recompensas: XP, avisos, confete, som ---------- */
   var actx = null;
@@ -204,17 +320,36 @@
 
   function renderNav() {
     var nav = $('#tabs');
-    nav.replaceChildren.apply(nav, TABS.map(function (t) {
-      return h('button', { type: 'button', class: 'tab', 'aria-current': ui.tab === t[0] ? 'page' : null, onClick: function () { go(t[0]); } }, t[1]);
-    }));
+    if (!nav.children.length) {
+      TABS.forEach(function (t) {
+        nav.append(h('button', { type: 'button', class: 'tab', onClick: function () { go(t[0]); } }, t[1]));
+      });
+    }
+    TABS.forEach(function (t, i) {
+      var tab = nav.children[i];
+      if (t[0] !== ui.tab) { tab.removeAttribute('aria-current'); return; }
+      if (tab.hasAttribute('aria-current')) return;
+      tab.setAttribute('aria-current', 'page');
+      var viewport = nav.getBoundingClientRect(), active = tab.getBoundingClientRect();
+      if (active.left < viewport.left) nav.scrollLeft -= viewport.left - active.left + 4;
+      if (active.right > viewport.right) nav.scrollLeft += active.right - viewport.right + 4;
+    });
   }
   function render(keepScroll) {
     var y = window.scrollY;
     var view = VIEWS[ui.tab]();
     $('#app').replaceChildren(view);
-    renderNav(); renderXp();
+    renderNav(); renderXp(); renderStorageStatus();
     if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
-    if (ui.scrollTo) { var tg = document.getElementById(ui.scrollTo); ui.scrollTo = null; if (tg) tg.scrollIntoView({ block: 'start' }); }
+    if (ui.scrollTo) {
+      var tg = document.getElementById(ui.scrollTo);
+      ui.scrollTo = null;
+      if (tg) {
+        tg.scrollIntoView({ block: 'start' });
+        if (ui.focusProgress) tg.focus({ preventScroll: true });
+      }
+      ui.focusProgress = false;
+    }
   }
 
   /* ========================================================================
@@ -238,7 +373,7 @@
         return row;
       }),
       nextSt ? h('p', { class: 'nextup' }, h('b', null, 'Próximo passo: '), nextSt.title, ' ', btn('Abrir', function () { ui.open = nextSt.id; ui.scrollTo = 'sh-' + nextSt.id; render(true); }, 'small')) : h('p', { class: 'nextup' }, h('b', null, 'Você dominou todas as estações.'), ' Revise pelo quiz e pelos tickets.'),
-      persisted ? null : h('p', { class: 'muted', style: 'font-size:0.85rem' }, 'Este navegador bloqueou o armazenamento. O progresso vale só enquanto a página estiver aberta.')
+      h('div', null, btn('Backup e restauração', openProgress, 'small'))
     );
 
     page.append(h('section', { class: 'hero' },
@@ -916,11 +1051,7 @@
         h('li', null, 'A Linha 4 é orientação geral de estudo. O blueprint oficial do laboratório CCIE é a fonte de verdade e muda com o tempo.')),
       h('h2', null, 'Encontrou um erro?'),
       h('p', null, 'Redes é uma área em que um detalhe errado vira incidente. Se achar uma imprecisão em pergunta, laboratório ou comando, avise pelo canal onde você encontrou este projeto. Correções são bem-vindas e entram na próxima revisão.'),
-      h('p', { class: 'muted' }, 'Última revisão do conteúdo: 30/11/2026.'),
-      btn('Apagar meu progresso neste navegador', function () {
-        if (!window.__confirmReset) { window.__confirmReset = true; this.textContent = 'Clique de novo para confirmar'; var b = this; setTimeout(function () { window.__confirmReset = false; b.textContent = 'Apagar meu progresso neste navegador'; }, 4000); return; }
-        window.__confirmReset = false; S = blank(); save(); ui.open = null; render(false);
-      }, 'small')));
+      h('p', { class: 'muted' }, 'Última revisão do conteúdo: 30/11/2026.')), progressPanel());
   }
 
   function viewCtx() {
@@ -928,7 +1059,27 @@
       state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, AUTHOR: AUTHOR };
   }
   function extView(name) { return function () { var v = window.RR_VIEWS && window.RR_VIEWS[name]; return v ? v(viewCtx()) : h('div', { class: 'page' }, h('p', null, 'Esta seção não carregou. Recarregue a página.')); }; }
-  var VIEWS = { trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, recursos: extView('recursos'), comandos: viewComandos, pcap: extView('pcap'), metodo: extView('metodo'), sobre: viewSobre };
+  var VIEWS = { trilha: viewTrilha, noc: extView('noc'), treinar: viewTreinar, labs: viewLabs, recursos: extView('recursos'), comandos: viewComandos, pcap: extView('pcap'), metodo: extView('metodo'), sobre: viewSobre };
+
+  $('#storage-open').addEventListener('click', openProgress);
+  $('.skip').addEventListener('click', function (event) {
+    event.preventDefault();
+    $('#app').focus();
+    $('#app').scrollIntoView();
+  });
+  window.addEventListener('storage', function (event) {
+    if (event.key !== null && event.key !== Progress.KEY) return;
+    var next = store.refresh(S);
+    if (next !== S) {
+      S = next;
+      if (ui.tab === 'noc' || ui.tab === 'pcap' || ui.tab === 'metodo') renderXp();
+      else render(true);
+    } else if (ui.tab === 'sobre') {
+      var panel = $('#dados-de-estudo');
+      if (panel && panel.dataset.status !== store.status) panel.replaceWith(progressPanel());
+    }
+    renderStorageStatus();
+  });
 
   ui.tab = parseHash();
   render(false);
