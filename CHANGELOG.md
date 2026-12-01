@@ -10,6 +10,7 @@ Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua
 - Novos achados: reordenação, retransmissão espúria e parcial, lacuna indeterminada, duplicata de captura (SPAN), reutilização de conexão, captura assimétrica, tráfego em túnel, QinQ.
 - Novo diagnóstico "reordenação" (confiança no máximo média). Diagnóstico de perda rebaixado em captura assimétrica, com duplicatas ou com ICMP de MTU.
 - 22 verificações novas em 17 capturas sintéticas (gabarito do gerador; sem comparação com TShark).
+- Fuzz (`tests/repro/fuzz_pcap.js`): 10.726 capturas truncadas ou mutadas, 0 exceções, nenhuma análise acima de 2 s.
 
 ### Fase 1 — Persistência do progresso
 - Novo `js/store.js`: esquema v2, backup antes de modificar, rollback para v1, modos somente-leitura e memória, mesclagem idempotente, várias abas.
