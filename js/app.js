@@ -1,0 +1,935 @@
+/* Rota das Redes — aplicação. Sem frameworks: DOM direto, estado em memória, progresso em localStorage (opcional). */
+(function () {
+  'use strict';
+
+  var TABS = [['trilha', 'Trilha'], ['treinar', 'Treinar'], ['labs', 'Labs'], ['recursos', 'Recursos'], ['comandos', 'Comandos'], ['pcap', 'PCAP'], ['sobre', 'Sobre']];
+  var SUBS = [['subnet', 'Subnetting'], ['calc', 'Calculadora'], ['vlsm', 'VLSM'], ['ipv6', 'IPv6'], ['quiz', 'Quiz'], ['tickets', 'Tickets']];
+  var LVNAME = { 1: 'Fundamentos', 2: 'CCNA', 3: 'CCNP', 4: 'CCIE' };
+  var LVINFO = { 1: 'Para quem está começando: o que é rede, endereços, switch, roteador e o básico do dia a dia.',
+    2: 'Nível CCNA: VLAN, STP, OSPF, ACL, NAT, IPv6 e o troubleshooting do associado.',
+    3: 'Nível CCNP (ENCOR): arquitetura, VXLAN, OSPF e BGP em profundidade, QoS, segurança e automação.',
+    4: 'Nível CCIE: BGP e IGPs avançados, MPLS L3VPN, EVPN, SD-WAN, multicast, Segment Routing e depuração de provas.' };
+  /* ferramentas de cada nível da aba Treinar */
+  var LVTOOLS = { 1: ['subnet', 'calc', 'quiz', 'tickets'], 2: ['subnet', 'calc', 'vlsm', 'ipv6', 'quiz', 'tickets'], 3: ['quiz', 'tickets'], 4: ['quiz', 'tickets'] };
+  var SUBNAME = { subnet: 'Subnetting', calc: 'Calculadora', vlsm: 'VLSM', ipv6: 'IPv6', quiz: 'Quiz', tickets: 'Tickets' };
+  var TRLEVELS = { 1: [1, 2], 2: [2, 3] };
+  var AUTHOR = window.AUTHOR || { name: 'Miqueias Landim', url: 'https://www.linkedin.com/in/miqueias-landim-507817291' };
+  var LINES = window.LINES, RES = window.RES, QUIZ = window.QUIZ, TICKETS = window.TICKETS, LABS = window.LABS, CMDS = window.CMDS;
+
+  /* ---------- utilidades ---------- */
+  function $(s, r) { return (r || document).querySelector(s); }
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) return;
+        if (k === 'class') el.className = v;
+        else if (k === 'style' && typeof v === 'string') el.style.cssText = v;
+        else if (k.slice(0, 2) === 'on' && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+        else el.setAttribute(k, v === true ? '' : v);
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+    return el;
+  }
+  function append(el, c) {
+    if (c === null || c === undefined || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { append(el, x); }); return; }
+    el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  function shuffle(a) {
+    a = a.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function pct(a, b) { return b ? Math.round(100 * a / b) : 0; }
+  function btn(label, onClick, cls) { return h('button', { type: 'button', class: 'btn ' + (cls || ''), onClick: onClick }, label); }
+
+  /* ---------- armazenamento (opcional; pode falhar no frame) ---------- */
+  var KEY = 'rota-das-redes:v1';
+  function blank() { return { labs: {}, tickets: {}, qh: {}, trlv: {}, pcapN: 0, trainer: { answered: 0, correct: 0, streak: 0, best: 0 }, quiz: { best: {} }, placement: null, gm: Game.blankGm() }; }
+  var S = blank(), persisted = true;
+  try {
+    var raw = window.localStorage.getItem(KEY);
+    if (raw) { var parsed = JSON.parse(raw); S = Object.assign(blank(), parsed); }
+    Game.ensure(S);
+  } catch (e) { persisted = false; }
+  Game.ensure(S);
+  function save() { try { window.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { persisted = false; } }
+
+  /* ---------- recompensas: XP, avisos, confete, som ---------- */
+  var actx = null;
+  function sfx(kind) {
+    if (!S.gm.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var notes = { ok: [660, 880], no: [300], level: [523, 659, 784, 1046], win: [523, 659, 784] }[kind] || [], t = actx.currentTime;
+      notes.forEach(function (f, i) {
+        var o = actx.createOscillator(), g = actx.createGain(), st = t + i * 0.09;
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(0.12, st + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, st + 0.18);
+        o.connect(g); g.connect(actx.destination); o.start(st); o.stop(st + 0.2);
+      });
+    } catch (e) { /* sem áudio: segue sem som */ }
+  }
+  function toast(msg, kind) {
+    var box = document.getElementById('toasts'); if (!box) return;
+    var t = h('div', { class: 'toast' + (kind ? ' toast-' + kind : '') }, msg);
+    box.append(t);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(function () { t.classList.add('out'); }, 2800);
+    setTimeout(function () { t.remove(); }, 3200);
+  }
+  function confetti(n) {
+    try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) { /* segue */ }
+    var colors = ['var(--l1)', 'var(--l2)', 'var(--l3)', 'var(--l4)', 'var(--focus)'], box = h('div', { class: 'confetti', 'aria-hidden': 'true' });
+    for (var i = 0; i < (n || 36); i++) {
+      var c = h('i'); c.style.setProperty('--x', Math.round(Math.random() * 100) + '%'); c.style.setProperty('--d', (Math.random() * 0.5).toFixed(2) + 's');
+      c.style.setProperty('--r', Math.round(200 + Math.random() * 500) + 'deg'); c.style.setProperty('--c', colors[i % colors.length]); box.append(c);
+    }
+    document.body.append(box); setTimeout(function () { box.remove(); }, 2800);
+  }
+  function allStations() { return LINES.reduce(function (a, l) { return a.concat(l.stations); }, []); }
+  /* progresso automático: calculado do que a pessoa fez, nunca marcado à mão */
+  function prog(st) { return Progress.station(S, st, QUIZ); }
+  function stationDone(st) { return prog(st).done; }
+  function lineLevel(st) { return { f: 1, c: 2, e: 3, x: 4 }[st.id.charAt(0)] || 1; }
+  /* chamada depois de cada acerto: concede o XP da estação na primeira vez que ela passa de 80% */
+  function syncStations() {
+    allStations().forEach(function (st) {
+      if (!stationDone(st) || S.gm.once['station:' + st.id]) return;
+      var r = award(30, 'station:' + st.id, true);
+      if (r) { toast('Estação dominada: ' + st.title + ' (+30 XP)', 'badge'); sfx('win'); confetti(30); }
+    });
+  }
+  function extra() {
+    return { ticketsTotal: TICKETS.length, stationsDone: allStations().filter(stationDone).length,
+      linesDone: LINES.filter(function (l) { return l.stations.every(stationDone); }).length };
+  }
+  /* concede XP. 'key' garante uma única concessão por evento (evita ganhar marcando e desmarcando). */
+  function award(n, key, quiet) {
+    if (key && !Game.onceKey(S.gm, key)) return null;
+    var before = Game.rank(S.gm.xp).level;
+    S.gm.xp += n;
+    Game.touchDay(S.gm, Game.dayKey());
+    var rk = Game.rank(S.gm.xp), nb = Game.newBadges(S, extra());
+    save(); renderXp();
+    var res = { xp: n, badges: nb, levelUp: rk.level > before ? rk : null };
+    if (!quiet && n > 0) toast('+' + n + ' XP', '');
+    if (res.levelUp) { toast('Novo nível: ' + rk.name + '!', 'level'); sfx('level'); confetti(44); }
+    nb.forEach(function (b) { toast('Medalha: ' + b.name, 'badge'); });
+    return res;
+  }
+  function renderXp() {
+    var box = document.getElementById('xp'); if (!box) return;
+    var rk = Game.rank(S.gm.xp), g = S.gm;
+    var b = h('button', { type: 'button', class: 'xp-in', 'aria-label': 'Nível ' + rk.level + ', ' + rk.name + ', ' + g.xp + ' XP. Abrir conquistas', onClick: function () { ui.scrollTo = 'conq'; go('trilha'); } },
+      h('span', { class: 'xp-lv' }, 'Nv ' + rk.level), h('span', { class: 'xp-name' }, rk.name),
+      h('span', { class: 'xp-bar' }, h('i', { style: 'width:' + rk.pct + '%' })),
+      h('span', { class: 'xp-n' }, g.xp + ' XP'),
+      g.dayStreak >= 2 ? h('span', { class: 'xp-day', title: 'Dias seguidos estudando' }, g.dayStreak + ' dias') : null);
+    box.replaceChildren(b);
+  }
+  function starSvg(on) {
+    var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'polygon');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (on) s.setAttribute('class', 'on');
+    p.setAttribute('points', '12,2 15,8.6 22,9.4 16.8,14.3 18.2,21.3 12,17.8 5.8,21.3 7.2,14.3 2,9.4 9,8.6'); s.appendChild(p); return s;
+  }
+  function conquistas() {
+    var g = S.gm, rk = Game.rank(g.xp), got = Game.BADGES.filter(function (b) { return g.badges[b.id]; }).length;
+    var snd = h('input', { type: 'checkbox', id: 'snd', checked: !!g.sound });
+    snd.addEventListener('change', function () { g.sound = snd.checked; save(); if (g.sound) sfx('ok'); });
+    return h('section', { class: 'conq card', id: 'conq', 'aria-label': 'Suas conquistas' },
+      h('h2', null, 'Suas conquistas'),
+      h('div', { class: 'rankline' },
+        h('p', null, h('b', null, 'Nível ' + rk.level + ' · ' + rk.name), ' · ' + g.xp + ' XP'),
+        h('div', { class: 'bar' }, h('i', { style: 'width:' + rk.pct + '%' })),
+        h('span', { class: 'muted' }, rk.next ? 'Faltam ' + rk.toNext + ' XP para ' + rk.nextName + '.' : 'Você chegou ao nível máximo.')),
+      h('div', { class: 'stats' },
+        h('div', null, h('b', null, got + '/' + Game.BADGES.length), h('span', null, 'medalhas')),
+        h('div', null, h('b', null, g.days), h('span', null, 'dias de estudo')),
+        h('div', null, h('b', null, g.dayStreak), h('span', null, 'dias seguidos')),
+        h('div', null, h('b', null, g.bestQuizStreak), h('span', null, 'maior sequência no quiz'))),
+      h('div', { class: 'badges' }, Game.BADGES.map(function (b) {
+        var on = !!g.badges[b.id];
+        return h('div', { class: 'bd' + (on ? ' on' : ''), title: b.desc }, h('i', { 'aria-hidden': 'true' }, on ? '✓' : '·'), h('b', null, b.name), h('span', null, (on ? 'Conquistada. ' : 'Falta: ') + b.desc));
+      })),
+      h('label', { class: 'check', for: 'snd', style: '--c:var(--l1)' }, snd, h('span', null, 'Sons de recompensa (desligado por padrão)')),
+      h('p', { class: 'muted', style: 'font-size:0.88rem' }, 'XP e medalhas são um jogo para dar ritmo ao estudo, não uma medida de competência. Quem mede é o laboratório e a prova.'));
+  }
+
+  /* ---------- copiar ---------- */
+  function doCopy(text, b, label) {
+    var done = function (ok) { b.textContent = ok ? 'Copiado' : 'Selecione e copie'; setTimeout(function () { b.textContent = label; }, 1600); };
+    var fallback = function () {
+      try {
+        var ta = h('textarea', { 'aria-hidden': 'true' });
+        ta.style.cssText = 'position:fixed;left:-999px;top:0'; ta.value = text; document.body.append(ta); ta.select();
+        var ok = document.execCommand('copy'); ta.remove(); done(ok);
+      } catch (e) { done(false); }
+    };
+    try { navigator.clipboard.writeText(text).then(function () { done(true); }, fallback); } catch (e) { fallback(); }
+  }
+  function copyBtn(text, label) {
+    label = label || 'Copiar';
+    var b = h('button', { type: 'button', class: 'copy' }, label);
+    b.addEventListener('click', function () { doCopy(text, b, label); });
+    return b;
+  }
+  function codeBlock(text) { return h('div', { class: 'codewrap' }, h('pre', { class: 'code', tabindex: '0' }, text), copyBtn(text)); }
+
+  /* ---------- estado de interface ---------- */
+  var ui = {
+    tab: 'trilha', sub: 'subnet', tl: 1, open: null, lab: null, labLv: 0, cmdQ: '', cmdCat: 'Todos',
+    trainer: { level: 1, q: null, done: false, ok: null, val: '' },
+    calcVal: '192.168.10.130/26', calcSplit: 0,
+    vlsm: { base: '10.20.0.0/22', rows: [{ name: 'Usuários', hosts: 250 }, { name: 'Servidores', hosts: 120 }, { name: 'Wi-Fi convidados', hosts: 60 }, { name: 'Link WAN A', hosts: 2 }, { name: 'Link WAN B', hosts: 2 }] },
+    v6a: '2001:0db8:0000:0000:0000:ff00:0042:8329', v6mac: '00:1A:2B:3C:4D:5E', v6p: '2001:db8:abcd:1234:5678:9abc:def0:1234', v6len: 48,
+    quiz: { phase: 'setup', level: 0, count: 10, topic: '' },
+    ticket: null, ticketPick: {}, ticketOrder: {}, tmsg: {}, labPick: {}, labOrder: {}, scrollTo: null
+  };
+
+  /* ---------- navegação ---------- */
+  function parseHash() {
+    var k = (location.hash || '').replace('#', '');
+    return TABS.some(function (t) { return t[0] === k; }) ? k : 'trilha';
+  }
+  function go(tab, sub) {
+    if (sub) ui.sub = sub;
+    if (parseHash() === tab && location.hash) { render(true); }
+    else { location.hash = '#' + tab; }
+  }
+  window.addEventListener('hashchange', function () { ui.tab = parseHash(); render(false); });
+
+  function renderNav() {
+    var nav = $('#tabs');
+    nav.replaceChildren.apply(nav, TABS.map(function (t) {
+      return h('button', { type: 'button', class: 'tab', 'aria-current': ui.tab === t[0] ? 'page' : null, onClick: function () { go(t[0]); } }, t[1]);
+    }));
+  }
+  function render(keepScroll) {
+    var y = window.scrollY;
+    var view = VIEWS[ui.tab]();
+    $('#app').replaceChildren(view);
+    renderNav(); renderXp();
+    if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
+    if (ui.scrollTo) { var tg = document.getElementById(ui.scrollTo); ui.scrollTo = null; if (tg) tg.scrollIntoView({ block: 'start' }); }
+  }
+
+  /* ========================================================================
+     TRILHA
+     ======================================================================== */
+  function viewTrilha() {
+    var all = allStations();
+    var done = all.filter(stationDone).length;
+    var page = h('div', { class: 'page' });
+    var overall = Math.round(all.reduce(function (a, st) { return a + prog(st).pct; }, 0) / all.length);
+    var nextSt = all.filter(function (st) { return !stationDone(st); })[0];
+
+    var prog_ = h('div', { class: 'card prog' },
+      h('div', { class: 'prog-big' }, h('strong', null, overall + '%'), h('span', { class: 'muted' }, 'do caminho · ' + done + '/' + all.length + ' estações dominadas')),
+      h('div', { class: 'bar big', role: 'progressbar', 'aria-label': 'Progresso total', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(overall) }, h('i', { style: 'width:' + overall + '%' })),
+      LINES.map(function (l) {
+        var lp = Progress.line(S, l, QUIZ), b = h('div', { class: 'bar' }, h('i', { style: 'width:' + lp.pct + '%' }));
+        var row = h('button', { type: 'button', class: 'prog-line', onClick: function () { var el = document.getElementById('line-' + l.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+          h('span', null, 'Linha ' + l.id.slice(1) + ' · ' + l.name), h('span', { class: 'n' }, lp.pct + '%'), b);
+        row.style.setProperty('--c', l.color);
+        return row;
+      }),
+      nextSt ? h('p', { class: 'nextup' }, h('b', null, 'Próximo passo: '), nextSt.title, ' ', btn('Abrir', function () { ui.open = nextSt.id; ui.scrollTo = 'sh-' + nextSt.id; render(true); }, 'small')) : h('p', { class: 'nextup' }, h('b', null, 'Você dominou todas as estações.'), ' Revise pelo quiz e pelos tickets.'),
+      persisted ? null : h('p', { class: 'muted', style: 'font-size:0.85rem' }, 'Este navegador bloqueou o armazenamento. O progresso vale só enquanto a página estiver aberta.')
+    );
+
+    page.append(h('section', { class: 'hero' },
+      h('div', null,
+        h('p', { class: 'eyebrow' }, 'Gratuito · em português · sem cadastro'),
+        h('h1', null, 'Do cabo ao CCIE.'),
+        h('p', { class: 'lead' }, 'Uma trilha em quatro linhas: fundamentos, CCNA, ENCOR e especialista. Com treino de subnetting, quiz com recompensas, laboratórios com diagramas, tickets de troubleshooting, cursos gratuitos e um analisador de capturas. Seu progresso fica salvo neste navegador.'),
+        h('p', { class: 'byline' }, 'Uma iniciativa e ideia de ', h('a', { href: AUTHOR.url, target: '_blank', rel: 'noopener noreferrer' }, AUTHOR.name), ', profissional de redes, para ajudar a comunidade brasileira a crescer.'),
+        h('div', { class: 'row cta' }, btn('Fazer o teste de nivelamento', startPlacement, 'primary'), btn('Treinar subnetting', function () { go('treinar', 'subnet'); }))
+      ), prog_));
+
+    var st = h('section', { class: 'status', 'aria-label': 'Situação das provas' },
+      statusItem('var(--l2)', 'CCNA 200-301', 'A versão 1.1 segue vigente. A v2.0 estreia em 03/02/2027, com tópicos publicados em 20/05/2026.'),
+      statusItem('var(--l3)', 'ENCOR 350-401', 'A versão 1.2 vale desde 19/03/2026: sem wireless, com Automação e IA como sexto domínio.'),
+      statusItem('var(--l1)', 'Como usar', 'Estude pelo curso indicado em cada estação. A barra sobe sozinha conforme você acerta quiz, treino, laboratório e tickets. Com 80% a estação conta como dominada.'));
+    page.append(st);
+    page.append(conquistas());
+
+    LINES.forEach(function (l) { page.append(lineSection(l)); });
+    return page;
+  }
+  function statusItem(color, title, text) { var d = h('div', null, h('b', null, title), text); d.style.setProperty('--c', color); return d; }
+
+  function extLink(r, txt) { return h('a', { href: r.u, target: '_blank', rel: 'noopener noreferrer' }, txt || r.t); }
+
+  /* O link leva à comunidade Café com Redes; o grupo de CCIE é um grupo dentro dela (pede-se a entrada lá). */
+  function groupCta(hd) {
+    var r = RES.ccieGrupo;
+    return h('aside', { class: 'group-cta', 'aria-label': 'Grupo de estudos de CCIE' },
+      h('div', null,
+        h(hd || 'h3', null, 'Quer estudar CCIE em grupo?'),
+        h('p', null, 'O grupo de estudos de CCIE fica dentro da comunidade Café com Redes, no WhatsApp. Entre na comunidade pelo link e, em "Grupos em que você pode entrar", toque em CCIE e envie o pedido. O administrador só libera quem está estudando de verdade: a solicitação é feita ao tentar entrar no grupo e depende da aprovação dele.')),
+      h('a', { class: 'btn primary', href: r.u, target: '_blank', rel: 'noopener noreferrer' }, 'Entrar na comunidade Café com Redes'));
+  }
+
+  function spineCard(line) {
+    var sp = window.SPINE && window.SPINE[line.id]; if (!sp) return null;
+    return h('div', { class: 'spine card' },
+      h('p', { class: 'eyebrow' }, sp.by),
+      h('h3', null, sp.title),
+      h('p', null, sp.text),
+      h('ol', { class: 'spine-steps' }, sp.steps.map(function (x) { return h('li', null, h('b', null, x[0]), h('span', null, x[1])); })),
+      h('div', { class: 'row' },
+        h('a', { class: 'btn primary small', href: sp.link[1], target: '_blank', rel: 'noopener noreferrer' }, sp.link[0]),
+        sp.link2 ? h('a', { class: 'btn small', href: sp.link2[1], target: '_blank', rel: 'noopener noreferrer' }, sp.link2[0]) : null),
+      h('p', { class: 'muted spine-foot' }, sp.foot),
+      sp.group ? groupCta() : null);
+  }
+
+  function lineSection(line) {
+    var lp = Progress.line(S, line, QUIZ);
+    var sec = h('section', { class: 'line', id: 'line-' + line.id },
+      h('header', { class: 'line-head' },
+        h('span', { class: 'badge', 'aria-hidden': 'true' }, line.id.slice(1)),
+        h('div', null, h('h2', null, 'Linha ' + line.id.slice(1) + ' · ' + line.name), h('p', { class: 'tag' }, line.tagline)),
+        h('span', { class: 'count', title: lp.done + ' de ' + lp.total + ' estações dominadas' }, lp.pct + '%')),
+      h('p', { class: 'who' }, line.who),
+      h('p', { class: 'note' }, line.note),
+      spineCard(line),
+      h('div', { class: 'stations' }, line.stations.map(function (st) { return stationEl(st); })));
+    sec.style.setProperty('--c', line.color);
+    return sec;
+  }
+
+  function stationEl(st) {
+    var pr = prog(st), open = ui.open === st.id;
+    var dot = h('span', { class: 'dot' + (pr.done ? ' done' : '') });
+    dot.style.setProperty('--p', pr.pct + '%');
+    var head = h('button', { type: 'button', class: 'st-head', id: 'sh-' + st.id, 'aria-expanded': String(open), 'aria-controls': 'p-' + st.id, onClick: function () { ui.open = open ? null : st.id; render(true); var e = document.getElementById('sh-' + st.id); if (e) e.focus(); } },
+      h('span', { class: 'st-title' }, st.title), h('span', { class: 'st-blurb' }, st.blurb),
+      h('span', { class: 'st-meta' }, pr.pct + '% · ' + (pr.done ? 'dominada' : 'em andamento') + ' · ~' + st.hours + ' h (estimativa)'),
+      h('span', { class: 'st-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + pr.pct + '%' })));
+    return h('article', { class: 'station' }, h('div', { class: 'rail' }, dot), h('div', { class: 'st-body' }, head, open ? stationPanel(st, pr) : null));
+  }
+
+  /* abre um quiz só com as perguntas do tópico da estação, começando pelas ainda não acertadas */
+  function startStationQuiz(st) {
+    var pool = Progress.poolOf(st.skills || {}, QUIZ);
+    if (!pool.length) return;
+    var todo = shuffle(pool.filter(function (q) { return S.qh[q.id] !== 1; })), okd = shuffle(pool.filter(function (q) { return S.qh[q.id] === 1; }));
+    var list = todo.concat(okd).slice(0, Math.max(5, Math.min(pool.length, 8)));
+    ui.tl = lineLevel(st); ui.sub = 'quiz';
+    ui.quiz = newRun('normal', ui.tl, shuffle(list).map(prep));
+    ui.quiz.station = st.id; ui.quiz.before = prog(st).pct;
+    go('treinar', 'quiz');
+  }
+
+  var PART_HINT = {
+    q: 'Responda o quiz do tópico. Acertar perguntas diferentes enche esta parte.',
+    trainer: 'Treine subnetting na aba Treinar. Cada acerto conta.',
+    labs: 'Faça o laboratório e responda à pergunta de verificação no fim dele.',
+    tk: 'Resolva o ticket de troubleshooting.',
+    pcap: 'Analise uma captura na aba PCAP. A captura de exemplo também vale.'
+  };
+
+  function stationPanel(st, pr) {
+    var pg = h('div', { class: 'sprog' },
+      h('div', { class: 'sprog-top' }, h('b', null, 'Seu progresso: ' + pr.pct + '%'), h('span', { class: 'muted' }, pr.done ? 'Estação dominada (80% ou mais).' : 'Chega a 80% e a estação conta como dominada.')),
+      h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Progresso da estação', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pr.pct) }, h('i', { style: 'width:' + pr.pct + '%' })),
+      h('ul', { class: 'parts' }, pr.parts.map(function (p) {
+        return h('li', { class: p.got >= p.need ? 'full' : '' }, h('span', { class: 'pn' }, p.label), h('span', { class: 'pv' }, p.got + '/' + p.need + ' ' + p.unit), p.got >= p.need ? null : h('span', { class: 'ph muted' }, PART_HINT[p.k]));
+      })));
+    var study = h('div', { class: 'study' }, h('h3', null, 'Estude por aqui'),
+      st.exam ? h('p', { class: 'examtag' }, h('span', { class: 'chip' }, 'Cobre na prova'), ' ', st.exam) : null,
+      h('ul', { class: 'links stl' }, (st.study || []).map(function (x) { var r = RES[x[0]]; return r ? h('li', null, extLink(r), h('span', { class: 'muted' }, x[1])) : null; })));
+    var acts = h('div', { class: 'row' },
+      Progress.poolOf(st.skills || {}, QUIZ).length ? btn('Praticar este tópico', function () { startStationQuiz(st); }, 'primary small') : null,
+      (st.labs || []).map(function (id) {
+        var lab = LABS.filter(function (l) { return l.id === id; })[0];
+        return lab ? btn('Abrir: ' + lab.title, function () { ui.lab = id; ui._scrollLab = null; ui.labLv = 0; go('labs'); }, 'small') : null;
+      }),
+      (st.go || []).map(function (g) { return btn(g[2], function () { go(g[0], g[1] || undefined); }, 'small'); }));
+    var side = h('div', { class: 'side' },
+      h('div', null, h('h3', null, 'O que você deve saber explicar'), h('ul', { class: 'goals' }, st.items.map(function (t) { return h('li', null, t); }))),
+      h('div', null, h('h3', null, 'Mão na massa'), h('p', null, st.lab)),
+      h('div', null, h('h3', null, 'Armadilha comum'), h('p', null, st.pitfalls)),
+      (st.res && st.res.length) ? h('div', null, h('h3', null, 'Para aprofundar (opcional)'),
+        h('ul', { class: 'links' }, st.res.map(function (k) { var r = RES[k]; return r ? h('li', null, extLink(r)) : null; }))) : null);
+    return h('div', { class: 'st-panel', id: 'p-' + st.id }, pg, study, acts, side);
+  }
+
+  /* ========================================================================
+     TREINAR (contêiner)
+     ======================================================================== */
+  function viewTreinar() {
+    /* um atalho de outra tela (ex.: trilha) pode pedir uma ferramenta que pertence a outro nível */
+    if (LVTOOLS[ui.tl].indexOf(ui.sub) < 0) {
+      var want = [1, 2, 3, 4].filter(function (l) { return LVTOOLS[l].indexOf(ui.sub) >= 0; })[0];
+      if (ui.sub === 'quiz' || ui.sub === 'tickets') want = ui.tl;
+      if (want) ui.tl = want; else ui.sub = LVTOOLS[ui.tl][0];
+    }
+    if (TRLEVELS[ui.tl] && TRLEVELS[ui.tl].indexOf(ui.trainer.level) < 0) { ui.trainer.level = TRLEVELS[ui.tl][0]; ui.trainer.q = null; }
+    var page = h('div', { class: 'page' },
+      h('h1', { class: 'page-title' }, 'Treinar'),
+      h('p', { class: 'lead small' }, 'Escolha o seu nível. Cada nível tem as ferramentas e as perguntas que cabem nele.'));
+    page.append(h('div', { class: 'seg lvl', role: 'group', 'aria-label': 'Nível de treino' },
+      [1, 2, 3, 4].map(function (l) {
+        return h('button', { type: 'button', class: 'seg-btn' + (ui.tl === l ? ' on' : ''), 'aria-pressed': String(ui.tl === l), onClick: function () {
+          ui.tl = l; if (LVTOOLS[l].indexOf(ui.sub) < 0) ui.sub = LVTOOLS[l][0];
+          ui.quiz = { phase: 'setup', level: l, count: ui.quiz.count || 10, topic: '' }; ui.ticket = null; render(true); } }, LVNAME[l]);
+      })));
+    page.append(h('p', { class: 'muted lvinfo' }, LVINFO[ui.tl]));
+    if (ui.tl === 4) page.append(groupCta('h2'));
+    page.append(h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Ferramentas de treino de ' + LVNAME[ui.tl] },
+      LVTOOLS[ui.tl].map(function (k) {
+        return h('button', { type: 'button', role: 'tab', class: 'seg-btn' + (ui.sub === k ? ' on' : ''), 'aria-selected': String(ui.sub === k), onClick: function () { ui.sub = k; render(true); } }, SUBNAME[k]);
+      })));
+    var tool = { subnet: toolSubnet, calc: toolCalc, vlsm: toolVlsm, ipv6: toolIpv6, quiz: toolQuiz, tickets: toolTickets }[ui.sub] || toolSubnet;
+    page.append(tool());
+    return page;
+  }
+
+  /* ---------- treino de subnetting ---------- */
+  function newQ() { var T = ui.trainer; T.q = Trainer.make(T.level); T.done = false; T.ok = null; T.val = ''; }
+  function submitAnswer(val) {
+    var T = ui.trainer;
+    if (T.done) return;
+    if (!String(val).trim()) { var f = document.getElementById('ans'); if (f) f.focus(); return; }
+    T.val = val; T.ok = Trainer.check(T.q, val); T.done = true;
+    S.trainer.answered++;
+    if (T.ok) { S.trainer.correct++; S.trainer.streak++; S.trainer.best = Math.max(S.trainer.best, S.trainer.streak); S.trlv[T.level] = (S.trlv[T.level] || 0) + 1; } else S.trainer.streak = 0;
+    var gain = Game.xpFor(T.ok ? 'trainer-correct' : 'trainer-wrong', { streak: S.trainer.streak });
+    T.gain = gain; T.msg = T.ok ? Game.praise(S.trainer.streak) : Game.consolation();
+    save(); award(gain, null, true); syncStations(); sfx(T.ok ? 'ok' : 'no'); render(true);
+    var nx = document.getElementById('next-q'); if (nx) nx.focus();
+  }
+  function toolSubnet() {
+    var T = ui.trainer; if (!T.q) newQ();
+    var q = T.q, wrap = h('div', { class: 'stack' });
+    wrap.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Nível' },
+      [[1, 'Nível 1 · Fundamentos'], [2, 'Nível 2 · Rede e hosts'], [3, 'Nível 3 · VLSM e sumarização']].filter(function (l) { return TRLEVELS[ui.tl].indexOf(l[0]) >= 0; }).map(function (l) {
+        return h('button', { type: 'button', class: 'seg-btn' + (T.level === l[0] ? ' on' : ''), 'aria-pressed': String(T.level === l[0]), onClick: function () { T.level = l[0]; newQ(); render(true); } }, l[1]);
+      })));
+    var st = S.trainer;
+    wrap.append(h('div', { class: 'stats' },
+      h('div', null, h('b', null, st.correct + '/' + st.answered), h('span', null, 'acertos')),
+      h('div', null, h('b', null, pct(st.correct, st.answered) + '%'), h('span', null, 'aproveitamento')),
+      h('div', null, h('b', null, st.streak), h('span', null, 'sequência')),
+      h('div', null, h('b', null, st.best), h('span', null, 'melhor sequência'))));
+
+    var card = h('form', { class: 'card stack', novalidate: 'novalidate' }, h('p', { class: 'qprompt', id: 'qp' }, q.prompt));
+    card.addEventListener('submit', function (e) { e.preventDefault(); if (T.done) { newQ(); render(true); var f = document.getElementById('ans'); if (f) f.focus(); } else if (q.kind !== 'yesno') submitAnswer($('#ans').value); });
+    if (q.kind === 'yesno') {
+      card.append(h('div', { class: 'ans-row' }, ['Sim', 'Não'].map(function (t) {
+        return h('button', { type: 'button', class: 'btn', disabled: T.done, onClick: function () { submitAnswer(t); } }, t);
+      })));
+    } else {
+      var inp = h('input', { id: 'ans', class: 'field', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: q.placeholder || '', 'aria-labelledby': 'qp', disabled: T.done });
+      inp.value = T.val;
+      card.append(h('div', { class: 'ans-row' }, inp, T.done ? null : h('button', { type: 'submit', class: 'btn primary' }, 'Verificar')));
+    }
+    if (T.done) {
+      card.append(h('div', { class: 'fb ' + (T.ok ? 'ok' : 'no'), role: 'status' },
+        h('strong', null, T.ok ? 'Correto.' : 'Ainda não. A resposta é ' + q.answer + '.'),
+        h('p', { class: 'cons' }, T.msg),
+        h('div', { class: 'reward' + (T.ok ? '' : ' no') }, h('span', { class: 'xpgain' }, '+' + T.gain + ' XP'), T.ok && S.trainer.streak >= 2 ? h('span', { class: 'chip streak' }, S.trainer.streak + ' seguidas') : null),
+        h('pre', { class: 'explain' }, q.explain)));
+      card.append(h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn primary', id: 'next-q' }, 'Próxima pergunta')));
+    }
+    wrap.append(card);
+    wrap.append(h('div', { class: 'row' }, btn('Zerar placar', function () { S.trainer = { answered: 0, correct: 0, streak: 0, best: 0 }; save(); render(true); }, 'small'),
+      h('span', { class: 'muted', style: 'font-size:0.85rem' }, 'Dica: no nível 2, escreva o binário no papel. No 3, comece pelo maior bloco.')));
+    return wrap;
+  }
+
+  /* ---------- calculadora ---------- */
+  function bitsHtml(n, prefix) {
+    var s = Net.bin(n).split('.'), out = h('span', { class: 'bits' }), idx = 0;
+    s.forEach(function (oct, oi) {
+      var o = h('span', { class: 'oct' });
+      oct.split('').forEach(function (ch) { o.append(h('span', { class: idx < prefix ? 'n' : 'h' }, ch)); idx++; });
+      if (oi < 3) o.append('.');
+      out.append(o);
+    });
+    return out;
+  }
+  function calcResult(text) {
+    var p = Net.parseCidr(text);
+    if (p.error) return h('p', { class: 'err', role: 'alert' }, p.error);
+    var d = Net.describe(p.ip, p.prefix), ip = Net.intToIp;
+    var rows = [
+      ['Endereço informado', ip(d.ip) + '/' + d.prefix], ['Endereço de rede', ip(d.network)], ['Máscara', ip(d.mask)], ['Wildcard', ip(d.wildcard)],
+      ['Broadcast', ip(d.broadcast)], ['Primeiro host', ip(d.first)], ['Último host', ip(d.last)], ['Hosts utilizáveis', d.hosts.toLocaleString('pt-BR')],
+      ['Endereços no bloco', d.total.toLocaleString('pt-BR')], ['Tipo', d.kind]
+    ];
+    if (d.prefix >= 31) rows.push(['Observação', d.prefix === 31 ? '/31 serve para link ponto a ponto (RFC 3021): os dois endereços são utilizáveis.' : '/32 identifica um único host (loopback, rota de host).']);
+    var tbl = h('div', { class: 'tbl-wrap', tabindex: '0', role: 'region', 'aria-label': 'Tabela: use as setas para rolar' }, h('table', { class: 'tbl' }, h('tbody', null, rows.map(function (r) { return h('tr', null, h('th', { scope: 'row' }, r[0]), h('td', { class: 'mono' }, r[1])); }))));
+    var bits = h('div', { class: 'card' },
+      h('div', { class: 'bits-row' }, h('b', null, 'IP'), bitsHtml(d.ip, d.prefix)),
+      h('div', { class: 'bits-row' }, h('b', null, 'Máscara'), bitsHtml(d.mask, d.prefix)),
+      h('div', { class: 'bits-row' }, h('b', null, 'Rede'), bitsHtml(d.network, d.prefix)),
+      h('p', { class: 'legend' }, h('span', { class: 'n' }, 'Azul'), ' = bits de rede (' + d.prefix + '). Cinza = bits de host (' + (32 - d.prefix) + '). A rede é o resultado do AND entre IP e máscara.'));
+    var frag = h('div', { class: 'stack' }, tbl, bits);
+    // dividir em sub-redes
+    var opts = [];
+    for (var q = d.prefix + 1; q <= Math.min(30, d.prefix + 8); q++) opts.push(q);
+    if (opts.length) {
+      var sel = h('select', { id: 'split', class: 'field', style: 'max-width:200px' }, h('option', { value: '0' }, 'Não dividir'),
+        opts.map(function (q) { return h('option', { value: String(q), selected: ui.calcSplit === q }, 'Dividir em /' + q); }));
+      var list = h('div');
+      var draw = function () {
+        var q = +sel.value; ui.calcSplit = q; list.replaceChildren();
+        if (!q) return;
+        var count = Math.pow(2, q - d.prefix), size = Math.pow(2, 32 - q), shown = Math.min(count, 64), rws = [];
+        for (var i = 0; i < shown; i++) { var s = d.network + i * size, x = Net.describe(s, q); rws.push(h('tr', null, h('td', null, String(i + 1)), h('td', { class: 'mono' }, ip(x.network) + '/' + q), h('td', { class: 'mono' }, q >= 31 ? ip(x.first) + ' a ' + ip(x.last) : ip(x.first) + ' a ' + ip(x.last)), h('td', { class: 'mono' }, ip(x.broadcast)))); }
+        list.append(h('p', { class: 'muted', style: 'margin:6px 0' }, count + ' sub-redes /' + q + ' de ' + size + ' endereços cada' + (count > shown ? ' (mostrando as primeiras ' + shown + ')' : '') + '.'),
+          h('div', { class: 'tbl-wrap', tabindex: '0', role: 'region', 'aria-label': 'Tabela: use as setas para rolar' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Rede'), h('th', null, 'Faixa'), h('th', null, 'Broadcast'))), h('tbody', null, rws))));
+      };
+      sel.addEventListener('change', draw);
+      frag.append(h('div', { class: 'stack' }, h('label', { class: 'lbl', for: 'split' }, 'Dividir esta rede'), sel, list));
+      draw();
+    }
+    return frag;
+  }
+  function toolCalc() {
+    var out = h('div', { 'aria-live': 'polite' });
+    var inp = h('input', { id: 'calc-in', class: 'field', type: 'text', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'calc-hint', value: ui.calcVal });
+    var upd = function () { ui.calcVal = inp.value; ui.calcSplit = 0; out.replaceChildren(calcResult(inp.value)); };
+    inp.addEventListener('input', upd);
+    var ex = ['192.168.10.130/26', '10.0.0.0/8', '172.16.5.9 255.255.240.0', '203.0.113.77/30'];
+    var wrap = h('div', { class: 'stack' },
+      h('div', null, h('label', { class: 'lbl', for: 'calc-in' }, 'Endereço com prefixo ou máscara'), inp,
+        h('p', { class: 'muted', id: 'calc-hint', style: 'font-size:0.85rem;margin-top:6px' }, 'Aceita 192.168.1.10/26 ou 192.168.1.10 255.255.255.192.')),
+      h('div', { class: 'chips' }, ex.map(function (e) { return h('button', { type: 'button', class: 'chipbtn', onClick: function () { inp.value = e; upd(); } }, e); })),
+      out);
+    out.append(calcResult(ui.calcVal));
+    return wrap;
+  }
+
+  /* ---------- VLSM ---------- */
+  function vlsmCompute() {
+    var v = ui.vlsm;
+    var reqs = v.rows.map(function (r, i) { return { name: (r.name || '').trim() || 'Sub-rede ' + (i + 1), hosts: Number(r.hosts) }; });
+    return Net.vlsm(v.base, reqs);
+  }
+  function vlsmResult() {
+    var res = vlsmCompute(), ip = Net.intToIp;
+    if (res.error) return h('p', { class: 'err', role: 'alert' }, res.error);
+    var text = 'Plano VLSM a partir de ' + ip(res.base.network) + '/' + res.base.prefix + '\n' + res.allocations.map(function (a) { return a.name + ': ' + ip(a.network) + '/' + a.prefix + '  (hosts ' + ip(a.first) + ' a ' + ip(a.last) + ', broadcast ' + ip(a.broadcast) + ')'; }).join('\n');
+    var tbl = h('div', { class: 'tbl-wrap', tabindex: '0', role: 'region', 'aria-label': 'Tabela: use as setas para rolar' }, h('table', { class: 'tbl' },
+      h('thead', null, h('tr', null, ['Sub-rede', 'Pedidos', 'Rede', 'Máscara', 'Faixa utilizável', 'Broadcast', 'Úteis'].map(function (t) { return h('th', null, t); }))),
+      h('tbody', null, res.allocations.map(function (a) {
+        return h('tr', null, h('td', null, a.name), h('td', null, String(a.requested)), h('td', { class: 'mono' }, ip(a.network) + '/' + a.prefix), h('td', { class: 'mono' }, ip(a.mask)), h('td', { class: 'mono' }, ip(a.first) + ' a ' + ip(a.last)), h('td', { class: 'mono' }, ip(a.broadcast)), h('td', null, String(a.usable)));
+      }))));
+    var free = res.freeCount ? 'Livre a partir de ' + ip(res.freeStart) + ' (' + res.freeCount.toLocaleString('pt-BR') + ' endereços).' : 'Não sobrou espaço na rede base.';
+    return h('div', { class: 'stack' }, tbl, h('div', { class: 'row' }, h('span', { class: 'muted' }, free), copyBtn(text, 'Copiar plano')),
+      h('p', { class: 'muted', style: 'font-size:0.88rem' }, 'Os blocos são alocados do maior para o menor, sempre alinhados ao seu tamanho. Links ponto a ponto podem usar /31 (RFC 3021), que economiza endereços.'));
+  }
+  function toolVlsm() {
+    var v = ui.vlsm, out = h('div', { 'aria-live': 'polite' }), rowsBox = h('div', { class: 'stack' });
+    var upd = function () { out.replaceChildren(vlsmResult()); };
+    var drawRows = function () {
+      rowsBox.replaceChildren(h('div', { class: 'vrow-h' }, h('span', null, 'Nome'), h('span', null, 'Hosts'), h('span')));
+      v.rows.forEach(function (r, i) {
+        var n = h('input', { class: 'field', type: 'text', 'aria-label': 'Nome da sub-rede ' + (i + 1), value: r.name });
+        var hs = h('input', { class: 'field', type: 'number', min: '1', step: '1', inputmode: 'numeric', 'aria-label': 'Hosts da sub-rede ' + (i + 1), value: String(r.hosts) });
+        n.addEventListener('input', function () { r.name = n.value; upd(); });
+        hs.addEventListener('input', function () { r.hosts = hs.value; upd(); });
+        rowsBox.append(h('div', { class: 'vrow' }, n, hs, h('button', { type: 'button', class: 'x', 'aria-label': 'Remover sub-rede ' + (i + 1), onClick: function () { v.rows.splice(i, 1); drawRows(); upd(); } }, '×')));
+      });
+    };
+    var base = h('input', { id: 'vbase', class: 'field', type: 'text', autocomplete: 'off', spellcheck: 'false', value: v.base });
+    base.addEventListener('input', function () { v.base = base.value; upd(); });
+    var wrap = h('div', { class: 'stack' },
+      h('div', null, h('label', { class: 'lbl', for: 'vbase' }, 'Rede base'), base),
+      rowsBox,
+      h('div', { class: 'row' }, btn('Adicionar sub-rede', function () { v.rows.push({ name: '', hosts: 10 }); drawRows(); upd(); var xs = rowsBox.querySelectorAll('.vrow'); var last = xs[xs.length - 1]; if (last) last.querySelector('input').focus(); }, 'small')),
+      out);
+    drawRows(); upd();
+    return wrap;
+  }
+
+  /* ---------- IPv6 ---------- */
+  function toolIpv6() {
+    var wrap = h('div', { class: 'grid2' });
+    // 1) abreviar / expandir
+    var o1 = h('div', { 'aria-live': 'polite' }), i1 = h('input', { id: 'v6a', class: 'field', type: 'text', spellcheck: 'false', autocomplete: 'off', value: ui.v6a });
+    var u1 = function () {
+      ui.v6a = i1.value; var g = Net.v6Parse(i1.value);
+      o1.replaceChildren(g ? h('div', { class: 'stack' }, h('div', null, h('b', null, 'Abreviado'), h('p', { class: 'mono' }, Net.v6Compress(g))), h('div', null, h('b', null, 'Expandido'), h('p', { class: 'mono', style: 'word-break:break-all' }, Net.v6Expand(g))))
+        : h('p', { class: 'err' }, 'Endereço IPv6 inválido. Use grupos de 1 a 4 dígitos hexadecimais e no máximo um "::".'));
+    };
+    i1.addEventListener('input', u1);
+    wrap.append(h('div', { class: 'card stack' }, h('h3', null, 'Abreviar e expandir'), h('label', { class: 'lbl', for: 'v6a' }, 'Endereço IPv6'), i1, o1,
+      h('p', { class: 'muted', style: 'font-size:0.85rem' }, 'Regras: tire zeros à esquerda de cada grupo e troque a maior sequência de grupos zerados por "::" (uma única vez).')));
+    u1();
+    // 2) EUI-64
+    var o2 = h('div', { 'aria-live': 'polite' }), i2 = h('input', { id: 'v6m', class: 'field', type: 'text', spellcheck: 'false', autocomplete: 'off', value: ui.v6mac });
+    var u2 = function () {
+      ui.v6mac = i2.value; var e = Net.eui64(i2.value);
+      o2.replaceChildren(e ? h('div', { class: 'stack' }, h('div', null, h('b', null, 'Link-local gerado'), h('p', { class: 'mono' }, e.linkLocal)), h('p', { class: 'muted', style: 'font-size:0.88rem' }, 'Passos: divida o MAC ao meio, insira ff:fe no meio e inverta o 7º bit do primeiro byte (U/L), ' + e.flippedBit + '.'))
+        : h('p', { class: 'err' }, 'MAC inválido. Use 12 dígitos hexadecimais, como 00:1A:2B:3C:4D:5E ou 001A.2B3C.4D5E.'));
+    };
+    i2.addEventListener('input', u2);
+    wrap.append(h('div', { class: 'card stack' }, h('h3', null, 'EUI-64 a partir do MAC'), h('label', { class: 'lbl', for: 'v6m' }, 'Endereço MAC'), i2, o2));
+    u2();
+    // 3) prefixo
+    var o3 = h('div', { 'aria-live': 'polite' }), i3 = h('input', { id: 'v6p', class: 'field', type: 'text', spellcheck: 'false', autocomplete: 'off', value: ui.v6p });
+    var sl = h('select', { id: 'v6l', class: 'field', style: 'max-width:160px' }, [32, 48, 56, 64].map(function (l) { return h('option', { value: String(l), selected: ui.v6len === l }, '/' + l); }));
+    var u3 = function () {
+      ui.v6p = i3.value; ui.v6len = +sl.value; var g = Net.v6Parse(i3.value), len = +sl.value;
+      if (!g) { o3.replaceChildren(h('p', { class: 'err' }, 'Endereço IPv6 inválido.')); return; }
+      var n = Net.v6Network(g, len), subs = len < 64 ? (BigInt(2) ** BigInt(64 - len)).toLocaleString('pt-BR') : '1';
+      o3.replaceChildren(h('div', { class: 'stack' }, h('div', null, h('b', null, 'Prefixo de rede'), h('p', { class: 'mono' }, Net.v6Compress(n) + '/' + len)),
+        h('div', null, h('b', null, 'Sub-redes /64 dentro dele'), h('p', null, subs))));
+    };
+    i3.addEventListener('input', u3); sl.addEventListener('change', u3);
+    wrap.append(h('div', { class: 'card stack' }, h('h3', null, 'Prefixo de rede'), h('label', { class: 'lbl', for: 'v6p' }, 'Endereço'), i3, h('label', { class: 'lbl', for: 'v6l' }, 'Tamanho do prefixo'), sl, o3));
+    u3();
+    return wrap;
+  }
+
+  /* ---------- quiz ---------- */
+  function prep(q) { return { q: q, order: shuffle([0, 1, 2, 3]) }; }
+  function newRun(mode, level, list, redeemMode) {
+    return { phase: 'run', mode: mode, level: level, count: list.length, list: list, i: 0, picked: null, answers: [], streak: 0, xp: 0, last: null, badges: [], fin: 0, redeemMode: !!redeemMode };
+  }
+  function startQuiz(level, count, topic) {
+    var pool = QUIZ.filter(function (q) { return (!level || q.lv === level) && (!topic || q.topic === topic); });
+    var list = shuffle(pool).slice(0, Math.min(count, pool.length)).map(prep);
+    ui.quiz = newRun('normal', level, list);
+    render(true);
+  }
+  function startPlacement() {
+    var list = [];
+    [1, 2, 3].forEach(function (lv) { list = list.concat(shuffle(QUIZ.filter(function (q) { return q.lv === lv; })).slice(0, 4)); });
+    ui.quiz = newRun('placement', 0, list.map(prep));
+    go('treinar', 'quiz');
+  }
+  function toolQuiz() {
+    var Q = ui.quiz;
+    if (Q.phase === 'run') return quizRun();
+    if (Q.phase === 'done') return quizDone();
+    var wrap = h('div', { class: 'stack' }), lv = ui.tl, ct = Q.count;
+    Q.level = lv;
+    var lvQs = QUIZ.filter(function (q) { return q.lv === lv; }), topics = [], tcount = {};
+    lvQs.forEach(function (q) { if (!tcount[q.topic]) { tcount[q.topic] = 0; topics.push(q.topic); } tcount[q.topic]++; });
+    if (Q.topic && !tcount[Q.topic]) Q.topic = '';
+    var pool = lvQs.filter(function (q) { return !Q.topic || q.topic === Q.topic; }).length;
+    wrap.append(h('div', { class: 'card stack' },
+      h('h2', { class: 'h-sm' }, 'Montar um quiz'),
+      h('p', null, h('span', { class: 'chip l' + lv }, LVNAME[lv]), ' ', 'Perguntas só deste nível. Troque o nível no topo da página.'),
+      h('div', null, h('p', { class: 'lbl' }, 'Assunto'),
+        h('div', { class: 'seg', role: 'group', 'aria-label': 'Assunto do quiz' }, [['', 'Todos']].concat(topics.map(function (t) { return [t, t + ' (' + tcount[t] + ')']; })).map(function (l) {
+          return h('button', { type: 'button', class: 'seg-btn' + ((Q.topic || '') === l[0] ? ' on' : ''), 'aria-pressed': String((Q.topic || '') === l[0]), onClick: function () { Q.topic = l[0]; render(true); } }, l[1]);
+        }))),
+      h('div', null, h('p', { class: 'lbl' }, 'Quantidade'),
+        h('div', { class: 'seg', role: 'group', 'aria-label': 'Quantidade de perguntas' }, [5, 10, 20].map(function (n) {
+          return h('button', { type: 'button', class: 'seg-btn' + (ct === n ? ' on' : ''), 'aria-pressed': String(ct === n), onClick: function () { Q.count = n; render(true); } }, String(n));
+        }))),
+      h('p', { class: 'muted', style: 'font-size:0.9rem' }, 'Banco com ' + pool + ' perguntas neste filtro' + (Q.topic ? ' (' + Q.topic + ')' : '') + '. Cada resposta vem com a explicação do raciocínio.' + (S.quiz.best[lv] !== undefined ? ' Seu melhor resultado neste nível: ' + S.quiz.best[lv] + '%.' : '')),
+      h('div', { class: 'row' }, btn('Começar', function () { startQuiz(lv, ct, Q.topic); }, 'primary'), btn('Teste de nivelamento (12 perguntas)', startPlacement))));
+    if (S.placement) wrap.append(h('p', { class: 'muted' }, 'Último nivelamento: Fundamentos ' + S.placement.pct[1] + '%, CCNA ' + S.placement.pct[2] + '%, CCNP ' + S.placement.pct[3] + '%.'));
+    return wrap;
+  }
+  function quizRun() {
+    var Q = ui.quiz, cur = Q.list[Q.i], q = cur.q, answered = Q.picked !== null;
+    var wrap = h('div', { class: 'stack' });
+    wrap.append(h('div', { class: 'row' }, h('strong', null, 'Pergunta ' + (Q.i + 1) + ' de ' + Q.count), h('span', { class: 'chip l' + q.lv }, LVNAME[q.lv] + ' · ' + q.topic),
+      Q.mode === 'placement' ? h('span', { class: 'chip' }, 'Nivelamento') : null));
+    wrap.append(h('div', { class: 'qbar', role: 'progressbar', 'aria-label': 'Progresso do quiz', 'aria-valuemin': '0', 'aria-valuemax': String(Q.count), 'aria-valuenow': String(Q.i + (answered ? 1 : 0)) }, h('i', { style: 'width:' + pct(Q.i + (answered ? 1 : 0), Q.count) + '%' })));
+    var card = h('div', { class: 'card stack' }, h('p', { class: 'qprompt', id: 'qq' }, q.q), q.code ? h('pre', { class: 'code', tabindex: '0' }, q.code) : null);
+    var opts = h('div', { class: 'opts', role: 'group', 'aria-labelledby': 'qq' });
+    cur.order.forEach(function (oi, pos) {
+      var cls = 'opt';
+      if (answered) { if (oi === 0) cls += ' right'; else if (Q.picked === oi) cls += ' wrong'; }
+      opts.append(h('button', { type: 'button', class: cls, disabled: answered, onClick: function () { pickAnswer(oi); } }, h('span', { class: 'k' }, 'ABCD'[pos]), h('span', null, q.opts[oi])));
+    });
+    card.append(opts);
+    if (answered) {
+      var ok = Q.picked === 0, L = Q.last || { xp: 0, msg: '' };
+      if (ok) card.classList.add('celebrate');
+      card.append(h('div', { class: 'fb ' + (ok ? 'ok' : 'no'), role: 'status' }, h('strong', null, ok ? 'Correto.' : 'Resposta correta: ' + q.opts[0]),
+        h('p', { class: 'cons' }, L.msg),
+        h('div', { class: 'reward' + (ok ? '' : ' no') }, h('span', { class: 'xpgain' }, '+' + L.xp + ' XP'),
+          ok && Q.streak >= 2 ? h('span', { class: 'chip streak' }, Q.streak + ' seguidas') : null,
+          L.redeem ? h('span', { class: 'chip streak' }, 'Redenção! +10') : null),
+        q.why));
+      card.append(h('div', { class: 'row' }, h('button', { type: 'button', id: 'next-q', class: 'btn primary', onClick: nextQuiz }, Q.i + 1 >= Q.count ? 'Ver resultado' : 'Próxima')));
+    }
+    wrap.append(card);
+    wrap.append(h('div', { class: 'row' }, btn('Encerrar quiz', function () { ui.quiz = { phase: 'setup', level: ui.tl, count: Math.max(5, Q.count), topic: '' }; render(true); }, 'small')));
+    return wrap;
+  }
+  function pickAnswer(oi) {
+    var Q = ui.quiz; if (Q.picked !== null) return;
+    var ok = oi === 0;
+    Q.picked = oi; Q.answers.push({ q: Q.list[Q.i].q, ok: ok });
+    S.qh[Q.list[Q.i].q.id] = ok ? 1 : 0;
+    if (ok) { Q.streak++; S.gm.bestQuizStreak = Math.max(S.gm.bestQuizStreak, Q.streak); } else Q.streak = 0;
+    var red = ok && Q.redeemMode;
+    if (red) S.gm.redeemed++;
+    var xp = Game.xpFor(ok ? 'quiz-correct' : 'quiz-wrong', { streak: Q.streak, redeem: red });
+    Q.xp += xp; Q.last = { ok: ok, xp: xp, redeem: red, msg: ok ? Game.praise(Q.streak) : Game.consolation() };
+    var res = award(xp, null, true);
+    if (res) res.badges.forEach(function (b) { Q.badges.push(b.name); });
+    syncStations();
+    sfx(ok ? 'ok' : 'no');
+    render(true); var nx = document.getElementById('next-q'); if (nx) nx.focus();
+  }
+  function nextQuiz() {
+    var Q = ui.quiz;
+    if (Q.i + 1 >= Q.count) {
+      Q.phase = 'done';
+      var right = Q.answers.filter(function (a) { return a.ok; }).length, p = pct(right, Q.count);
+      if (Q.mode === 'placement') {
+        var by = { 1: [0, 0], 2: [0, 0], 3: [0, 0] };
+        Q.answers.forEach(function (a) { by[a.q.lv][1]++; if (a.ok) by[a.q.lv][0]++; });
+        S.placement = { pct: { 1: pct(by[1][0], by[1][1]), 2: pct(by[2][0], by[2][1]), 3: pct(by[3][0], by[3][1]) } };
+      } else { var key = Q.level; S.quiz.best[key] = Math.max(S.quiz.best[key] || 0, p); }
+      Q.fin = Game.xpFor('quiz-finish', { pct: p, count: Q.count });
+      if (p === 100 && Q.count >= 5) S.gm.perfect++;
+      save();
+      var fr = award(Q.fin, null, true);
+      if (fr) fr.badges.forEach(function (b) { Q.badges.push(b.name); });
+      if (p >= 70) { confetti(p === 100 ? 70 : 38); sfx('win'); }
+    } else { Q.i++; Q.picked = null; }
+    render(true); window.scrollTo(0, 0);
+  }
+  function quizDone() {
+    var Q = ui.quiz, right = Q.answers.filter(function (a) { return a.ok; }).length, p = pct(right, Q.count);
+    var wrap = h('div', { class: 'stack' });
+    var nst = Game.stars(p), rk = Game.rank(S.gm.xp), tot = (Q.xp || 0) + (Q.fin || 0), starRow = h('div', { class: 'stars', role: 'img', 'aria-label': nst + ' de 3 estrelas' });
+    for (var si = 0; si < 3; si++) starRow.append(starSvg(si < nst));
+    var verdict = p >= 90 ? 'Excelente! Isso é nível de prova.' : p >= 70 ? 'Muito bom. Falta pouco para dominar.' : p >= 50 ? 'Bom começo. Os erros abaixo são o seu mapa de estudo.' : 'Esse resultado mostra por onde começar, e isso vale ouro. Revise os erros abaixo e tente de novo.';
+    wrap.append(h('div', { class: 'card stack result' + (p >= 70 ? ' celebrate' : '') },
+      starRow,
+      h('div', { class: 'row' }, h('span', { class: 'score' }, right + '/' + Q.count), h('span', { class: 'muted' }, p + '% de acerto')),
+      h('p', { class: 'verdict' }, verdict),
+      h('p', { class: 'xpsum' }, 'XP desta rodada: ', h('b', null, '+' + tot), Q.fin ? ' (inclui bônus de conclusão de +' + Q.fin + ')' : ''),
+      h('div', { class: 'rankline' },
+        h('p', null, h('b', null, 'Nível ' + rk.level + ' · ' + rk.name), ' · ' + S.gm.xp + ' XP'),
+        h('div', { class: 'bar' }, h('i', { style: 'width:' + rk.pct + '%' })),
+        h('span', { class: 'muted' }, rk.next ? 'Faltam ' + rk.toNext + ' XP para ' + rk.nextName + '.' : 'Nível máximo.')),
+      Q.badges.length ? h('div', { class: 'newbd' }, Q.badges.map(function (n) { return h('span', { class: 'chip streak' }, 'Medalha: ' + n); })) : null));
+    if (Q.mode === 'placement') {
+      var pc = S.placement.pct, line, color, why;
+      if (pc[1] < 60) { line = 'Comece pela Linha 1 (Fundamentos).'; color = 'var(--l1)'; why = 'Fundamentos abaixo de 60%. Subnetting e switching básico primeiro.'; }
+      else if (pc[2] < 60) { line = 'Vá para a Linha 2 (CCNA).'; color = 'var(--l2)'; why = 'Os fundamentos estão bons. O CCNA é o próximo degrau.'; }
+      else if (pc[3] < 60) { line = 'Vá para a Linha 3 (ENCOR).'; color = 'var(--l3)'; why = 'Você vai bem no CCNA. Foque nos domínios do ENCOR.'; }
+      else { line = 'Use a Linha 3 como revisão e avance para a Linha 4.'; color = 'var(--l4)'; why = 'Bom desempenho nos três níveis.'; }
+      var rec = h('div', { class: 'rec' }, h('strong', null, line), h('p', null, why + ' Fundamentos ' + pc[1] + '%, CCNA ' + pc[2] + '%, CCNP ' + pc[3] + '%. Com 4 perguntas por nível é uma estimativa, não um diagnóstico.'));
+      rec.style.setProperty('--c', color);
+      wrap.append(rec);
+    }
+    var wrong = Q.answers.filter(function (a) { return !a.ok; });
+    if (wrong.length) {
+      wrap.append(h('h3', null, 'Para revisar (' + wrong.length + ')'));
+      wrap.append(h('ul', { class: 'wlist' }, wrong.map(function (a) {
+        return h('li', null, h('div', { class: 'card stack' }, h('span', { class: 'chip l' + a.q.lv }, LVNAME[a.q.lv] + ' · ' + a.q.topic), h('p', { class: 'qprompt', style: 'font-size:1.02rem' }, a.q.q),
+          a.q.code ? h('pre', { class: 'code', tabindex: '0' }, a.q.code) : null, h('p', null, h('strong', null, 'Resposta: '), a.q.opts[0]), h('p', { class: 'muted' }, a.q.why)));
+      })));
+    } else wrap.append(h('p', null, 'Sem erros. Aumente o nível ou passe para os tickets de troubleshooting.'));
+    if (Q.station) {
+      var stObj = allStations().filter(function (x) { return x.id === Q.station; })[0], now = stObj ? prog(stObj).pct : 0;
+      wrap.append(h('div', { class: 'rec', style: '--c:var(--l1)' }, h('strong', null, 'Estação: ' + (stObj ? stObj.title : '')),
+        h('p', null, 'Progresso da estação: ' + (Q.before || 0) + '% antes, ' + now + '% agora.' + (now >= 80 ? ' Dominada!' : ' Com 80% ela conta como dominada.')),
+        btn('Voltar à estação', function () { ui.open = Q.station; ui.scrollTo = 'sh-' + Q.station; ui.quiz = { phase: 'setup', level: ui.tl, count: 10, topic: '' }; go('trilha'); }, 'small')));
+    }
+    wrap.append(h('div', { class: 'row' },
+      wrong.length ? btn('Refazer só as erradas (bônus de redenção)', function () {
+        var list = shuffle(wrong.map(function (a) { return a.q; })).map(prep);
+        ui.quiz = newRun('normal', Q.level, list, true); render(true); window.scrollTo(0, 0);
+      }, 'primary') : null,
+      btn('Novo quiz', function () { ui.quiz = { phase: 'setup', level: ui.tl, count: 10, topic: '' }; render(true); }),
+      Q.mode === 'placement' ? btn('Ir para a trilha', function () { go('trilha'); }) : null));
+    return wrap;
+  }
+
+  /* ---------- tickets de troubleshooting ---------- */
+  function toolTickets() {
+    var wrap = h('div', { class: 'stack' }, h('p', { class: 'lead small' }, 'Leia a evidência como faria no equipamento: do contador para a hipótese. Só então escolha a causa. Cada ticket traz a correção.'));
+    var list = h('div', { class: 'cards' }), mine = TICKETS.filter(function (t) { return t.lv === ui.tl; });
+    mine.forEach(function (t) {
+      var open = ui.ticket === t.id, solved = !!S.tickets[t.id];
+      var head = h('button', { type: 'button', class: 'acc-h', 'aria-expanded': String(open), onClick: function () { ui.ticket = open ? null : t.id; render(true); } },
+        h('strong', null, t.title), h('span', { class: 'chip l' + t.lv }, LVNAME[t.lv]), solved ? h('span', { class: 'chip done' }, 'Resolvido') : null);
+      var box = h('div', { class: 'acc' }, head);
+      if (open) box.append(ticketBody(t));
+      list.append(box);
+    });
+    wrap.append(list);
+    wrap.append(h('p', { class: 'muted' }, 'Resolvidos em ' + LVNAME[ui.tl] + ': ' + mine.filter(function (t) { return S.tickets[t.id]; }).length + ' de ' + mine.length + '. No total: ' + TICKETS.filter(function (t) { return S.tickets[t.id]; }).length + ' de ' + TICKETS.length + '.'));
+    return wrap;
+  }
+  function ticketBody(t) {
+    if (!ui.ticketOrder[t.id]) ui.ticketOrder[t.id] = shuffle([0, 1, 2, 3]);
+    var order = ui.ticketOrder[t.id], picked = ui.ticketPick[t.id], answered = picked !== undefined;
+    var body = h('div', { class: 'acc-b' }, h('p', null, h('strong', null, 'Sintoma. '), t.symptom), h('pre', { class: 'code', tabindex: '0' }, t.evidence), h('p', { class: 'qprompt', id: 'tq-' + t.id, style: 'font-size:1.05rem' }, t.q));
+    var opts = h('div', { class: 'opts', role: 'group', 'aria-labelledby': 'tq-' + t.id });
+    order.forEach(function (oi, pos) {
+      var cls = 'opt'; if (answered) { if (oi === 0) cls += ' right'; else if (picked === oi) cls += ' wrong'; }
+      opts.append(h('button', { type: 'button', class: cls, disabled: answered, onClick: function () { ui.ticketPick[t.id] = oi; ui.tmsg[t.id] = oi === 0 ? Game.praise(1) : Game.consolation(); if (oi === 0) { var firstSolve = !S.tickets[t.id]; S.tickets[t.id] = true; save(); if (firstSolve) { award(25, 'ticket:' + t.id); sfx('win'); } syncStations(); } else sfx('no'); render(true); } }, h('span', { class: 'k' }, 'ABCD'[pos]), h('span', null, t.opts[oi])));
+    });
+    body.append(opts);
+    if (answered) {
+      body.append(h('div', { class: 'fb ' + (picked === 0 ? 'ok' : 'no'), role: 'status' }, h('strong', null, picked === 0 ? 'Correto.' : 'Não era essa. A causa: ' + t.opts[0]), h('p', { class: 'cons' }, ui.tmsg[t.id] || ''), t.why));
+      body.append(h('div', null, h('p', { class: 'lbl' }, 'Correção'), codeBlock(t.fix)));
+      body.append(h('div', { class: 'row' }, btn('Tentar de novo', function () { delete ui.ticketPick[t.id]; ui.ticketOrder[t.id] = shuffle([0, 1, 2, 3]); render(true); }, 'small')));
+    }
+    return body;
+  }
+
+  /* ========================================================================
+     LABS
+     ======================================================================== */
+  function viewLabs() {
+    var page = h('div', { class: 'page' }, h('h1', { class: 'page-title' }, 'Laboratórios guiados'),
+      h('p', { class: 'lead small' }, 'Cada lab traz topologia, configuração para copiar, verificação com o resultado esperado e um desafio de quebrar e consertar. Rode no Cisco Modeling Labs Free (até 5 nós, sem licença) ou no Packet Tracer, gratuito pela Networking Academy. Ajuste os nomes das interfaces ao seu simulador.'));
+    page.append(h('div', { class: 'row' },
+      h('a', { class: 'btn small', href: RES.cml.u, target: '_blank', rel: 'noopener noreferrer' }, 'Baixar o CML-Free'),
+      h('a', { class: 'btn small', href: RES.netacad.u, target: '_blank', rel: 'noopener noreferrer' }, 'Packet Tracer na NetAcad')));
+    page.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Filtrar por nível' }, [[0, 'Todos'], [1, 'Fundamentos'], [2, 'CCNA'], [3, 'CCNP']].map(function (l) {
+      return h('button', { type: 'button', class: 'seg-btn' + (ui.labLv === l[0] ? ' on' : ''), 'aria-pressed': String(ui.labLv === l[0]), onClick: function () { ui.labLv = l[0]; render(true); } }, l[1]);
+    })));
+    var list = h('div', { class: 'cards' });
+    LABS.filter(function (l) { return !ui.labLv || l.lv === ui.labLv; }).forEach(function (lab, idx) {
+      var open = ui.lab === lab.id, done = !!S.labs[lab.id];
+      var head = h('button', { type: 'button', class: 'acc-h', id: 'lh-' + lab.id, 'aria-expanded': String(open), onClick: function () { ui.lab = open ? null : lab.id; render(true); } },
+        h('strong', null, lab.title), h('span', { class: 'chip l' + lab.lv }, LVNAME[lab.lv]), done ? h('span', { class: 'chip done' }, 'Concluído') : null, h('span', { class: 'sp' }, '~' + lab.mins + ' min'));
+      var box = h('div', { class: 'acc', id: 'lab-' + lab.id }, head);
+      if (open) box.append(labBody(lab));
+      list.append(box);
+    });
+    page.append(list);
+    if (ui.lab) setTimeout(function () { var e = document.getElementById('lab-' + ui.lab); if (e && ui._scrollLab !== ui.lab) { ui._scrollLab = ui.lab; e.scrollIntoView({ block: 'start' }); } }, 0);
+    return page;
+  }
+  function topoFig(lab) {
+    var T = window.TOPOS && window.TOPOS[lab.id], fig;
+    var ascii = h('pre', { class: 'code', tabindex: '0' }, lab.topo);
+    if (!T) return h('div', null, h('p', { class: 'lbl' }, 'Topologia'), ascii);
+    fig = h('figure', { class: 'topofig' },
+      h('p', { class: 'lbl' }, 'Topologia'),
+      h('div', { class: 'topowrap', tabindex: '0', role: 'region', 'aria-label': 'Diagrama da topologia: use as setas para rolar' }, Topo.render(document, T)),
+      h('figcaption', null, T.desc, ' ', h('span', { class: 'muted' }, 'No celular, deslize o diagrama para o lado.')),
+      h('details', null, h('summary', null, 'Versão em texto (ASCII)'), ascii));
+    return fig;
+  }
+  /* pergunta de verificação: acertar marca o laboratório como feito e sobe o progresso da trilha */
+  function labCheck(lab) {
+    var c = lab.check, box = h('div', { class: 'labcheck card stack', id: 'lc-' + lab.id });
+    if (!c) return box;
+    var done = !!S.labs[lab.id], pick = ui.labPick[lab.id];
+    box.append(h('h2', null, 'Verificação do laboratório'));
+    if (done && pick === undefined) {
+      box.append(h('p', { class: 'fb ok', role: 'status' }, h('strong', null, 'Laboratório concluído.'), ' Você já acertou a pergunta de verificação. Pode refazer quando quiser.'));
+      box.append(btn('Ver a pergunta de novo', function () { ui.labPick[lab.id] = null; render(true); }, 'small'));
+      return box;
+    }
+    if (!ui.labOrder[lab.id]) ui.labOrder[lab.id] = shuffle([0, 1, 2, 3]);
+    var answered = pick !== undefined && pick !== null;
+    box.append(h('p', { class: 'muted', style: 'font-size:0.9rem' }, 'Depois de rodar o lab, responda. Acertar marca o laboratório como feito e aumenta o progresso da estação.'));
+    box.append(h('p', { class: 'qprompt', id: 'lq-' + lab.id, style: 'font-size:1.05rem' }, c.q));
+    var opts = h('div', { class: 'opts', role: 'group', 'aria-labelledby': 'lq-' + lab.id });
+    ui.labOrder[lab.id].forEach(function (oi, pos) {
+      var cls = 'opt'; if (answered) { if (oi === 0) cls += ' right'; else if (pick === oi) cls += ' wrong'; }
+      opts.append(h('button', { type: 'button', class: cls, disabled: answered, onClick: function () {
+        ui.labPick[lab.id] = oi;
+        if (oi === 0) { var first = !S.labs[lab.id]; S.labs[lab.id] = true; save(); if (first) { award(40, 'lab:' + lab.id); sfx('win'); } syncStations(); } else sfx('no');
+        render(true); var f = document.getElementById('lc-' + lab.id); if (f) f.scrollIntoView({ block: 'nearest' }); } },
+      h('span', { class: 'k' }, 'ABCD'[pos]), h('span', null, c.opts[oi])));
+    });
+    box.append(opts);
+    if (answered) {
+      box.append(h('div', { class: 'fb ' + (pick === 0 ? 'ok' : 'no'), role: 'status' }, h('strong', null, pick === 0 ? 'Correto. Laboratório concluído.' : 'Ainda não. Resposta: ' + c.opts[0]), h('p', null, c.why)));
+      box.append(h('div', { class: 'row' }, btn('Responder de novo', function () { ui.labPick[lab.id] = null; ui.labOrder[lab.id] = shuffle([0, 1, 2, 3]); render(true); }, 'small')));
+    }
+    return box;
+  }
+  function labBody(lab) {
+    var b = h('div', { class: 'acc-b' },
+      h('p', null, h('strong', null, 'Objetivo. '), lab.goal),
+      h('p', { class: 'muted', style: 'font-size:0.9rem' }, 'Ferramenta: ' + lab.tool + ' · Estação da trilha: ' + lab.stations),
+      topoFig(lab));
+    lab.steps.forEach(function (s, i) {
+      b.append(h('div', { class: 'step' }, h('h2', null, (i + 1) + '. ' + s.h, h('span', null, s.dev)), codeBlock(s.cfg), s.note ? h('p', { class: 'callout' }, s.note) : null));
+    });
+    b.append(h('div', null, h('p', { class: 'lbl' }, 'Verificação'),
+      h('div', { class: 'tbl-wrap', tabindex: '0', role: 'region', 'aria-label': 'Tabela: use as setas para rolar' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Comando ou teste'), h('th', null, 'O que você deve ver'))),
+        h('tbody', null, lab.verify.map(function (v) { return h('tr', null, h('td', { class: 'mono' }, v.cmd), h('td', null, v.expect)); }))))));
+    b.append(h('div', { class: 'callout' }, h('strong', null, 'Desafio: quebre e conserte. '), lab.challenge));
+    b.append(labCheck(lab));
+    return b;
+  }
+
+  /* ========================================================================
+     COMANDOS
+     ======================================================================== */
+  function viewComandos() {
+    var cats = ['Todos'].concat(CMDS.map(function (c) { return c[0]; }).filter(function (v, i, a) { return a.indexOf(v) === i; }));
+    var list = h('div', { class: 'stack', 'aria-live': 'polite' }), count = h('p', { class: 'muted' });
+    var draw = function () {
+      var q = ui.cmdQ.trim().toLowerCase();
+      var items = CMDS.filter(function (c) { return (ui.cmdCat === 'Todos' || c[0] === ui.cmdCat) && (!q || (c[1] + ' ' + c[2]).toLowerCase().indexOf(q) !== -1); });
+      count.textContent = items.length + ' comando' + (items.length === 1 ? '' : 's');
+      list.replaceChildren.apply(list, items.length ? items.map(function (c) { return h('div', { class: 'cmd' }, h('code', null, c[1]), h('p', null, c[2]), copyBtn(c[1])); }) : [h('p', { class: 'muted' }, 'Nada encontrado. Tente outra palavra, como "ospf", "vlan" ou "nat".')]);
+    };
+    var inp = h('input', { id: 'cq', class: 'field', type: 'search', placeholder: 'Buscar: ospf, vlan, nat, mtu…', autocomplete: 'off', value: ui.cmdQ });
+    inp.addEventListener('input', function () { ui.cmdQ = inp.value; draw(); });
+    var chips = h('div', { class: 'chips' });
+    var drawChips = function () {
+      chips.replaceChildren.apply(chips, cats.map(function (c) { return h('button', { type: 'button', class: 'chipbtn', 'aria-pressed': String(ui.cmdCat === c), onClick: function () { ui.cmdCat = c; drawChips(); draw(); } }, c); }));
+    };
+    drawChips(); draw();
+    return h('div', { class: 'page' }, h('h1', { class: 'page-title' }, 'Cartão de comandos'),
+      h('p', { class: 'lead small' }, 'Comandos de IOS e IOS XE para consulta rápida. Os de verificação (show) são seguros. Use debug com cuidado e finalize com undebug all.'),
+      h('div', null, h('label', { class: 'lbl', for: 'cq' }, 'Buscar'), inp), chips, count, list);
+  }
+
+  /* ========================================================================
+     SOBRE
+     ======================================================================== */
+  function viewSobre() {
+    var link = function (r) { return h('li', null, h('a', { href: r.u, target: '_blank', rel: 'noopener noreferrer' }, r.t)); };
+    return h('div', { class: 'page' }, h('div', { class: 'prose' },
+      h('h1', { class: 'page-title' }, 'Sobre a Rota das Redes'),
+      h('p', { class: 'lead' }, 'Um mapa de estudos de redes, gratuito e em português, para quem quer sair do zero e chegar ao nível de especialista sem pagar por isso.'),
+      h('h2', null, 'Quem teve a ideia'),
+      h('p', null, 'A Rota das Redes é uma iniciativa e ideia de ', h('a', { href: AUTHOR.url, target: '_blank', rel: 'noopener noreferrer' }, AUTHOR.name), ', ' + (AUTHOR.role || 'profissional de redes') + '. A motivação é simples: ajudar a comunidade brasileira de redes a estudar de forma efetiva, do iniciante ao avançado, sem pagar por isso.'),
+      h('p', null, 'O projeto foi construído com a ajuda do Claude, da Anthropic. A ideia, a direção e a curadoria do que entra aqui são do Miqueias.'),
+      h('p', null, h('a', { class: 'btn small', href: AUTHOR.url, target: '_blank', rel: 'noopener noreferrer' }, 'Conversar no LinkedIn'), ' ', h('span', { class: 'muted' }, 'Tem um curso, canal ou ferramenta que deveria estar aqui? Sugira por lá.')),
+      h('h2', null, 'Como usar'),
+      h('ol', null, h('li', null, 'Faça o teste de nivelamento (na aba Treinar, em Quiz) para saber por qual linha começar.'),
+        h('li', null, 'Abra a estação, estude pelo curso indicado e use o botão Praticar este tópico. O progresso sobe sozinho: quiz, treino, laboratório e tickets contam, e com 80% a estação está dominada.'),
+        h('li', null, 'Os laboratórios terminam com uma pergunta de verificação. Acertar marca o lab como feito. Reveja os erros do quiz.'),
+        h('li', null, 'Quando uma linha estiver completa, confirme com o quiz do nível e passe para a próxima.')),
+      h('h2', null, 'De onde vêm os tópicos'),
+      h('p', null, 'As linhas 2 e 3 seguem os blocos de exame publicados pela Cisco. Confirme sempre a versão vigente antes de agendar uma prova.'),
+      h('ul', null, link(RES.ccna), link(RES.encor), link(RES.lnet)),
+      h('h2', null, 'Compromissos do projeto'),
+      h('ul', null, h('li', null, 'Gratuito e sem cadastro. O progresso fica só no seu navegador.'),
+        h('li', null, 'Sem "dumps" de prova. As perguntas são originais e servem para treinar raciocínio, não para decorar respostas.'),
+        h('li', null, 'Estimativas de horas e o nivelamento são guias, não promessas de resultado.'),
+        h('li', null, 'A Linha 4 é orientação geral de estudo. O blueprint oficial do laboratório CCIE é a fonte de verdade e muda com o tempo.')),
+      h('h2', null, 'Encontrou um erro?'),
+      h('p', null, 'Redes é uma área em que um detalhe errado vira incidente. Se achar uma imprecisão em pergunta, laboratório ou comando, avise pelo canal onde você encontrou este projeto. Correções são bem-vindas e entram na próxima revisão.'),
+      h('p', { class: 'muted' }, 'Última revisão do conteúdo: 30/11/2026.'),
+      btn('Apagar meu progresso neste navegador', function () {
+        if (!window.__confirmReset) { window.__confirmReset = true; this.textContent = 'Clique de novo para confirmar'; var b = this; setTimeout(function () { window.__confirmReset = false; b.textContent = 'Apagar meu progresso neste navegador'; }, 4000); return; }
+        window.__confirmReset = false; S = blank(); save(); ui.open = null; render(false);
+      }, 'small')));
+  }
+
+  function viewCtx() {
+    return { h: h, btn: btn, copyBtn: copyBtn, codeBlock: codeBlock, pct: pct, go: go, award: award, toast: toast, confetti: confetti, sfx: sfx, save: save,
+      state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, AUTHOR: AUTHOR };
+  }
+  function extView(name) { return function () { var v = window.RR_VIEWS && window.RR_VIEWS[name]; return v ? v(viewCtx()) : h('div', { class: 'page' }, h('p', null, 'Esta seção não carregou. Recarregue a página.')); }; }
+  var VIEWS = { trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, recursos: extView('recursos'), comandos: viewComandos, pcap: extView('pcap'), sobre: viewSobre };
+
+  ui.tab = parseHash();
+  render(false);
+})();
