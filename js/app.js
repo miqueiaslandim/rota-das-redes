@@ -1054,7 +1054,7 @@
   }
 
   function viewCtx() {
-    return { h: h, btn: btn, copyBtn: copyBtn, codeBlock: codeBlock, pct: pct, go: go, award: award, toast: toast, confetti: confetti, sfx: sfx, save: save,
+    return { h: h, btn: btn, copyBtn: copyBtn, copy: doCopy, codeBlock: codeBlock, pct: pct, go: go, award: award, toast: toast, confetti: confetti, sfx: sfx, save: save,
       state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, AUTHOR: AUTHOR, VERSAO: VERSAO };
   }
   function extView(name) { return function () { var v = window.RR_VIEWS && window.RR_VIEWS[name]; return v ? v(viewCtx()) : h('div', { class: 'page' }, h('p', null, 'Esta seção não carregou. Recarregue a página.')); }; }

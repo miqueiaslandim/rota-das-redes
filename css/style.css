@@ -486,6 +486,43 @@ svg.spark text { font: 500 11px var(--font-mono); fill: var(--muted); }
 .metodo-tempo { font-family: var(--mono, monospace); font-size: 3rem; font-weight: 800; letter-spacing: 0.02em; }
 .metodo-semana { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 10px 0 18px; }
 .metodo-semana .card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; }
+/* Método: seletor dos dois métodos e Fixação Ativa com IA */
+.metodo-abas { margin-bottom: 20px; }
+.fx-niveis li b, .fx-ciclo li b { color: var(--ink); }
+.fx-det summary { cursor: pointer; font-weight: 600; }
+.fx-det[open] summary { margin-bottom: 10px; }
+.fx-det .codewrap pre.code { white-space: pre-wrap; max-height: 420px; overflow: auto; }
+.fx-refs ol { gap: 10px; }
+.fx-refs a { overflow-wrap: anywhere; }
+.fx-lema { font-size: 1.15rem; font-weight: 700; border-left: 4px solid var(--focus); padding: 4px 0 4px 12px; }
+.fx-gerador { display: flex; flex-direction: column; gap: 14px; }
+.fx-form { display: flex; flex-direction: column; gap: 14px; }
+.fx-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fx-campo .lbl { margin-bottom: 0; }
+.fx-in { max-width: none; font-family: var(--font-body); font-size: 0.98rem; }
+textarea.fx-in { resize: vertical; }
+.fx-linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.fx-grupo { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; min-width: 0; }
+.fx-grupo legend { font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; padding: 0; }
+.fx-radio { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.fx-radio input { width: 18px; height: 18px; accent-color: var(--brand); }
+.fx-grupo .fx-erro { flex-basis: 100%; }
+.fx-dica { font-size: 0.85rem; color: var(--muted); margin: 0; }
+.fx-erro { font-size: 0.88rem; color: var(--bad); font-weight: 600; margin: 0; }
+[aria-invalid="true"].field { border-color: var(--bad); }
+.fx-status:empty, .fx-avisos:empty { display: none; }
+.fx-status { margin: 0; font-weight: 600; }
+.fx-avisos { display: flex; flex-direction: column; gap: 8px; }
+.fx-saida { display: flex; flex-direction: column; gap: 8px; }
+.fx-saida[hidden] { display: none; }
+.fx-saida { scroll-margin-top: 120px; }
+.fx-prompt { width: 100%; min-height: 280px; padding: 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.45; resize: vertical; }
+.fx-prompt:focus { border-color: var(--ink); outline: none; box-shadow: 0 0 0 3px var(--focus); }
+.fx-ias a { font-weight: 600; }
+@media (max-width: 480px) {
+  .metodo-abas { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .metodo-abas .seg-btn { padding: 8px 6px; font-size: 0.88rem; }
+}
 
 /* ---------- Central de Operações (aba Central) ---------- */
 .page.noc-wide { max-width: 1440px; gap: 18px; }
