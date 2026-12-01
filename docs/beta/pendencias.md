@@ -28,7 +28,8 @@ Nenhum defeito técnico conhecido está bloqueando hoje. Os defeitos achados nes
 
 | Pendência | Como foi resolvida |
 |---|---|
-| Falha intermitente "do Firefox" (`ui2_test.py`) | Causa encontrada: não dependia de navegador. A captura de exemplo pode completar uma estação e render o bônus dela, e o teste exigia XP igual. Teste corrigido para conferir a regra exata e um cenário determinístico, com 15 repetições verdes em cada navegador no CI. |
+| Falha intermitente "do Firefox" (`ui2_test.py`) | Causa encontrada: não dependia de navegador. A captura de exemplo pode completar uma estação e render o bônus dela, e o teste exigia XP igual. Teste corrigido para conferir a regra exata e um cenário determinístico; 25 repetições verdes em cada navegador no CI (15 + 10). |
+| Cronômetro mostrava um segundo a mais às vezes (Firefox, 1 em 5) | Atualização 4 vezes por segundo; 5 repetições verdes por navegador no CI. |
 | Barra de abas no celular escondia a aba atual e não indicava que havia mais abas | A aba atual sempre aparece; a borda esmaece quando há abas escondidas. |
 | Cronômetro do Método zerava ao trocar de aba do site | Contagem pelo relógio do sistema, sobrevive à navegação e ao navegador em segundo plano. |
 | Campos de IPv6 recusavam "endereço/prefixo" | Aceitam a notação comum; mensagens explicam o que fazer. |
@@ -39,6 +40,7 @@ Nenhum defeito técnico conhecido está bloqueando hoje. Os defeitos achados nes
 
 | Pendência | Por que não bloqueia | Quando tratar |
 |---|---|---|
+| Colar várias linhas no terminal, no Firefox | Funciona e é testado no Chromium e no WebKit; no Firefox o teste automático não consegue simular a colagem (aparece como SKIP) | Conferir à mão durante a fase A |
 | Validação dos incidentes em IOS real | Os limites da simulação estão na tela; nada é declarado como validado. Roteiros e guia prontos | Antes da versão 1.0; idealmente durante a fase A |
 | Validação dos 10 laboratórios em simulador | Os laboratórios são roteiros de estudo para o aluno montar no próprio simulador, não simulação do site | Antes da 1.0 |
 | Leitor de tela real (NVDA, VoiceOver) | axe-core sem violações e navegação por teclado testada; falta o teste humano | Recomendável antes da fase B |

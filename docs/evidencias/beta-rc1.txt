@@ -1,0 +1,142 @@
+Versão candidata 0.5.0-rc.1 — evidências de teste
+Gerado em 2026-12-01T12:43Z. Código do site: commit fb2961d (branch claude/evolution). Ambiente local: Node v22.23.5, Python 3.13.18, Playwright/Chromium.
+
+== Testes de lógica (Node), por arquivo
+diag.test.js: 25/25
+expect.test.js: 22/22
+game.test.js: 8/8
+net.test.js: OK — 14 grupos de testes passaram
+noc-consolidacao.test.js: 38/38
+noc.test.js: 34/34
+pcap.test.js: 20 grupos de teste do PCAP passaram.
+progress.test.js: 32/32
+recursos.test.js: 5/5
+roteiros.test.js: 9/9 verificações dos roteiros
+sample.test.js: 9 { queries: 6, responses: 6, nxdomain: 4 }
+sim-engine.test.js: 22/22
+store.test.js: 80/80 verificações de armazenamento
+tcpseq.test.js: 22/22 verificações de sequência TCP
+topo.test.js: 3/3
+
+== Testes de interface, Chromium local (python3 tests/run-ui.py)
+PASS axe3_test.py  (54 s)
+PASS noc2_test.py  (18 s)
+PASS noc_test.py  (12 s)
+PASS persist_test.py  (52 s)
+PASS privacy_test.py  (3 s)
+PASS ui2_test.py  (21 s)
+PASS ui3_test.py  (8 s)
+PASS ui4_test.py  (10 s)
+PASS ui5_test.py  (17 s)
+PASS ui_test.py  (23 s)
+10/10 arquivos de UI passaram
+
+== CI (GitHub Actions) do commit fb2961d — run 46645988305
+Interface (webkit): success
+Interface (chromium): success
+Interface (firefox): success
+Node (dados, logica, PCAP): success
+chromium 10/10 arquivos de UI passaram
+firefox   .. SKIP colar: este navegador não permite evento de colar sintético com dados; conferir a colagem real manualmente
+firefox 10/10 arquivos de UI passaram
+webkit 10/10 arquivos de UI passaram
+https://github.com/miqueiaslandim/rota-das-redes/actions/runs/46645988305
+
+== Repetições no CI (branch temporária claude/diag-ui2-repeticoes)
+-- run 46640059983 (commit 11d5c38, depois da correção do teste ui2): ui2 x15, noc x6, noc2 x6 por navegador
+      6 chromium OK noc2_test.py
+      6 chromium OK noc_test.py
+     15 chromium OK ui2_test.py
+      1 chromium falhas: 0
+      6 firefox OK noc2_test.py
+      6 firefox OK noc_test.py
+     15 firefox OK ui2_test.py
+      1 firefox falhas: 0
+      6 webkit OK noc2_test.py
+      6 webkit OK noc_test.py
+     15 webkit OK ui2_test.py
+      1 webkit falhas: 0
+-- run 46644217244 (commit b140e3c): falhas no Firefox. Cronômetro: corrigido em fb2961d. Colar: o Firefox não entrega dados num evento de colar criado por script; em fb2961d o teste passa a ser pulado (SKIP) nesse navegador e a colagem real no Firefox fica para conferência manual
+      5 firefox FAIL colar: a correção colada vale 
+      5 firefox FAIL colar: a última linha sem quebra fica digitada ('', 'SW-CORE>')
+      5 firefox FAIL colar: cada linha vira um comando (6 linhas executadas) 0
+      1 firefox FAIL ui5_test.py #1
+        detalhe: firefox FAIL 1280 timer corre 24:59 (o cronômetro mostrou um segundo a mais; corrigido em fb2961d com atualização 4 vezes por segundo)
+-- run 46645992630 (commit fb2961d): noc2 x5, ui5 x5, ui2 x10, noc x5, ui x5 por navegador
+      5 chromium OK noc2_test.py
+      5 chromium OK noc_test.py
+     10 chromium OK ui2_test.py
+      5 chromium OK ui5_test.py
+      5 chromium OK ui_test.py
+      1 chromium falhas: 0
+      5 firefox OK noc2_test.py
+      5 firefox OK noc_test.py
+     10 firefox OK ui2_test.py
+      5 firefox OK ui5_test.py
+      5 firefox OK ui_test.py
+      1 firefox falhas: 0
+      5 webkit OK noc2_test.py
+      5 webkit OK noc_test.py
+     10 webkit OK ui2_test.py
+      5 webkit OK ui5_test.py
+      5 webkit OK ui_test.py
+      1 webkit falhas: 0
+      5 firefox SKIP colar: este navegador não permite evento de colar sintético com dados; conferir a colagem real manualmente
+
+== Falha intermitente original (run 46587823327, Firefox, commit 43c2fed): 78/81; as 3 falhas não apareciam no log (só as últimas 30 linhas)
+== Reprodução local no Chromium antes da correção: 1 falha em 12 e 3 falhas em 18 execuções (instrumentadas), sempre as mesmas 3 verificações:
+FAIL exemplo não dá XP
+FAIL upload real +30 XP :: (282, 342)
+FAIL segundo upload não repete XP
+   registro de XP da execução que falhou (o bônus 'Estação dominada: Serviços essenciais' aparece ao analisar a captura de exemplo):
+XPLOG [{"k": "186 XP|", "t": 398, "h": "#treinar"}, {"k": "187 XP|", "t": 487, "h": "#treinar"}, {"k": "212 XP|+25 XP,Medalha: Primeiro chamado", "t": 758, "h": "#treinar"}, {"k": "252 XP|+40 XP,Novo nível: Operador de NOC!,Medalha: Mão na massa", "t": 3380, "h": "#labs"}, {"k": "282 XP|Medalha: Mão na massa,Medalha: Primeira estação,Estação dominada: Serviços essenciais (+30 XP)", "t": 4034, "h": "#pcap"}, {"k": "312 XP|Estação dominada: Serviços essenciais (+30 XP),+30 XP,Medalha: Caçador de pacotes", "t": 4337, "h": "#pcap"}]
+
+== Varredura exploratória (commit b140e3c): 4 tamanhos de tela × 10 endereços; erros de página/console, rolagem lateral, axe
+ok  desktop trilha aba ativa=Trilha   
+ok  desktop treinar aba ativa=Treinar   
+ok  desktop labs aba ativa=Labs   
+ok  desktop noc aba ativa=Central   
+ok  desktop recursos aba ativa=Recursos   
+ok  desktop comandos aba ativa=Comandos   
+ok  desktop pcap aba ativa=PCAP   
+ok  desktop metodo aba ativa=Método   
+ok  desktop sobre aba ativa=Sobre   
+ok  desktop xyz-inexistente aba ativa=Trilha   
+ERROS desktop nenhum
+!!  tablet trilha aba ativa=Trilha  ['BUTTON.tab r=774', 'BUTTON.tab r=858', 'BUTTON.tab r=929'] 
+!!  tablet treinar aba ativa=Treinar  ['BUTTON.tab r=774', 'BUTTON.tab r=858', 'BUTTON.tab r=929'] 
+!!  tablet labs aba ativa=Labs  ['BUTTON.tab r=774', 'BUTTON.tab r=858', 'BUTTON.tab r=929'] 
+!!  tablet noc aba ativa=Central  ['BUTTON.tab r=774', 'BUTTON.tab r=858', 'BUTTON.tab r=929'] 
+!!  tablet recursos aba ativa=Recursos  ['BUTTON.tab r=774', 'BUTTON.tab r=858', 'BUTTON.tab r=929'] 
+!!  tablet comandos aba ativa=Comandos  ['BUTTON.tab r=774', 'BUTTON.tab r=858', 'BUTTON.tab r=929'] 
+!!  tablet pcap aba ativa=PCAP  ['BUTTON.tab r=796', 'BUTTON.tab r=867'] 
+!!  tablet metodo aba ativa=Método  ['BUTTON.tab r=783'] 
+ok  tablet sobre aba ativa=Sobre   
+!!  tablet xyz-inexistente aba ativa=Trilha  ['BUTTON.tab r=774', 'BUTTON.tab r=858', 'BUTTON.tab r=929'] 
+ERROS tablet nenhum
+!!  celular trilha aba ativa=Trilha  ['BUTTON.tab r=463', 'BUTTON.tab r=570', 'BUTTON.tab r=639', 'BUTTON.tab r=723'] 
+!!  celular treinar aba ativa=Treinar  ['BUTTON.tab r=463', 'BUTTON.tab r=570', 'BUTTON.tab r=639', 'BUTTON.tab r=723'] 
+!!  celular labs aba ativa=Labs  ['BUTTON.tab r=463', 'BUTTON.tab r=570', 'BUTTON.tab r=639', 'BUTTON.tab r=723'] 
+!!  celular noc aba ativa=Central  ['BUTTON.tab r=431', 'BUTTON.tab r=538', 'BUTTON.tab r=607', 'BUTTON.tab r=691'] 
+!!  celular recursos aba ativa=Recursos  ['BUTTON.tab r=441', 'BUTTON.tab r=510', 'BUTTON.tab r=594', 'BUTTON.tab r=666'] 
+!!  celular comandos aba ativa=Comandos  ['BUTTON.tab r=403', 'BUTTON.tab r=487', 'BUTTON.tab r=559'] 
+!!  celular pcap aba ativa=PCAP  ['BUTTON.tab r=418', 'BUTTON.tab r=490'] 
+!!  celular metodo aba ativa=Método  ['BUTTON.tab r=406'] 
+ok  celular sobre aba ativa=Sobre   
+!!  celular xyz-inexistente aba ativa=Trilha  ['BUTTON.tab r=463', 'BUTTON.tab r=570', 'BUTTON.tab r=639', 'BUTTON.tab r=723'] 
+ERROS celular nenhum
+!!  celular-pequeno trilha aba ativa=Trilha  ['BUTTON.tab r=366', 'BUTTON.tab r=463', 'BUTTON.tab r=570', 'BUTTON.tab r=639'] 
+!!  celular-pequeno treinar aba ativa=Treinar  ['BUTTON.tab r=366', 'BUTTON.tab r=463', 'BUTTON.tab r=570', 'BUTTON.tab r=639'] 
+!!  celular-pequeno labs aba ativa=Labs  ['BUTTON.tab r=346', 'BUTTON.tab r=443', 'BUTTON.tab r=550', 'BUTTON.tab r=619'] 
+!!  celular-pequeno noc aba ativa=Central  ['BUTTON.tab r=361', 'BUTTON.tab r=468', 'BUTTON.tab r=537', 'BUTTON.tab r=621'] 
+!!  celular-pequeno recursos aba ativa=Recursos  ['BUTTON.tab r=371', 'BUTTON.tab r=440', 'BUTTON.tab r=524', 'BUTTON.tab r=596'] 
+!!  celular-pequeno comandos aba ativa=Comandos  ['BUTTON.tab r=333', 'BUTTON.tab r=417', 'BUTTON.tab r=489'] 
+!!  celular-pequeno pcap aba ativa=PCAP  ['BUTTON.tab r=348', 'BUTTON.tab r=420'] 
+!!  celular-pequeno metodo aba ativa=Método  ['BUTTON.tab r=336'] 
+ok  celular-pequeno sobre aba ativa=Sobre   
+!!  celular-pequeno xyz-inexistente aba ativa=Trilha  ['BUTTON.tab r=366', 'BUTTON.tab r=463', 'BUTTON.tab r=570', 'BUTTON.tab r=639'] 
+ERROS celular-pequeno nenhum
+(itens marcados com !! listam apenas botões da barra de abas, que rola na horizontal por desenho; nenhuma página teve rolagem lateral nem violação do axe)
+
+== Prévia × commit
+Prévia (versão 1796128792-fe08) × commit fb2961d: 26 arquivos do site no commit, 26 idênticos byte a byte (sha256), diferentes: nenhum, só na prévia: nenhum
