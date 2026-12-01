@@ -259,7 +259,7 @@
       /* colar várias linhas (um bloco de configuração, por exemplo) executa linha a linha, como num console real;
          a última linha sem quebra fica digitada esperando Enter */
       input.addEventListener('paste', function (ev) {
-        var cd = ev.clipboardData || W.clipboardData, t = cd && cd.getData('text');
+        var cd = ev.clipboardData || W.clipboardData, t = cd && (cd.getData('text/plain') || cd.getData('text'));
         if (!t || !/[\r\n]/.test(t)) return;
         ev.preventDefault();
         var a = input.selectionStart == null ? input.value.length : input.selectionStart, z = input.selectionEnd == null ? a : input.selectionEnd;

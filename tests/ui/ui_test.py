@@ -109,6 +109,13 @@ with sync_playwright() as p:
     ok("ipv6 abrevia", "2001:db8::ff00:42:8329" in t6)
     ok("ipv6 eui64", "fe80::21a:2bff:fe3c:4d5e" in t6, t6)
     ok("ipv6 prefixo /48", "2001:db8:abcd::/48" in t6 and "65.536" in t6, t6)
+    # notação "endereço/prefixo", como a maioria das pessoas escreve
+    pg.fill("#v6a", "2001:DB8:0:0:0:0:0:1/64")
+    ok("ipv6 aceita endereço com prefixo", "2001:db8::1/64" in pg.inner_text(".grid2"), pg.inner_text(".grid2")[:200])
+    pg.fill("#v6p", "2001:db8:abcd:12::1/56")
+    ok("ipv6 prefixo digitado com /56 ajusta o seletor", pg.input_value("#v6l") == "56" and "2001:db8:abcd::/56" in pg.inner_text(".grid2"), pg.input_value("#v6l"))
+    pg.fill("#v6p", "2001:db8::/40")
+    ok("ipv6 prefixo fora das opções explica o seletor", "vem do seletor" in pg.inner_text(".grid2"))
 
     # quiz
     pg.click("button.seg-btn:has-text('Quiz')")

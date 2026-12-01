@@ -151,14 +151,20 @@ with sync_playwright() as p:
     # ---------- colar um bloco de configuração executa linha a linha ----------
     pg.click('.noc-modes button:has-text("Treino")'); pg.click('.noc-q >> nth=1 >> button:has-text("Atender")'); pg.wait_for_selector('#noc-cmd')
     pg.click('.noc-devs button:has-text("SW-CORE")'); n0 = pg.locator('.term-out .tblock').count()
+    # alguns navegadores não deixam um evento de colar criado por script carregar dados: nesse caso o teste é pulado
+    # e avisado (não conta como aprovado), e a colagem real precisa de conferência manual nesse navegador
+    sint = pg.evaluate("() => { try { const dt = new DataTransfer(); dt.setData('text/plain', 'a\\nb'); const e = new ClipboardEvent('paste', { clipboardData: dt }); return !!(e.clipboardData && e.clipboardData.getData('text/plain') === 'a\\nb'); } catch (x) { return false; } }")
+    if not sint:
+        print('SKIP colar: este navegador não permite evento de colar sintético com dados; conferir a colagem real manualmente')
     pg.evaluate("""() => { const i = document.getElementById('noc-cmd'), dt = new DataTransfer();
       dt.setData('text/plain', 'enable\\nconfigure terminal\\ninterface gi0/2\\n switchport trunk allowed vlan add 20\\n!\\nend\\nshow interfaces trunk');
       i.focus(); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""")
-    blocks = pg.locator('.term-out .tblock').all_inner_texts()[n0:]
-    ok('colar: cada linha vira um comando (6 linhas executadas)', len(blocks) == 6, len(blocks))
-    ok('colar: sem erro e "!" tratado como comentário', not any('% Invalid' in x for x in blocks), blocks)
-    ok('colar: a última linha sem quebra fica digitada', pg.input_value('#noc-cmd') == 'show interfaces trunk' and prompt(pg) == 'SW-CORE#', (pg.input_value('#noc-cmd'), prompt(pg)))
-    pg.press('#noc-cmd', 'Enter'); ok('colar: a correção colada vale', '10,20,30' in last_block(pg).inner_text())
+    if sint:
+        blocks = pg.locator('.term-out .tblock').all_inner_texts()[n0:]
+        ok('colar: cada linha vira um comando (6 linhas executadas)', len(blocks) == 6, len(blocks))
+        ok('colar: sem erro e "!" tratado como comentário', not any('% Invalid' in x for x in blocks), blocks)
+        ok('colar: a última linha sem quebra fica digitada', pg.input_value('#noc-cmd') == 'show interfaces trunk' and prompt(pg) == 'SW-CORE#', (pg.input_value('#noc-cmd'), prompt(pg)))
+        pg.press('#noc-cmd', 'Enter'); ok('colar: a correção colada vale', '10,20,30' in last_block(pg).inner_text())
     pg.click('button:has-text("← Fila de chamados")')
 
     # ---------- apagar progresso apaga atendimentos em andamento ----------

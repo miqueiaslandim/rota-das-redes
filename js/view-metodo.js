@@ -20,7 +20,7 @@
       if (visivel()) TM.ui.aviso.textContent = fimFoco ? 'Foco concluído. Hora da pausa.' : 'Pausa concluída. Volte ao foco.';
       ctx.toast(fimFoco ? 'Bloco de foco concluído. Pausa de 5 minutos.' : 'Pausa concluída. Volte ao foco.');
       desenhar();
-    }, 1000);
+    }, 250); /* 4 vezes por segundo: a virada do segundo aparece na hora, mesmo se o navegador atrasar ou adiantar o intervalo */
   }
   window.RR_VIEWS.metodo = function (ctx) {
     var h = ctx.h;

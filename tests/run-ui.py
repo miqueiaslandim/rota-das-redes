@@ -13,6 +13,9 @@ for p in arqs:
     ruins = [l for l in out.splitlines() if re.match(r"^(FAIL|Traceback)", l)]
     ok = r.returncode == 0 and not ruins
     print(("PASS " if ok else "FAIL ") + p.name + "  (%.0f s)" % (time.time() - t0))
+    # verificações puladas (ex.: o navegador não permite simular algo) ficam visíveis, para conferência manual
+    for l in out.splitlines():
+        if l.startswith("SKIP"): print("  .. " + l)
     if not ok:
         falhas += 1
         # todas as verificações que falharam (antes só as últimas 30 linhas apareciam, e a falha ficava fora delas)
