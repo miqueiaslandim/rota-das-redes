@@ -1,0 +1,19 @@
+Estado do ambiente publicado e do domínio — coleta somente leitura
+Data: 2026-12-02, por volta de 21:55 UTC (job "Diag ambiente", run 46979543072, branch temporária claude/diag-ui2-repeticoes)
+Nada foi alterado em Cloudflare, Registro.br, DNS ou GitHub Pages.
+
+Beta publicada (https://rota-das-redes-beta.pages.dev/)
+- 27 de 27 arquivos idênticos (SHA-256) ao pacote 0.5.0-rc.2 gerado de aaac2e0.
+  index.html comparado pela raiz "/": o Cloudflare Pages responde 308 em /index.html, redirecionando para "/".
+- Cabeçalhos observados: x-robots-tag: noindex; x-content-type-options: nosniff.
+- Não observados: content-security-policy, strict-transport-security. (Ainda não configurados; ver Etapa E.)
+
+Domínio rotadasredes.com.br
+- Delegação no .br (consulta direta a a.dns.br, sem recursão): NS a.auto.dns.br e b.auto.dns.br,
+  isto é, o DNS automático do Registro.br. Os servidores do Cloudflare informados no plano (katja/wells)
+  ainda NÃO aparecem na delegação.
+- DS no .br: nenhum registro. DNSSEC não está ativo na cadeia de confiança.
+- A/AAAA/CNAME de rotadasredes.com.br, www e beta: sem resposta; curl não resolve nenhum dos três nomes.
+Conclusão: o domínio ainda não aponta para o site. HTTPS, DNSSEC, WAF e domínio público NÃO estão validados.
+A troca de servidores DNS no Registro.br pode levar horas para propagar; a verificação deve ser repetida
+depois que o mantenedor concluir a delegação no painel (ação dele, não automatizada aqui).
