@@ -1,0 +1,39 @@
+# TEMPORÁRIO (branch de diagnóstico): só leitura. Confere a beta publicada e o estado público do domínio.
+name: Diag ambiente
+on:
+  push:
+    branches: [claude/diag-ui2-repeticoes]
+permissions:
+  contents: read
+jobs:
+  ambiente:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Beta publicada x pacote do aaac2e0
+        run: |
+          set +e
+          tools/empacotar-beta.sh > /dev/null
+          D=dist/rota-das-redes-beta-0.5.0-rc.2
+          echo "== cabeçalhos da beta"; curl -sSI https://rota-das-redes-beta.pages.dev/ | grep -iE "^(HTTP|x-robots-tag|x-content-type|content-security|strict-transport|server|cf-ray)" 
+          iguais=0; difs=0
+          for f in $(cd $D && find . -type f ! -name _headers | sed 's|^\./||' | sort); do
+            u="https://rota-das-redes-beta.pages.dev/$f"; [ "$f" = index.html ] && u="https://rota-das-redes-beta.pages.dev/"; r=$(curl -sSL --max-time 20 "$u" | sha256sum | cut -c1-64); l=$(sha256sum "$D/$f" | cut -c1-64)
+            if [ "$r" = "$l" ]; then iguais=$((iguais+1)); else difs=$((difs+1)); echo "DIFERE: $f"; fi
+          done
+          echo "beta publicada: $iguais iguais, $difs diferentes (de $((iguais+difs)))"
+          echo "== diferença do index.html publicado (linhas < pacote, > publicado)"
+          curl -sSL https://rota-das-redes-beta.pages.dev/ > /tmp/pub.html; echo "== /index.html responde:"; curl -sSI https://rota-das-redes-beta.pages.dev/index.html | grep -iE "^(HTTP|location)"
+          diff $D/index.html /tmp/pub.html | head -60
+          echo "== scripts no publicado"; grep -o '<script[^>]*>' /tmp/pub.html
+      - name: Domínio (DNS, DNSSEC, HTTPS) — só consultas
+        run: |
+          set +e
+          sudo apt-get -qq install -y dnsutils > /dev/null 2>&1
+          for q in "NS rotadasredes.com.br" "SOA rotadasredes.com.br" "DS rotadasredes.com.br" "DNSKEY rotadasredes.com.br" "A rotadasredes.com.br" "AAAA rotadasredes.com.br" "CNAME www.rotadasredes.com.br" "A www.rotadasredes.com.br" "CNAME beta.rotadasredes.com.br" "CAA rotadasredes.com.br"; do
+            echo "== dig $q"; dig +short $q @1.1.1.1; done
+          echo "== delegação no .br (a.dns.br)"; dig +norec NS rotadasredes.com.br @a.dns.br | grep -E "IN\s+NS|status"
+          echo "== DS no .br"; dig +norec DS rotadasredes.com.br @a.dns.br | grep -E "IN\s+DS|status"
+          echo "== validação DNSSEC (resolvedor 1.1.1.1, flag ad)"; dig +dnssec A rotadasredes.com.br @1.1.1.1 | grep -E "flags:|status"
+          for u in https://rotadasredes.com.br/ http://rotadasredes.com.br/ https://www.rotadasredes.com.br/ https://beta.rotadasredes.com.br/; do
+            echo "== $u"; curl -sSI --max-time 15 "$u" 2>&1 | grep -iE "^(HTTP|location|strict-transport|x-robots|server)|curl:" ; done
