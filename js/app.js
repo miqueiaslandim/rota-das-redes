@@ -2,7 +2,27 @@
 (function () {
   'use strict';
 
-  var TABS = [['trilha', 'Trilha'], ['treinar', 'Treinar'], ['labs', 'Labs'], ['noc', 'Central'], ['recursos', 'Recursos'], ['comandos', 'Comandos'], ['pcap', 'PCAP'], ['metodo', 'Método'], ['sobre', 'Sobre']];
+  /* menu principal agrupado (0.6). Cada grupo: [id, rótulo, telas]. As rotas antigas (#treinar, #labs, #noc, #comandos,
+     #pcap, #metodo, #sobre, #trilha) continuam abrindo as mesmas telas; o grupo só decide qual botão fica marcado. */
+  var NAV = [['inicio', 'Início', ['inicio']], ['trilha', 'Trilhas', ['trilha']], ['pratica', 'Prática', ['treinar', 'labs', 'noc']],
+    ['ferramentas', 'Ferramentas', ['ferramentas', 'comandos', 'pcap']], ['recursos', 'Recursos', ['recursos']], ['metodo', 'Métodos', ['metodo']],
+    ['progresso', 'Progresso', ['progresso']], ['sobre', 'Sobre', ['sobre']]];
+  var SUBNAV = { treinar: 'Quiz e treino', labs: 'Laboratórios', noc: 'Central de Operações', ferramentas: 'Calculadoras', comandos: 'Comandos', pcap: 'Analisador PCAP', progresso: 'Meu progresso', conquistas: 'Conquistas' };
+  /* trilhas independentes: rota #trilha/<slug> → linha de conteúdo */
+  var TRACKS = [
+    { slug: 'fundamentos', line: 'L1', nome: 'Fundamentos de Redes', cert: 'Base para qualquer certificação', cobertura: 'disponivel',
+      notaCobertura: 'Conteúdo de base completo nesta trilha: oito estações com quiz, treino de subnetting e laboratórios.' },
+    { slug: 'ccna', line: 'L2', nome: 'CCNA', cert: 'Cisco CCNA (exame 200-301)', cobertura: 'disponivel',
+      notaCobertura: 'Conteúdo de apoio organizado pelos tópicos oficiais publicados pela Cisco. Não substitui o blueprint: confira sempre a versão vigente.' },
+    { slug: 'ccnp', line: 'L3', nome: 'CCNP Enterprise', cert: 'Cisco CCNP Enterprise: exame núcleo ENCOR (350-401) e um exame de concentração',
+      cobertura: 'parcial', notaCobertura: 'O ENCOR (núcleo) está coberto pelas estações desta trilha. Os exames de concentração, como o ENARSI (300-410), ainda não têm conteúdo próprio aqui: estão planejados.',
+      planejado: [['ENARSI 300-410', 'Concentração de roteamento avançado e serviços. Ainda não coberta pela plataforma; alguns temas aparecem no ENCOR e na Central de Operações.']] },
+    { slug: 'ccie', line: 'L4', nome: 'CCIE Enterprise Infrastructure', cert: 'Cisco CCIE Enterprise Infrastructure: exame de qualificação e laboratório prático',
+      cobertura: 'parcial', notaCobertura: 'Orientação de estudo, quiz avançado e referências oficiais. A plataforma não reproduz o laboratório da prova nem cobre todo o blueprint.' }
+  ];
+  function trackOf(slug) { return TRACKS.filter(function (t) { return t.slug === slug; })[0] || null; }
+  function trackOfLine(id) { return TRACKS.filter(function (t) { return t.line === id; })[0] || null; }
+  function trackRouteOfStation(stId) { var l = LINES.filter(function (x) { return x.stations.some(function (s) { return s.id === stId; }); })[0], t = l && trackOfLine(l.id); return t ? 'trilha/' + t.slug : 'trilha'; }
   var SUBS = [['subnet', 'Subnetting'], ['calc', 'Calculadora'], ['vlsm', 'VLSM'], ['ipv6', 'IPv6'], ['quiz', 'Quiz'], ['tickets', 'Tickets']];
   var LVNAME = { 1: 'Fundamentos', 2: 'CCNA', 3: 'CCNP', 4: 'CCIE' };
   var LVINFO = { 1: 'Para quem está começando: o que é rede, endereços, switch, roteador e o básico do dia a dia.',
@@ -145,7 +165,7 @@
   function renderXp() {
     var box = document.getElementById('xp'); if (!box) return;
     var rk = Game.rank(S.gm.xp), g = S.gm;
-    var b = h('button', { type: 'button', class: 'xp-in', 'aria-label': 'Nível ' + rk.level + ', ' + rk.name + ', ' + g.xp + ' XP. Abrir conquistas', onClick: function () { ui.scrollTo = 'conq'; go('trilha'); } },
+    var b = h('button', { type: 'button', class: 'xp-in', 'aria-label': 'Nível ' + rk.level + ', ' + rk.name + ', ' + g.xp + ' XP. Abrir meu progresso', onClick: function () { ui.scrollTo = 'conq'; go('progresso'); } },
       h('span', { class: 'xp-lv' }, 'Nv ' + rk.level), h('span', { class: 'xp-name' }, rk.name),
       h('span', { class: 'xp-bar' }, h('i', { style: 'width:' + rk.pct + '%' })),
       h('span', { class: 'xp-n' }, g.xp + ' XP'),
@@ -202,7 +222,7 @@
 
   /* ---------- estado de interface ---------- */
   var ui = {
-    tab: 'trilha', sub: 'subnet', tl: 1, open: null, lab: null, labLv: 0, cmdQ: '', cmdCat: 'Todos',
+    tab: 'inicio', arg: '', lastIn: {}, ftool: 'calc', sub: 'subnet', tl: 1, open: null, lab: null, labLv: 0, cmdQ: '', cmdCat: 'Todos',
     trainer: { level: 1, q: null, done: false, ok: null, val: '' },
     calcVal: '192.168.10.130/26', calcSplit: 0,
     vlsm: { base: '10.20.0.0/22', rows: [{ name: 'Usuários', hosts: 250 }, { name: 'Servidores', hosts: 120 }, { name: 'Wi-Fi convidados', hosts: 60 }, { name: 'Link WAN A', hosts: 2 }, { name: 'Link WAN B', hosts: 2 }] },
@@ -212,23 +232,42 @@
   };
 
   /* ---------- navegação ---------- */
-  function parseHash() {
-    var k = (location.hash || '').replace('#', '');
-    return TABS.some(function (t) { return t[0] === k; }) ? k : 'trilha';
+  /* rota = #tela ou #tela/argumento. Só letras minúsculas, dígitos e hífen; qualquer outra coisa cai no Início.
+     O argumento nunca vai para o DOM como HTML e só é usado como chave de busca em listas fixas. */
+  var ROUTE_RE = /^([a-z]{2,20})(?:\/([a-z0-9-]{1,40}))?$/;
+  function parseRoute() {
+    var k = (location.hash || '').replace(/^#/, '');
+    try { k = decodeURIComponent(k); } catch (e) { k = ''; }
+    var m = ROUTE_RE.exec(k.toLowerCase());
+    if (!m || !Object.prototype.hasOwnProperty.call(VIEWS, m[1])) return { tab: 'inicio', arg: '' };
+    return { tab: m[1], arg: m[2] || '' };
   }
-  function go(tab, sub) {
+  function parseHash() { return parseRoute().tab; }
+  function go(route, sub) {
     if (sub) ui.sub = sub;
-    if (parseHash() === tab && location.hash) { render(true); }
-    else { location.hash = '#' + tab; }
+    if ((location.hash || '').replace(/^#/, '') === route) { render(true); }
+    else { location.hash = '#' + route; }
   }
-  window.addEventListener('hashchange', function () { ui.tab = parseHash(); render(false); });
+  /* última atividade: só a rota (ex.: "noc", "trilha/ccna") e a hora, para o botão Continuar do Início. Nada pessoal. */
+  var LAST_KEY = 'rota-das-redes:ultima';
+  function lastActivity() {
+    try { var o = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); if (o && typeof o.r === 'string' && ROUTE_RE.test(o.r) && typeof o.t === 'number' && isFinite(o.t)) return o; } catch (e) { /* sem armazenamento */ }
+    return null;
+  }
+  function noteActivity() {
+    if (ui.tab === 'inicio' || ui.tab === 'sobre') return;
+    try { localStorage.setItem(LAST_KEY, JSON.stringify({ r: ui.tab + (ui.arg ? '/' + ui.arg : ''), t: Date.now() })); } catch (e) { /* sem armazenamento: o Início só não mostra Continuar */ }
+  }
+  window.addEventListener('hashchange', function () { var r = parseRoute(); ui.tab = r.tab; ui.arg = r.arg; noteActivity(); render(false); });
   /* a página é montada pelo script: ao recarregar, começa do topo (a rolagem antiga caía no meio de outro conteúdo) */
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* navegador antigo */ }
 
+  function groupOf(tab) { return NAV.filter(function (g) { return g[2].indexOf(tab) >= 0; })[0] || NAV[0]; }
   function renderNav() {
-    var nav = $('#tabs');
-    nav.replaceChildren.apply(nav, TABS.map(function (t) {
-      return h('button', { type: 'button', class: 'tab', 'aria-current': ui.tab === t[0] ? 'page' : null, onClick: function () { go(t[0]); } }, t[1]);
+    var nav = $('#tabs'), cg = groupOf(ui.tab);
+    ui.lastIn[cg[0]] = ui.tab;
+    nav.replaceChildren.apply(nav, NAV.map(function (g) {
+      return h('button', { type: 'button', class: 'tab', 'aria-current': g === cg ? 'page' : null, onClick: function () { go(ui.lastIn[g[0]] || g[2][0]); } }, g[1]);
     }));
     /* em telas estreitas a barra de abas rola na horizontal: mostra a aba atual e indica que há mais abas (borda esmaecida) */
     var cur = nav.querySelector('[aria-current]');
@@ -251,6 +290,10 @@
         h('p', null, 'Algo deu errado ao montar esta aba. Seu progresso não foi apagado. Você pode recarregar a página ou abrir outra aba.'),
         h('p', { class: 'muted' }, String(err && err.message || err)), btn('Recarregar', function () { location.reload(); }, 'primary')));
     }
+    var grp = groupOf(ui.tab);
+    if (grp[2].length > 1) view.prepend(h('nav', { class: 'subnav', 'aria-label': grp[1] }, grp[2].map(function (t) {
+      return h('a', { href: '#' + t, class: 'subtab', 'aria-current': ui.tab === t ? 'page' : null }, SUBNAV[t]);
+    })));
     $('#app').replaceChildren(view);
     renderNav(); renderXp(); betaTag();
     if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
@@ -260,7 +303,76 @@
   /* ========================================================================
      TRILHA
      ======================================================================== */
+  /* ========================================================================
+     INÍCIO: responde "por onde começar?" sem despejar tudo de uma vez
+     ======================================================================== */
+  function anyProgress() { return S.gm.xp > 0 || Object.keys(S.qh || {}).length > 0 || Object.keys(S.labs || {}).length > 0 || Object.keys(S.noc || {}).length > 0; }
+  function nextStationOf(line) { return line.stations.filter(function (st) { return !stationDone(st); })[0] || null; }
+  /* trilha principal: a que tem mais progresso; sem progresso, nenhuma */
+  function mainTrack() {
+    var best = null, bp = 0;
+    LINES.forEach(function (l) { var lp = Progress.line(S, l, QUIZ); if (lp.pct > bp) { bp = lp.pct; best = l; } });
+    return best;
+  }
+  function routeLabel(r) {
+    var parts = r.split('/'), t = parts[0], a = parts[1];
+    if (t === 'trilha' && a && trackOf(a)) return 'Trilha ' + trackOf(a).nome;
+    var g = groupOf(t); return SUBNAV[t] || (g && g[1]) || 'Rota das Redes';
+  }
+  function viewInicio() {
+    var page = h('div', { class: 'page home' });
+    var last = lastActivity(), main = mainTrack(), nxt = main ? nextStationOf(main) : null, cont = anyProgress() && (last || nxt);
+    /* lado direito do topo: quem já começou vê "continue de onde parou"; quem chega agora vê um guia de escolha */
+    var side = cont ? h('section', { class: 'card home-continue', 'aria-labelledby': 'h-cont' },
+        h('h2', { id: 'h-cont', class: 'h-sm' }, 'Continue de onde parou'),
+        last ? h('p', null, h('b', null, 'Última atividade: '), routeLabel(last.r), ' ', h('a', { class: 'btn small', href: '#' + last.r }, 'Continuar')) : null,
+        nxt ? h('p', null, h('b', null, 'Próxima atividade sugerida: '), nxt.title + ' (' + trackOfLine(main.id).nome + ') ',
+          btn('Abrir estação', function () { ui.open = nxt.id; ui.scrollTo = 'sh-' + nxt.id; go(trackRouteOfStation(nxt.id)); }, 'small primary')) : null,
+        h('p', { class: 'muted small' }, h('a', { href: '#progresso' }, 'Ver meu progresso completo')))
+      : h('section', { class: 'card home-start', 'aria-labelledby': 'h-start' },
+        h('h2', { id: 'h-start', class: 'h-sm' }, 'Por onde começar?'),
+        h('ul', { class: 'home-guide' },
+          h('li', null, h('span', null, 'Nunca estudou redes?'), h('a', { href: '#trilha/fundamentos' }, 'Fundamentos de Redes')),
+          h('li', null, h('span', null, 'Estudando para o CCNA?'), h('a', { href: '#trilha/ccna' }, 'CCNA')),
+          h('li', null, h('span', null, 'Já tem CCNA ou experiência equivalente?'), h('a', { href: '#trilha/ccnp' }, 'CCNP Enterprise')),
+          h('li', null, h('span', null, 'Mirando o nível especialista?'), h('a', { href: '#trilha/ccie' }, 'CCIE Enterprise Infrastructure'))),
+        h('p', { class: 'muted small' }, 'Na dúvida, o teste de nivelamento sugere um ponto de partida.'));
+    page.append(h('section', { class: 'hero' },
+      h('div', null,
+        h('p', { class: 'eyebrow' }, 'Gratuito · em português · sem cadastro'),
+        h('h1', null, 'Estude redes no seu ritmo.'),
+        h('p', { class: 'lead' }, 'Quatro trilhas independentes, dos fundamentos ao nível especialista, com treino de subnetting, quiz, laboratórios com diagramas, tickets de troubleshooting e uma Central de Operações para atender incidentes numa rede simulada. Seu progresso fica salvo neste navegador.'),
+        h('p', { class: 'byline' }, 'Uma iniciativa e ideia de ', h('a', { href: AUTHOR.url, target: '_blank', rel: 'noopener noreferrer' }, AUTHOR.name), ', profissional de redes, para ajudar a comunidade brasileira a crescer.'),
+        h('div', { class: 'row cta' }, btn('Fazer o teste de nivelamento', startPlacement, 'primary'), btn('Treinar subnetting', function () { go('treinar', 'subnet'); }))),
+      side));
+    page.append(h('section', { 'aria-labelledby': 'h-trilhas' },
+      h('h2', { id: 'h-trilhas', class: 'h-sm' }, 'Escolha sua trilha'),
+      h('div', { class: 'home-tracks' }, TRACKS.map(function (t) {
+        var l = LINES.filter(function (x) { return x.id === t.line; })[0], lp = Progress.line(S, l, QUIZ);
+        var a = h('a', { class: 'home-track', href: '#trilha/' + t.slug },
+          h('span', { class: 'ht-badge', 'aria-hidden': 'true' }, l.id.slice(1)),
+          h('span', { class: 'ht-name' }, t.nome), h('span', { class: 'ht-who' }, l.short + ' · ' + l.tagline),
+          h('span', { class: 'ht-meta' }, lp.pct + '% · ' + lp.done + '/' + lp.total + ' estações' + (t.cobertura === 'parcial' ? ' · cobertura parcial' : '')));
+        a.style.setProperty('--c', l.color);
+        return a;
+      }))));
+    page.append(h('section', { 'aria-labelledby': 'h-atalhos' },
+      h('h2', { id: 'h-atalhos', class: 'h-sm' }, 'Atalhos'),
+      h('ul', { class: 'home-links' },
+        h('li', null, h('a', { href: '#noc' }, h('b', null, 'Central de Operações'), h('span', null, 'Atenda incidentes numa rede simulada.'))),
+        h('li', null, h('a', { href: '#metodo' }, h('b', null, 'Métodos de estudo'), h('span', null, 'Bundinha na Cadeira e Fixação Ativa com IA.'))),
+        h('li', null, h('a', { href: '#ferramentas' }, h('b', null, 'Ferramentas'), h('span', null, 'Calculadoras IPv4, VLSM e IPv6, comandos e PCAP.'))),
+        h('li', null, h('a', { href: '#progresso' }, h('b', null, 'Meu progresso'), h('span', null, 'Nível, medalhas, trilhas e backup.'))))));
+    var sn = storeNotice(); if (sn) page.append(sn);
+    return page;
+  }
+
+  /* ========================================================================
+     TRILHAS: visão geral (#trilha) e uma página por trilha (#trilha/<slug>)
+     ======================================================================== */
   function viewTrilha() {
+    var t = trackOf(ui.arg);
+    if (t) return trackPage(t);
     var all = allStations();
     var done = all.filter(stationDone).length;
     var page = h('div', { class: 'page' });
@@ -271,33 +383,75 @@
       h('div', { class: 'prog-big' }, h('strong', null, overall + '%'), h('span', { class: 'muted' }, 'do caminho · ' + done + '/' + all.length + ' estações dominadas')),
       h('div', { class: 'bar big', role: 'progressbar', 'aria-label': 'Progresso total', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(overall) }, h('i', { style: 'width:' + overall + '%' })),
       LINES.map(function (l) {
-        var lp = Progress.line(S, l, QUIZ), b = h('div', { class: 'bar' }, h('i', { style: 'width:' + lp.pct + '%' }));
-        var row = h('button', { type: 'button', class: 'prog-line', onClick: function () { var el = document.getElementById('line-' + l.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
-          h('span', null, 'Linha ' + l.id.slice(1) + ' · ' + l.name), h('span', { class: 'n' }, lp.pct + '%'), b);
+        var lp = Progress.line(S, l, QUIZ), b = h('div', { class: 'bar' }, h('i', { style: 'width:' + lp.pct + '%' })), tr = trackOfLine(l.id);
+        var row = h('a', { class: 'prog-line', href: '#trilha/' + tr.slug },
+          h('span', null, tr.nome), h('span', { class: 'n' }, lp.pct + '%'), b);
         row.style.setProperty('--c', l.color);
         return row;
       }),
-      nextSt ? h('p', { class: 'nextup' }, h('b', null, 'Próximo passo: '), nextSt.title, ' ', btn('Abrir', function () { ui.open = nextSt.id; ui.scrollTo = 'sh-' + nextSt.id; render(true); }, 'small')) : h('p', { class: 'nextup' }, h('b', null, 'Você dominou todas as estações.'), ' Revise pelo quiz e pelos tickets.'),
+      nextSt ? h('p', { class: 'nextup' }, h('b', null, 'Próximo passo: '), nextSt.title, ' ', btn('Abrir', function () { ui.open = nextSt.id; ui.scrollTo = 'sh-' + nextSt.id; go(trackRouteOfStation(nextSt.id)); }, 'small primary')) : null,
       storeNotice()
     );
-
     page.append(h('section', { class: 'hero' },
       h('div', null,
-        h('p', { class: 'eyebrow' }, 'Gratuito · em português · sem cadastro'),
-        h('h1', null, 'Estude redes no seu ritmo.'),
-        h('p', { class: 'lead' }, 'Uma trilha gratuita em quatro linhas, dos fundamentos ao nível especialista: fundamentos, CCNA, ENCOR e CCIE. Com treino de subnetting, quiz com recompensas, laboratórios com diagramas, tickets de troubleshooting, uma Central de Operações para atender incidentes numa rede simulada (beta), cursos gratuitos e um analisador de capturas. Seu progresso fica salvo neste navegador.'),
-        h('p', { class: 'byline' }, 'Uma iniciativa e ideia de ', h('a', { href: AUTHOR.url, target: '_blank', rel: 'noopener noreferrer' }, AUTHOR.name), ', profissional de redes, para ajudar a comunidade brasileira a crescer.'),
+        h('p', { class: 'eyebrow' }, 'Quatro trilhas independentes'),
+        h('h1', null, 'Trilhas de estudo.'),
+        h('p', { class: 'lead' }, 'Dos fundamentos ao nível especialista, cada trilha com seus objetivos, estações, quiz, laboratórios e recursos. Um mesmo conteúdo pode servir a mais de uma trilha: o progresso conta uma vez só.'),
         h('div', { class: 'row cta' }, btn('Fazer o teste de nivelamento', startPlacement, 'primary'), btn('Treinar subnetting', function () { go('treinar', 'subnet'); }))
       ), prog_));
-
-    var st = h('section', { class: 'status', 'aria-label': 'Situação das provas' },
+    page.append(h('div', { class: 'tracks' }, TRACKS.map(function (tr) {
+      var l = LINES.filter(function (x) { return x.id === tr.line; })[0], lp = Progress.line(S, l, QUIZ);
+      var c = h('a', { class: 'track-card', href: '#trilha/' + tr.slug },
+        h('span', { class: 'badge', 'aria-hidden': 'true' }, l.id.slice(1)),
+        h('span', { class: 'tc-body' }, h('b', null, tr.nome), h('span', { class: 'muted' }, tr.cert), h('span', null, l.tagline),
+          h('span', { class: 'tc-meta' }, lp.pct + '% · ' + lp.done + '/' + lp.total + ' estações dominadas · ' + (tr.cobertura === 'parcial' ? 'cobertura parcial' : 'disponível'))));
+      c.style.setProperty('--c', l.color);
+      return c;
+    })));
+    page.append(h('section', { class: 'status', 'aria-label': 'Situação das provas' },
       statusItem('var(--l2)', 'CCNA 200-301', 'A versão 1.1 segue vigente. A v2.0 estreia em 03/02/2027, com tópicos publicados em 20/05/2026.'),
       statusItem('var(--l3)', 'ENCOR 350-401', 'A versão 1.2 vale desde 19/03/2026: sem wireless, com Automação e IA como sexto domínio.'),
-      statusItem('var(--l1)', 'Como usar', 'Estude pelo curso indicado em cada estação. A barra sobe sozinha conforme você acerta quiz, treino, laboratório e tickets. Com 80% a estação conta como dominada.'));
-    page.append(st);
-    page.append(conquistas());
-
-    LINES.forEach(function (l) { page.append(lineSection(l)); });
+      statusItem('var(--l1)', 'Como usar', 'Estude pelo curso indicado em cada estação. A barra sobe sozinha conforme você acerta quiz, treino, laboratório e tickets. Com 80% a estação conta como dominada.')));
+    return page;
+  }
+  function trackPage(t) {
+    var l = LINES.filter(function (x) { return x.id === t.line; })[0], lv = { L1: 1, L2: 2, L3: 3, L4: 4 }[l.id];
+    var lp = Progress.line(S, l, QUIZ), nxt = nextStationOf(l);
+    var qs = QUIZ.filter(function (q) { return q.lv === lv; }), qok = qs.filter(function (q) { return S.qh[q.id] === 1; }).length;
+    var labIds = []; l.stations.forEach(function (st) { (st.labs || []).forEach(function (id) { if (labIds.indexOf(id) < 0) labIds.push(id); }); });
+    var labs = labIds.map(function (id) { return LABS.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
+    var resKeys = []; l.stations.forEach(function (st) { (st.res || []).forEach(function (k) { if (RES[k] && resKeys.indexOf(k) < 0) resKeys.push(k); }); });
+    var page = h('div', { class: 'page track' });
+    var head = h('header', { class: 'track-head' },
+      h('a', { class: 'muted small', href: '#trilha' }, '← Todas as trilhas'),
+      h('p', { class: 'eyebrow' }, l.short + ' · ' + t.cert),
+      h('h1', { class: 'page-title' }, t.nome),
+      h('p', { class: 'lead' }, l.tagline));
+    head.style.setProperty('--c', l.color);
+    page.append(head);
+    page.append(h('div', { class: 'track-grid' },
+      h('section', { class: 'card', 'aria-labelledby': 'tk-sobre' },
+        h('h2', { id: 'tk-sobre', class: 'h-sm' }, 'Para quem é'), h('p', null, l.who),
+        h('h3', { class: 'h-xs' }, 'Antes de começar'), h('p', null, l.note),
+        h('h3', { class: 'h-xs' }, 'Cobertura'), h('p', null, h('span', { class: 'tagc ' + (t.cobertura === 'parcial' ? 'warn' : 'good') }, t.cobertura === 'parcial' ? 'Parcial' : 'Disponível'), ' ', t.notaCobertura),
+        (t.planejado || []).map(function (x) { return h('p', null, h('span', { class: 'tagc' }, 'Planejado'), ' ', h('b', null, x[0] + ': '), x[1]); }),
+        h('p', { class: 'muted small' }, 'Material de apoio independente, sem vínculo com a Cisco.')),
+      h('section', { class: 'card', 'aria-labelledby': 'tk-prog' },
+        h('h2', { id: 'tk-prog', class: 'h-sm' }, 'Seu progresso nesta trilha'),
+        h('div', { class: 'prog-big' }, h('strong', null, lp.pct + '%'), h('span', { class: 'muted' }, lp.done + '/' + lp.total + ' estações dominadas')),
+        h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Progresso da trilha ' + t.nome, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(lp.pct) }, h('i', { style: 'width:' + lp.pct + '%' })),
+        h('p', null, h('b', null, 'Quiz do nível: '), qok + ' de ' + qs.length + ' perguntas acertadas ao menos uma vez. ',
+          btn('Fazer quiz do nível', function () { ui.tl = lv; ui.sub = 'quiz'; ui.quiz = { phase: 'setup', level: lv, count: 10, topic: '' }; go('treinar', 'quiz'); }, 'small')),
+        nxt ? h('p', { class: 'nextup' }, h('b', null, 'Próxima atividade: '), nxt.title, ' ', btn('Abrir', function () { ui.open = nxt.id; ui.scrollTo = 'sh-' + nxt.id; render(true); }, 'small primary'))
+          : h('p', { class: 'nextup' }, h('b', null, 'Todas as estações dominadas.'), ' Confirme com o quiz do nível e siga para a próxima trilha.'))));
+    var sec = lineSection(l); page.append(sec);
+    if (labs.length) page.append(h('section', { class: 'track-more', 'aria-labelledby': 'tk-labs' },
+      h('h2', { id: 'tk-labs', class: 'h-sm' }, 'Laboratórios desta trilha'),
+      h('ul', { class: 'links' }, labs.map(function (lab) { return h('li', null, h('a', { href: '#labs', onClick: function (e) { e.preventDefault(); ui.lab = lab.id; ui._scrollLab = null; ui.labLv = 0; go('labs'); } }, lab.title), h('span', { class: 'muted' }, ' · ' + (S.labs[lab.id] ? 'feito' : 'a fazer'))); }))));
+    if (resKeys.length) page.append(h('section', { class: 'track-more', 'aria-labelledby': 'tk-res' },
+      h('h2', { id: 'tk-res', class: 'h-sm' }, 'Referências desta trilha'),
+      h('ul', { class: 'links' }, resKeys.map(function (k) { return h('li', null, extLink(RES[k])); })),
+      h('p', { class: 'muted small' }, 'Cursos gratuitos organizados por nível estão em ', h('a', { href: '#recursos' }, 'Recursos'), '.')));
     return page;
   }
   function statusItem(color, title, text) { var d = h('div', null, h('b', null, title), text); d.style.setProperty('--c', color); return d; }
@@ -782,7 +936,7 @@
       var stObj = allStations().filter(function (x) { return x.id === Q.station; })[0], now = stObj ? prog(stObj).pct : 0;
       wrap.append(h('div', { class: 'rec', style: '--c:var(--l1)' }, h('strong', null, 'Estação: ' + (stObj ? stObj.title : '')),
         h('p', null, 'Progresso da estação: ' + (Q.before || 0) + '% antes, ' + now + '% agora.' + (now >= 80 ? ' Dominada!' : ' Com 80% ela conta como dominada.')),
-        btn('Voltar à estação', function () { ui.open = Q.station; ui.scrollTo = 'sh-' + Q.station; ui.quiz = { phase: 'setup', level: ui.tl, count: 10, topic: '' }; go('trilha'); }, 'small')));
+        btn('Voltar à estação', function () { ui.open = Q.station; ui.scrollTo = 'sh-' + Q.station; ui.quiz = { phase: 'setup', level: ui.tl, count: 10, topic: '' }; go(trackRouteOfStation(Q.station)); }, 'small')));
     }
     wrap.append(h('div', { class: 'row' },
       wrong.length ? btn('Refazer só as erradas (bônus de redenção)', function () {
@@ -1012,7 +1166,7 @@
     var issue = REPO + '/issues/new?title=' + encodeURIComponent('[Beta] ') + '&body=' + encodeURIComponent(corpo);
     return h('section', { class: 'card beta-box', id: 'beta', 'aria-labelledby': 'beta-h' },
       h('h2', { id: 'beta-h' }, 'Versão beta ' + VERSAO),
-      h('p', null, 'Esta é uma versão de teste, aberta à comunidade antes de virar a versão oficial. Pode ter erros. O endereço da beta é separado do site oficial: o progresso de um não aparece no outro (para levar, use Baixar e Restaurar em "Meu progresso", abaixo).'),
+      h('p', null, 'Esta é uma versão de teste, aberta à comunidade antes de virar a versão oficial. Pode ter erros. O endereço da beta é separado do site oficial: o progresso de um não aparece no outro (para levar, use Baixar e Restaurar em ', h('a', { href: '#progresso' }, 'Meu progresso'), ').'),
       h('p', null, 'Sua opinião ajuda a decidir o que fica e o que muda.' + (FORMULARIO_BETA ? ' O formulário tem 8 perguntas, leva uns 3 minutos e não pede identificação.' : '')),
       h('p', { class: 'beta-actions' },
         FORMULARIO_BETA ? h('a', { class: 'btn primary', href: FORMULARIO_BETA, target: '_blank', rel: 'noopener noreferrer' }, 'Dar minha opinião') : null,
@@ -1038,8 +1192,15 @@
       h('h2', null, 'De onde vêm os tópicos'),
       h('p', null, 'As linhas 2 e 3 seguem os blocos de exame publicados pela Cisco. Confirme sempre a versão vigente antes de agendar uma prova.'),
       h('ul', null, link(RES.ccna), link(RES.encor), link(RES.lnet)),
-      h('h2', null, 'Meu progresso'),
-      meuProgresso(),
+      h('h2', { id: 'privacidade' }, 'Seus dados'),
+      h('p', null, 'Seu conhecimento é seu. Seu progresso é seu. Seus dados também. O Rota das Redes existe para compartilhar conhecimento, não para coletar informações sobre quem aprende.'),
+      h('ul', null,
+        h('li', null, 'Progresso, XP, medalhas, quiz, laboratórios, atendimentos da Central e preferências ficam guardados só neste navegador (armazenamento local). Não há conta, cadastro nem servidor do projeto recebendo esses dados.'),
+        h('li', null, 'Para levar o progresso a outro navegador ou endereço, use Baixar e Restaurar em ', h('a', { href: '#progresso' }, 'Meu progresso'), '. Lá também dá para apagar tudo.'),
+        h('li', null, 'O analisador PCAP, o gerador de prompts e os comentários técnicos são processados no seu navegador e não são enviados a ninguém.'),
+        h('li', null, 'O site é hospedado por terceiros (Cloudflare Pages ou GitHub Pages). Como em qualquer site, a hospedagem pode processar dados técnicos de acesso, como endereço IP e navegador.'),
+        h('li', null, 'O formulário de opinião e o relato de erros no GitHub são externos e voluntários: o que você escrever lá chega ao mantenedor e segue as regras dessas plataformas. Links externos têm políticas próprias.'),
+        h('li', null, 'Não informe dados pessoais nem dados de empresa (nomes, IPs, configurações, clientes) em comentários, prompts, formulários ou relatos.')),
       h('h2', null, 'Compromissos do projeto'),
       h('ul', null, h('li', null, 'Gratuito e sem cadastro. O progresso fica só no seu navegador.'),
         h('li', null, 'Sem "dumps" de prova. As perguntas são originais e servem para treinar raciocínio, não para decorar respostas.'),
@@ -1047,11 +1208,47 @@
         h('li', null, 'A Linha 4 é orientação geral de estudo. O blueprint oficial do laboratório CCIE é a fonte de verdade e muda com o tempo.')),
       h('h2', null, 'Encontrou um erro?'),
       h('p', null, 'Redes é uma área em que um detalhe errado vira incidente. Se achar uma imprecisão em pergunta, laboratório ou comando, avise pelo canal onde você encontrou este projeto ou abra uma ', h('a', { href: 'https://github.com/miqueiaslandim/rota-das-redes/issues', target: '_blank', rel: 'noopener noreferrer' }, 'issue no GitHub'), '. Na Central de Operações, o botão "Reportar problema" monta o texto com o contexto do chamado para você revisar; nada é enviado automaticamente. Correções são bem-vindas e entram na próxima revisão.'),
-      h('p', { class: 'muted', id: 'versao' }, 'Versão do site: ' + VERSAO + (CANAL === 'beta' ? ' (beta)' : '') + '. Última revisão do conteúdo: 01/12/2026.'),
-      btn('Apagar meu progresso neste navegador', function () {
+      h('p', { class: 'muted', id: 'versao' }, 'Versão do site: ' + VERSAO + (CANAL === 'beta' ? ' (beta)' : '') + '. Última revisão do conteúdo: 01/12/2026.')));
+  }
+
+  function resetProgressBtn() {
+    return btn('Apagar meu progresso neste navegador', function () {
         if (!window.__confirmReset) { window.__confirmReset = true; this.textContent = 'Clique de novo para confirmar'; var b = this; setTimeout(function () { window.__confirmReset = false; b.textContent = 'Apagar meu progresso neste navegador'; }, 4000); return; }
         window.__confirmReset = false; var r = store.reset(S); pstatus = r.status; if (!r.ok) { toast(r.error); return; } try { if (window.RR_VIEWS && window.RR_VIEWS.noc && window.RR_VIEWS.noc.clearSaved) window.RR_VIEWS.noc.clearSaved(); } catch (e) { /* nada */ } Game.ensure(S); ui.open = null; toast('Progresso apagado. Uma cópia ficou guardada em Meu progresso.'); render(false);
-      }, 'small')));
+      }, 'small');
+  }
+
+  /* ========================================================================
+     MEU PROGRESSO: nível, trilhas, medalhas e backup num lugar só
+     ======================================================================== */
+  function viewProgresso() {
+    var page = h('div', { class: 'page' }, h('h1', { class: 'page-title' }, 'Meu progresso'),
+      h('p', { class: 'lead small' }, 'Tudo aqui vem do que você fez neste navegador. Participação, conclusão e desempenho são coisas diferentes: XP e medalhas medem atividade, não comprovam domínio técnico.'));
+    var sn = storeNotice(); if (sn) page.append(sn);
+    page.append(h('section', { class: 'card', 'aria-labelledby': 'pg-trilhas' }, h('h2', { id: 'pg-trilhas', class: 'h-sm' }, 'Trilhas'),
+      h('div', { class: 'pg-lines' }, TRACKS.map(function (t) {
+        var l = LINES.filter(function (x) { return x.id === t.line; })[0], lp = Progress.line(S, l, QUIZ);
+        var row = h('a', { class: 'prog-line', href: '#trilha/' + t.slug }, h('span', null, t.nome), h('span', { class: 'n' }, lp.pct + '% · ' + lp.done + '/' + lp.total), h('div', { class: 'bar' }, h('i', { style: 'width:' + lp.pct + '%' })));
+        row.style.setProperty('--c', l.color); return row;
+      }))));
+    page.append(conquistas());
+    page.append(h('section', { 'aria-labelledby': 'pg-backup' }, h('h2', { id: 'pg-backup', class: 'h-sm' }, 'Backup e restauração'), meuProgresso(), resetProgressBtn()));
+    return page;
+  }
+
+  /* ========================================================================
+     FERRAMENTAS: calculadoras fora do treino por nível (as mesmas da aba Treinar)
+     ======================================================================== */
+  function viewFerramentas() {
+    var tools = [['calc', 'Calculadora IPv4', toolCalc], ['vlsm', 'VLSM', toolVlsm], ['ipv6', 'IPv6', toolIpv6]];
+    if (!tools.some(function (t) { return t[0] === ui.ftool; })) ui.ftool = 'calc';
+    var page = h('div', { class: 'page' }, h('h1', { class: 'page-title' }, 'Ferramentas'),
+      h('p', { class: 'lead small' }, 'Calculadoras que rodam no seu navegador. Comandos de referência e o analisador de capturas estão nas abas acima.'));
+    page.append(h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Calculadoras' }, tools.map(function (t) {
+      return h('button', { type: 'button', role: 'tab', class: 'seg-btn' + (ui.ftool === t[0] ? ' on' : ''), 'aria-selected': String(ui.ftool === t[0]), onClick: function () { ui.ftool = t[0]; render(true); } }, t[1]);
+    })));
+    page.append(tools.filter(function (t) { return t[0] === ui.ftool; })[0][2]());
+    return page;
   }
 
   function viewCtx() {
@@ -1059,8 +1256,9 @@
       state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, AUTHOR: AUTHOR, VERSAO: VERSAO };
   }
   function extView(name) { return function () { var v = window.RR_VIEWS && window.RR_VIEWS[name]; return v ? v(viewCtx()) : h('div', { class: 'page' }, h('p', null, 'Esta seção não carregou. Recarregue a página.')); }; }
-  var VIEWS = { trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, noc: extView('noc'), recursos: extView('recursos'), comandos: viewComandos, pcap: extView('pcap'), metodo: extView('metodo'), sobre: viewSobre };
+  var VIEWS = { inicio: viewInicio, trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, noc: extView('noc'), recursos: extView('recursos'), ferramentas: viewFerramentas,
+    comandos: viewComandos, pcap: extView('pcap'), metodo: extView('metodo'), progresso: viewProgresso, sobre: viewSobre };
 
-  ui.tab = parseHash();
+  (function () { var r = parseRoute(); ui.tab = r.tab; ui.arg = r.arg; noteActivity(); })();
   render(false);
 })();

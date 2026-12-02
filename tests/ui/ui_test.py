@@ -29,11 +29,18 @@ with sync_playwright() as p:
     """)
     pg.goto(URL)
     pg.wait_for_selector(".hero h1")
-    ok("trilha renderiza", pg.inner_text(".hero h1").startswith("Estude redes"))
-    n_st = pg.locator(".station").count()
+    ok("início renderiza", pg.inner_text(".hero h1").startswith("Estude redes"))
+    ok("início leva às quatro trilhas", pg.locator(".home-track").count() == 4)
+    # 0.6: cada trilha tem a sua página; as 36 estações somam as quatro
+    n_st = 0
+    for slug in ["fundamentos", "ccna", "ccnp", "ccie"]:
+        pg.goto(URL + "#trilha/" + slug); pg.wait_for_selector(".track-head h1")
+        n_st += pg.locator(".station").count()
+        ok("sem caixas de marcar nas estações (" + slug + ")", pg.locator("input[type=checkbox][id^=ck-]").count() == 0)
     ok("36 estações", n_st == 36, n_st)
-    ok("sem caixas de marcar nas estações", pg.locator("input[type=checkbox][id^=ck-]").count() == 0)
+    pg.goto(URL + "#trilha"); pg.wait_for_selector(".hero h1")
     ok("progresso começa em 0%", pg.inner_text(".prog-big strong") == "0%", pg.inner_text(".prog-big strong"))
+    pg.goto(URL + "#trilha/fundamentos"); pg.wait_for_selector("#sh-f4")
 
     # estação: abrir (o progresso agora é automático)
     pg.click("#sh-f4")
@@ -166,7 +173,7 @@ with sync_playwright() as p:
     ok("nivelamento recomenda", "Use a Linha 3 como revisão" in pg.inner_text(".rec"), pg.inner_text(".rec"))
 
     # tickets
-    pg.click("button.tab:has-text('Treinar')"); pg.click(".seg.lvl button:text-is('CCNA')"); pg.click("button.seg-btn:has-text('Tickets')")
+    pg.click("button.tab:has-text('Prática')"); pg.click(".subnav a:has-text('Quiz e treino')"); pg.wait_for_selector(".seg.lvl"); pg.click(".seg.lvl button:text-is('CCNA')"); pg.click("button.seg-btn:has-text('Tickets')")
     pg.click(".acc-h >> nth=0"); pg.wait_for_selector(".acc-b")
     tk = pg.evaluate("window.TICKETS")[0]
     for k in range(pg.locator(".acc-b .opt").count()):
@@ -177,7 +184,7 @@ with sync_playwright() as p:
     ok("ticket resolvido mostra correção", "helper-address" in pg.inner_text(".acc-b"))
 
     # labs
-    pg.click("button.tab:has-text('Labs')")
+    pg.click("button.tab:has-text('Prática')"); pg.click(".subnav a:has-text('Laboratórios')")
     pg.wait_for_selector("[id^=lh-]")  # cabecalho de lab (o seletor .acc-h tambem existe nos tickets e dava falso positivo)
     ok("10 labs", pg.locator("[id^=lh-]").count() == 10, pg.locator("[id^=lh-]").count())
     pg.click("#lh-lab4"); pg.wait_for_selector("#lab-lab4 .acc-b")
@@ -193,7 +200,7 @@ with sync_playwright() as p:
     ok("filtro CCNP = 3 labs", pg.locator(".acc").count() == 3, pg.locator(".acc").count())
 
     # comandos
-    pg.click("button.tab:has-text('Comandos')"); pg.wait_for_selector("#cq")
+    pg.click("button.tab:has-text('Ferramentas')"); pg.click(".subnav a:has-text('Comandos')"); pg.wait_for_selector("#cq")
     total = pg.locator(".cmd").count()
     pg.fill("#cq", "ospf")
     ok("busca ospf filtra", 0 < pg.locator(".cmd").count() < total, (pg.locator(".cmd").count(), total))
@@ -206,25 +213,25 @@ with sync_playwright() as p:
     ok("sobre renderiza", "Compromissos do projeto" in pg.inner_text(".page"))
 
     # screenshots + overflow
-    pg.goto(URL + "#trilha"); pg.wait_for_selector(".hero h1")
+    pg.goto(URL + "#trilha/ccna"); pg.wait_for_selector("#sh-c4")
     pg.click("#sh-c4")
     pg.screenshot(path=_rr.shot("desk-trilha.png"), full_page=False)
     ctx2 = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
     m = ctx2.new_page()
     m.on("pageerror", lambda e: errors.append("m pageerror: " + str(e)))
     m.goto(URL + "#trilha"); m.wait_for_selector(".hero h1")
-    for tab in ["trilha", "treinar", "labs", "comandos", "sobre"]:
+    for tab in ["inicio", "trilha", "trilha/ccna", "treinar", "labs", "ferramentas", "comandos", "progresso", "sobre"]:
         m.goto(URL + "#" + tab); m.wait_for_selector("#app > *")
         if tab == "treinar": m.wait_for_selector(".qprompt")
         w = m.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
         ok(f"mobile sem rolagem lateral em {tab}", w[0] <= w[1], w)
-    m.goto(URL + "#trilha"); m.wait_for_selector(".hero h1"); m.click("#sh-c1")
+    m.goto(URL + "#trilha/ccna"); m.wait_for_selector("#sh-c1"); m.click("#sh-c1")
     m.screenshot(path=_rr.shot("mob-trilha.png"))
     m.goto(URL + "#treinar"); m.wait_for_selector(".qprompt"); m.click("button.seg-btn:has-text('Calculadora')")
     m.screenshot(path=_rr.shot("mob-calc.png"))
     # tema escuro
     ctx3 = b.new_context(viewport={"width": 1280, "height": 900}, color_scheme="dark")
-    d = ctx3.new_page(); d.goto(URL + "#trilha"); d.wait_for_selector(".hero h1"); d.click("#sh-e4")
+    d = ctx3.new_page(); d.goto(URL + "#trilha/ccnp"); d.wait_for_selector("#sh-e4"); d.click("#sh-e4")
     d.screenshot(path=_rr.shot("dark-trilha.png"))
     bg = d.evaluate("getComputedStyle(document.body).backgroundColor")
     ok("tema escuro aplicado", bg.startswith("rgb(12, 18, 25)"), bg)

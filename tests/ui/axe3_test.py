@@ -17,9 +17,13 @@ with sync_playwright() as p:
             errs=[]; pg.on('pageerror',lambda e: errs.append(str(e)))
             pg.goto(URL); pg.wait_for_selector('.hero h1'); pg.add_script_tag(content=axe)
             tag=f'{theme}-{vp[0]}'
-            run(pg,tag+' trilha')
-            for sid in ['f1','f3','c2','e6','x1','x8']:
-                pg.click('#sh-'+sid); run(pg,tag+' estacao '+sid)
+            run(pg,tag+' inicio')
+            pg.goto(URL+'#trilha'); pg.wait_for_selector('.tracks'); run(pg,tag+' trilhas')
+            # 0.6: uma página por trilha; as estações abrem dentro dela
+            for slug,sids in [('fundamentos',['f1','f3']),('ccna',['c2']),('ccnp',['e6']),('ccie',['x1','x8'])]:
+                pg.goto(URL+'#trilha/'+slug); pg.wait_for_selector('.track-head h1'); run(pg,tag+' trilha '+slug)
+                for sid in sids:
+                    pg.click('#sh-'+sid); run(pg,tag+' estacao '+sid)
             pg.click('#sh-x8')
             # treinar CCIE
             pg.goto(URL+'#treinar'); pg.wait_for_selector('.seg.lvl'); pg.click('.seg.lvl button:has-text("CCIE")'); run(pg,tag+' treinar-ccie')
@@ -30,7 +34,7 @@ with sync_playwright() as p:
             pg.click('#lc-lab4 .opt >> nth=0'); pg.wait_for_timeout(700); run(pg,tag+' lab-check-resp')
             # recursos ccie
             pg.goto(URL+'#recursos'); pg.wait_for_selector('.rcard'); pg.click('.seg-btn:has-text("CCIE")'); run(pg,tag+' recursos-ccie')
-            for t in ['comandos','pcap','sobre','metodo']:
+            for t in ['ferramentas','comandos','pcap','sobre','metodo','progresso','noc']:
                 pg.goto(URL+'#'+t); pg.wait_for_timeout(200); run(pg,tag+' '+t)
             if errs: print('ERRS',tag,errs); bad+=1
             pg.close()

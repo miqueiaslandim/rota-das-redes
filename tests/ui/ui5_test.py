@@ -12,7 +12,7 @@ with sync_playwright() as p:
         pg=b.new_page(viewport=vp); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
         pg.goto(U+'#metodo'); pg.wait_for_selector('.metodo-passos')
         t=vp['width']
-        ok(f'{t} aba Método ativa', pg.locator('button.tab[aria-current=page]').inner_text()=='Método')
+        ok(f'{t} aba Métodos ativa', pg.locator('button.tab[aria-current=page]').inner_text()=='Métodos')
         ok(f'{t} 9 passos', pg.locator('.metodo-passos li').count()==9)
         ok(f'{t} semana 7 dias', pg.locator('.metodo-semana .card').count()==7)
         ok(f'{t} sem overflow horizontal', pg.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'))

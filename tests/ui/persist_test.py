@@ -88,7 +88,7 @@ with sync_playwright() as p:
     ok("P1: o v1 original NÃO foi sobrescrito", raw(pg, V1) == ruim)
     msg = pg.inner_text("#store-notice")
     ok("P4: o aviso fala em dado ilegível, não em 'navegador bloqueou'", "ilegíveis" in msg and "bloqueou" not in msg, msg)
-    pg.evaluate("location.hash='#sobre'"); pg.wait_for_selector("#pg-backups")
+    pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("#pg-backups")
     ok("P1: a cópia aparece em Meu progresso para baixar", pg.locator("#pg-backups li").count() == 1)
     ctx.close()
 
@@ -119,7 +119,7 @@ with sync_playwright() as p:
     ctx, pg, errs = new_page(b, init=bloq)
     quiz_acertar(pg); pg.evaluate("location.hash='#trilha'"); pg.wait_for_selector("#store-notice")
     ok("bloqueado: funciona em memória, avisa e não quebra", "bloqueou" in pg.inner_text("#store-notice") and not errs and int(xp_text(pg).split()[0]) > 0, (errs, xp_text(pg)))
-    pg.evaluate("location.hash='#sobre'"); pg.wait_for_selector("#meu-progresso")
+    pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("#meu-progresso")
     with pg.expect_download() as d: pg.click("text=Baixar meu progresso")
     dl = json.load(open(d.value.path()))
     ok("bloqueado: ainda dá para baixar o progresso da memória", dl["schema"] == 2 and dl["data"]["gm"]["xp"] > 0)
@@ -132,7 +132,7 @@ with sync_playwright() as p:
 
     # ---------- 6. exportar e importar pela interface ----------
     ctx, pg, errs = new_page(b, v1=prog())
-    pg.evaluate("location.hash='#sobre'"); pg.wait_for_selector("#meu-progresso")
+    pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("#meu-progresso")
     ok("Meu progresso mostra o resumo atual", "340 XP" in pg.inner_text("#meu-progresso") and "1 labs" in pg.inner_text("#meu-progresso"), pg.inner_text("#meu-progresso")[:120])
     with pg.expect_download() as d: pg.click("text=Baixar meu progresso")
     import shutil; arq = os.path.join(tempfile.mkdtemp(), 'progresso.json'); shutil.copy(d.value.path(), arq); dl = json.load(open(arq))
@@ -140,12 +140,12 @@ with sync_playwright() as p:
     ok("exporta: o nome do arquivo tem a data", d.value.suggested_filename.startswith("rota-das-redes-progresso-") and d.value.suggested_filename.endswith(".json"), d.value.suggested_filename)
     ctx.close()
     ctx, pg, errs = new_page(b)   # navegador novo e vazio
-    pg.evaluate("location.hash='#sobre'"); pg.wait_for_selector("#pg-import-file", state="attached")
+    pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("#pg-import-file", state="attached")
     pg.set_input_files("#pg-import-file", arq); pg.wait_for_selector("#pg-replace")
     ok("importa: prévia compara arquivo e estado atual", "340 XP" in pg.inner_text("#pg-preview") and "0 XP" in pg.inner_text("#pg-preview"), pg.inner_text("#pg-preview"))
     pg.click("#pg-replace"); pg.wait_for_timeout(300)
     ok("importa (substituir): XP e lab restaurados e gravados", xp_text(pg).startswith("340") and json.loads(raw(pg, V2))["data"]["labs"] == {"lab1": True}, xp_text(pg))
-    pg.evaluate("location.hash='#sobre'"); pg.wait_for_selector("#pg-import-file", state="attached")
+    pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("#pg-import-file", state="attached")
     pg.set_input_files("#pg-import-file", arq); pg.wait_for_selector("#pg-merge"); pg.click("#pg-merge"); pg.wait_for_timeout(300)
     ok("importa (combinar) repetido: XP não duplica", xp_text(pg).startswith("340") and json.loads(raw(pg, V2))["data"]["gm"]["xp"] == 340, xp_text(pg))
     ok("importa: houve cópia do estado anterior", len(backups(pg)) >= 1)
@@ -153,7 +153,7 @@ with sync_playwright() as p:
     tmp = tempfile.mkdtemp()
     def invalido(nome, conteudo, esperado):
         f = os.path.join(tmp, nome); open(f, "w", encoding="utf-8").write(conteudo)
-        pg.evaluate("location.hash='#sobre'"); pg.wait_for_selector("#pg-import-file", state="attached")
+        pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("#pg-import-file", state="attached")
         pg.set_input_files("#pg-import-file", f); pg.wait_for_selector("#pg-preview [role=alert]")
         ok("importação inválida (%s): mensagem clara e nada alterado" % nome, esperado in pg.inner_text("#pg-preview") and json.loads(raw(pg, V2))["data"]["gm"]["xp"] == 340, pg.inner_text("#pg-preview"))
     invalido("texto.json", "isto não é json", "JSON válido")
@@ -187,7 +187,7 @@ with sync_playwright() as p:
     xpv = json.loads(raw(pg, V2))["data"]["gm"]["xp"]
     antigo = json.loads(raw(pg, V1))
     ok("rollback: o v1 (lido pelo site antigo) tem o XP ganho depois da migração", antigo["gm"]["xp"] == xpv and xpv > 340 and antigo["labs"] == {"lab1": True}, (antigo["gm"]["xp"], xpv))
-    pg.evaluate("location.hash='#sobre'"); pg.wait_for_selector("text=Apagar meu progresso neste navegador")
+    pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("text=Apagar meu progresso neste navegador")
     pg.click("text=Apagar meu progresso neste navegador"); pg.click("text=Clique de novo para confirmar"); pg.wait_for_timeout(300)
     ok("apagar: v2 e espelho v1 ficam vazios", json.loads(raw(pg, V2))["data"]["gm"]["xp"] == 0 and json.loads(raw(pg, V1))["gm"]["xp"] == 0)
     ok("apagar: uma cópia do progresso anterior foi guardada", any(json.loads(raw(pg, k)).get("data", json.loads(raw(pg, k)))["gm"]["xp"] == xpv for k in backups(pg)))

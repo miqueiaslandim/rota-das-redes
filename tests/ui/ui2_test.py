@@ -29,13 +29,15 @@ with sync_playwright() as p:
     quiz = pg.evaluate("window.QUIZ"); labs = pg.evaluate("window.LABS")
 
     # ---- créditos ----
-    ok("abas Recursos e PCAP", pg.locator("button.tab:has-text('Recursos')").count() == 1 and pg.locator("button.tab:has-text('PCAP')").count() == 1)
+    # 0.6: o PCAP fica no grupo Ferramentas (subnavegação); Recursos segue como aba própria
+    ok("abas Recursos e Ferramentas", pg.locator("button.tab:has-text('Recursos')").count() == 1 and pg.locator("button.tab:has-text('Ferramentas')").count() == 1)
     LI = "https://www.linkedin.com/in/miqueias-landim-507817291"
     ok("byline no hero", "ideia de Miqueias Landim" in pg.inner_text(".byline") and pg.get_attribute(".byline a", "href") == LI)
     ok("rodapé com crédito", pg.get_attribute(".foot a", "href") == LI and "Miqueias Landim" in pg.inner_text(".foot"))
     ok("sem utm no link", all("utm_" not in (a.get_attribute("href") or "") for a in pg.locator("a").all()))
     ok("links externos com rel", all("noopener" in (a.get_attribute("rel") or "") for a in pg.locator("a[target=_blank]").all()))
     ok("faixa de XP inicial", "Nv 1" in pg.inner_text(".xp-in") and xp(pg) == 0)
+    pg.goto(URL + "#progresso"); pg.wait_for_selector(".conq")
     ok("conquistas listadas", pg.locator(".bd").count() == 16 and pg.locator(".bd.on").count() == 0)
 
     # ---- quiz com recompensa ----
@@ -71,7 +73,7 @@ with sync_playwright() as p:
     before = xp(pg); ans(True); pg.wait_for_selector(".fb.ok")
     ok("redenção +20 XP", "+20 XP" in pg.inner_text(".fb") and "Redenção" in pg.inner_text(".fb") and xp(pg) == before + 20, pg.inner_text(".fb"))
     pg.click("#next-q"); pg.wait_for_selector(".result")
-    pg.goto(URL + "#trilha"); pg.wait_for_selector(".conq")
+    pg.goto(URL + "#progresso"); pg.wait_for_selector(".conq")
     names = [e.inner_text() for e in pg.locator(".bd.on b").all()]
     ok("medalhas conquistadas", "Primeiro acerto" in names and "Redenção" in names, names)
     # quiz perfeito
@@ -83,7 +85,7 @@ with sync_playwright() as p:
     pg.wait_for_selector(".result")
     ok("100%: 3 estrelas, bônus 40", pg.locator(".result .stars svg.on").count() == 3 and "+40" in pg.inner_text(".result"), pg.inner_text(".result"))
     ok("confete aparece", pg.locator(".confetti").count() >= 1)
-    pg.goto(URL + "#trilha"); pg.wait_for_selector(".conq")
+    pg.goto(URL + "#progresso"); pg.wait_for_selector(".conq")
     names = [e.inner_text() for e in pg.locator(".bd.on b").all()]
     ok("medalhas perfeito e sequência de 5", "Quiz perfeito" in names and "Sequência de 5" in names, names)
     ok("XP persiste no reload", (pg.reload(), pg.wait_for_selector(".xp-n"), xp(pg) > 100)[2], pg.inner_text(".xp-in"))
@@ -156,6 +158,7 @@ with sync_playwright() as p:
 
     # ---- PCAP ----
     pg.goto(URL + "#pcap"); pg.wait_for_selector(".drop")
+    ok("PCAP no grupo Ferramentas", pg.locator("button.tab[aria-current]").inner_text() == "Ferramentas" and pg.locator(".subnav a[aria-current]").inner_text() == "Analisador PCAP")
     x0 = xp(pg); s0 = saved(pg)
     pg.click("#pc-sample"); pg.wait_for_selector("#pc-result .finding")
     r = pg.inner_text("#pc-result")
@@ -196,7 +199,7 @@ with sync_playwright() as p:
     ok("captura limpa: sem achados graves", pg.locator(".finding.alta").count() == 0, pg.inner_text("#pc-result")[:300])
     with pg.expect_download() as d: pg.click("text=Baixar relatório")
     ok("relatório baixa", d.value.suggested_filename == "relatorio-captura.txt")
-    pg.goto(URL + "#trilha"); pg.wait_for_selector(".conq")
+    pg.goto(URL + "#progresso"); pg.wait_for_selector(".conq")
     ok("medalha Caçador de pacotes", "Caçador de pacotes" in [e.inner_text() for e in pg.locator(".bd.on b").all()])
 
     # ---- sobre ----
@@ -204,7 +207,8 @@ with sync_playwright() as p:
     t = pg.inner_text(".prose")
     ok("sobre: quem teve a ideia", "Quem teve a ideia" in t and "ideia de Miqueias Landim" in t and "Claude" in t)
     ok("sobre: link linkedin", pg.locator(f".prose a[href='{LI}']").count() >= 1)
-    # reset
+    # reset (0.6: em Meu progresso)
+    pg.goto(URL + "#progresso"); pg.wait_for_selector("#meu-progresso")
     pg.click("text=Apagar meu progresso"); pg.click("text=Clique de novo")
     ok("reset zera XP", xp(pg) == 0, pg.inner_text(".xp-in"))
     ok("sem erros desktop", not errors, errors)
@@ -230,7 +234,7 @@ with sync_playwright() as p:
     def noover(name):
         w = m.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
         ok("mobile sem rolagem lateral em " + name, w[0] <= w[1], w)
-    for tab in ["trilha", "recursos", "pcap", "labs", "sobre", "treinar", "comandos"]:
+    for tab in ["inicio", "trilha", "trilha/fundamentos", "recursos", "pcap", "labs", "sobre", "treinar", "ferramentas", "comandos", "progresso"]:
         m.goto(URL + "#" + tab); m.wait_for_selector("#app > *"); noover(tab)
     m.goto(URL + "#recursos"); m.wait_for_selector(".rcard"); m.screenshot(path=_rr.shot("mob-recursos.png"), full_page=False)
     for s in ["Canais", "Simuladores"]:

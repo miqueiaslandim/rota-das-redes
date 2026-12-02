@@ -655,3 +655,40 @@ textarea.fx-in { resize: vertical; }
 .noc-table td:nth-child(2) { white-space: nowrap; font-family: var(--font-mono); }
 .noc-evlist { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 8px; }
 .noc-res { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 16px; }
+
+/* ===== 0.6 · navegação agrupada, Início, trilhas e progresso ===== */
+.subnav { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; padding: 0; border-bottom: 1px solid var(--line); }
+.subtab { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 12px; border-radius: 8px 8px 0 0; color: var(--muted); font-weight: 600; text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.subtab:hover { color: var(--ink); }
+.subtab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
+.home-hero { margin: 8px 0 18px; }
+.home-continue p { margin: 6px 0; }
+.home-tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 10px 0; }
+.home-track, .track-card { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-content: start; padding: 14px 16px; border: 1.5px solid var(--line); border-left: 6px solid var(--c); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.home-track:hover, .track-card:hover { border-color: var(--c); }
+.home-track:focus-visible, .track-card:focus-visible, .home-links a:focus-visible, .subtab:focus-visible, .prog-line:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ht-badge { grid-row: span 3; align-self: start; width: 34px; height: 34px; border-radius: 50%; background: var(--c); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.ht-name { font-weight: 800; font-family: var(--font-display); font-size: 1.08rem; }
+.ht-who, .ht-meta { font-size: 0.88rem; color: var(--muted); }
+.home-links { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.home-links a { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); text-decoration: none; background: var(--surface); }
+.home-links a span { color: var(--muted); font-size: 0.88rem; }
+.tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+@media (max-width: 720px) { .tracks { grid-template-columns: 1fr; } }
+.track-card .badge { width: 40px; height: 40px; font-size: 1.2rem; }
+.tc-body { display: flex; flex-direction: column; gap: 3px; }
+.tc-meta { font-size: 0.85rem; color: var(--muted); }
+.track-head { border-left: 6px solid var(--c); padding-left: 14px; margin-bottom: 16px; }
+.track-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.track-more { margin: 18px 0; }
+.h-xs { font-size: 0.95rem; margin: 12px 0 4px; }
+a.prog-line { color: inherit; text-decoration: none; }
+.pg-lines { display: flex; flex-direction: column; gap: 8px; }
+.home-start .home-guide, .home-continue p { margin: 8px 0; }
+.home .muted.small { font-size: 0.88rem; }
+.home-guide { list-style: none; padding: 0; display: grid; gap: 10px; }
+.home-guide li { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.home-guide li:last-child { border-bottom: 0; padding-bottom: 0; }
+.home-guide span { color: var(--muted); font-size: 0.9rem; }
+.home-guide a { font-weight: 700; color: var(--ink); }
+.home .hero + section { margin-top: 28px; }

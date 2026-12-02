@@ -169,7 +169,7 @@ with sync_playwright() as p:
 
     # ---------- apagar progresso apaga atendimentos em andamento ----------
     ok('antes de apagar: atendimentos em andamento existem', pg.locator('.noc-inprog').count() == 2)
-    pg.evaluate("location.hash='#sobre'"); pg.wait_for_selector("text=Apagar meu progresso neste navegador")
+    pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("text=Apagar meu progresso neste navegador")
     pg.click("text=Apagar meu progresso neste navegador"); pg.click("text=Clique de novo para confirmar"); pg.wait_for_timeout(300)
     go_noc(pg); ok('apagar progresso também apaga atendimentos em andamento', pg.locator('.noc-inprog').count() == 0)
     if errs: ok('sem erros de página (desktop)', False, errs)

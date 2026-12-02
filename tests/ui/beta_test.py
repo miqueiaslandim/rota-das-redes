@@ -80,7 +80,8 @@ with sync_playwright() as p:
 
         # links: nenhum vazio; relato no GitHub preenchido e em nova aba
         hrefs = pg.eval_on_selector_all("#beta a", "els => els.map(e => [e.textContent, e.getAttribute('href') || '', e.target, e.rel])")
-        ok(tag + ": nenhum link vazio na seção", all(h[1].startswith("https://") for h in hrefs), hrefs)
+        # externos só em https; internos só para rotas conhecidas do próprio site (0.6: "#progresso" para backup)
+        ok(tag + ": nenhum link vazio na seção", all(h[1].startswith("https://") or h[1] in ("#progresso", "#sobre") for h in hrefs) and len(hrefs) > 0, hrefs)
         gh = [h for h in hrefs if "GitHub" in h[0]]
         ok(tag + ": há link de relato no GitHub", len(gh) == 1)
         if gh:
