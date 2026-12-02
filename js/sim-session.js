@@ -99,6 +99,46 @@
     return res;
   }
 
+  /* ---------- 0.6: comentário técnico único com quatro rótulos-guia ----------
+     Mede só presença e completude de cada parte. A correção técnica da causa vem do diagnóstico estruturado, das
+     evidências e do estado do simulador, nunca de palavras-chave do texto. */
+  var SECOES = [['problema', 'Problema'], ['causa', 'Causa raiz'], ['acoes', 'Ações'], ['resultado', 'Resultado']];
+  var MODELO_COMENTARIO = 'Problema:\n\nCausa raiz:\n\nAções:\n\nResultado:\n';
+  var RE_SEC = /^\s*(problema|causa(?:\s+raiz)?|a[cçCÇ][oõOÕ]es|a[cçCÇ][aãAÃ]o|resultado)\s*[:\-–]\s?(.*)$/i;
+  function parseComment(txt) {
+    var out = { problema: '', causa: '', acoes: '', resultado: '' }, cur = null, livre = [], achou = false;
+    String(txt || '').split(/\r?\n/).forEach(function (line) {
+      var m = line.match(RE_SEC);
+      if (m) {
+        var k = m[1].toLowerCase(); achou = true;
+        cur = k.indexOf('causa') === 0 ? 'causa' : k.charAt(0) === 'a' ? 'acoes' : k;
+        out[cur] += (out[cur] ? ' ' : '') + m[2];
+      } else if (cur) out[cur] += (out[cur] ? ' ' : '') + line;
+      else livre.push(line);
+    });
+    Object.keys(out).forEach(function (k) { out[k] = out[k].replace(/\s+/g, ' ').trim(); });
+    return { secoes: out, rotulos: achou, livre: livre.join(' ').replace(/\s+/g, ' ').trim() };
+  }
+  function commentQuality(txt) {
+    var p = parseComment(txt), seen = {}, res = {};
+    SECOES.forEach(function (x) {
+      var k = x[0], t = normText(p.secoes[k]), words = t.match(/[a-z0-9à-ü\/.\-]{2,}/g) || [], uniq = {}; words.forEach(function (w) { uniq[w] = 1; });
+      /* repetição: mesmo conjunto de palavras de outra parte (pega cópia e cópia duplicada) */
+      var chave = Object.keys(uniq).sort().join(' '), ok = t.length >= 20 && Object.keys(uniq).length >= 4, dup = ok && !!seen[chave]; if (ok) seen[chave] = 1;
+      res[k] = ok && !dup ? 'ok' : dup ? 'repetido' : 'curto';
+    });
+    /* texto sem nenhum rótulo: vale como uma parte só, para não zerar quem escreveu tudo junto */
+    if (!p.rotulos) { var t2 = normText(p.livre), w2 = t2.match(/[a-z0-9à-ü\/.\-]{2,}/g) || [], u2 = {}; w2.forEach(function (w) { u2[w] = 1; }); res.semRotulos = true; if (t2.length >= 20 && Object.keys(u2).length >= 4) res.problema = 'ok'; }
+    res.ok = SECOES.filter(function (x) { return res[x[0]] === 'ok'; }).length;
+    return res;
+  }
+  /* atendimentos salvos antes da 0.6 tinham quatro campos; viram um comentário com os rótulos novos */
+  function legacyComment(doc) {
+    doc = doc || {}; if (!doc.causa && !doc.acao && !doc.validacao && !doc.prevencao) return '';
+    return 'Causa raiz: ' + (doc.causa || '') + '\nAções: ' + (doc.acao || '') + '\nResultado: ' + [doc.validacao || '', doc.prevencao || ''].join(' ').trim();
+  }
+  var STATUS = { resolvido: 'Resolvido', parcial: 'Parcialmente resolvido', 'nao-resolvido': 'Não resolvido', inconclusivo: 'Inconclusivo' };
+
   /* ---------- hash curto (verificação de integridade da retomada) ---------- */
   function fnv(str) { var h = 0x811c9dc5; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
   function sigOf(def) { return fnv(JSON.stringify(def.configs) + '|' + JSON.stringify(def.hosts || {}) + '|' + ENGINE); }
@@ -111,7 +151,7 @@
     var aval = s.mode === 'avaliacao';
     s.init = function () {
       s.lab = INC.build(def); s.clis = {}; s.log = []; s.undoStack = []; s.pins = []; s.hyps = {}; s.hintsUsed = 0; s.diag = null; s.diagEval = { dev: '', cat: '', txt: '' };
-      s.doc = { causa: '', acao: '', validacao: '', prevencao: '' }; s.observed = {}; s.validations = []; s.closed = false; s.finalReport = null;
+      s.doc = { causa: '', acao: '', validacao: '', prevencao: '' }; s.comment = ''; s.status = ''; s.observed = {}; s.validations = []; s.closed = false; s.finalReport = null;
       s.changes = []; s.lastChangeN = 0; s.seq = 1; s.reverts = 0; s.undos = 0; s.discarded = 0; s.impacts = []; s.protOk = true; s.t0 = s.lab.clock; s.acts = []; s.outHash = '0';
     };
     s.init();
@@ -123,6 +163,7 @@
     function note(kind, args) {
       var last = s.acts[s.acts.length - 1];
       if (last && last[0] === kind && (kind === 'doc' || kind === 'de')) s.acts[s.acts.length - 1] = [kind, last[1], Object.assign({}, last[2], args[0])];
+      else if (last && last[0] === kind && kind === 'cm') s.acts[s.acts.length - 1] = [kind, last[1], args[0]];
       else if (last && kind === 'np' && last[0] === 'np' && last[2] === args[0]) s.acts[s.acts.length - 1] = [kind, last[1]].concat(args);
       else s.acts.push([kind, s.lab.clock].concat(args));
       if (s.onChange) try { s.onChange(kind); } catch (e) { /* a UI trata */ }
@@ -215,6 +256,9 @@
       if (typeof f.txt === 'string') o.txt = f.txt.slice(0, 1000);
       if (!Object.keys(o).length) return; note('de', [o]); Object.assign(s.diagEval, o);
     };
+    s.setComment = function (txt) { txt = String(txt == null ? '' : txt).slice(0, 4000); if (txt === s.comment) return; note('cm', [txt]); s.comment = txt; };
+    s.setStatus = function (st) { st = String(st || ''); if (st && !STATUS.hasOwnProperty(st)) return; if (st === s.status) return; note('st', [st]); s.status = st; };
+    s.commentText = function () { return s.comment || legacyComment(s.doc); };
     s.setDoc = function (f) { if (!isObj(f)) return; var o = {}; DOC_FIELDS.forEach(function (k) { if (typeof f[k] === 'string') o[k] = f[k].slice(0, 2000); }); if (!Object.keys(o).length) return; note('doc', [o]); Object.assign(s.doc, o); };
 
     /* validação num clone convergido */
@@ -307,11 +351,12 @@
       var ptsD, diagCerto, notesD = [], escolhido = null, certo = def.diagnosticos.filter(function (d) { return d.certo; })[0];
       if (aval) {
         var A = def.diagAval || { devs: [], cats: [], chave: /$^/ }, de = s.diagEval || {}, txt = (de.txt || '').trim();
-        var catOk = A.cats.indexOf(de.cat) >= 0, devOk = A.devs.indexOf(de.dev) >= 0, devPart = !devOk && (A.parcial || []).indexOf(de.dev) >= 0, kw = txt.length >= 15 && A.chave.test(txt);
-        ptsD = (catOk ? 6 : 0) + (devOk ? 5 : devPart ? 2 : 0) + (kw ? 4 : 0); diagCerto = catOk && devOk && kw;
+        /* 0.6: só as escolhas estruturadas pontuam; a descrição livre é registro, nunca critério por palavra-chave */
+        var catOk = A.cats.indexOf(de.cat) >= 0, devOk = A.devs.indexOf(de.dev) >= 0, devPart = !devOk && (A.parcial || []).indexOf(de.dev) >= 0;
+        ptsD = (catOk ? 8 : 0) + (devOk ? 7 : devPart ? 3 : 0); diagCerto = catOk && devOk;
         var catTxt = (INC.CATEGORIAS.filter(function (c) { return c[0] === de.cat; })[0] || [0, 'não informada'])[1];
         escolhido = de.dev || de.cat || txt ? 'Equipamento: ' + (de.dev ? s.devLabel(de.dev) : 'não informado') + ' · Tecnologia: ' + catTxt + (txt ? ' · "' + txt + '"' : '') : null;
-        notesD.push(!escolhido ? 'Nenhum diagnóstico registrado.' : 'Tecnologia ' + (catOk ? 'correta' : 'incorreta') + '; equipamento ' + (devOk ? 'correto' : devPart ? 'relacionado, mas não é onde está a causa' : 'incorreto') + '; descrição ' + (kw ? 'cita o elemento central' : 'não cita o elemento central (verificação aproximada por palavra-chave)') + '.');
+        notesD.push(!escolhido ? 'Nenhum diagnóstico registrado.' : 'Tecnologia ' + (catOk ? 'correta' : 'incorreta') + '; equipamento ' + (devOk ? 'correto' : devPart ? 'relacionado, mas não é onde está a causa' : 'incorreto') + '.');
       } else {
         var dg = def.diagnosticos.filter(function (d) { return d.id === s.diag; })[0];
         ptsD = dg && dg.certo ? 15 : 0; diagCerto = !!(dg && dg.certo); escolhido = dg ? dg.txt : null;
@@ -359,29 +404,44 @@
       if (deltas.length) { if (!e2e) notesV.push('Faltou um teste fim a fim (ping/traceroute) a partir de quem tinha o problema, depois da última mudança.'); if (!stateChk) notesV.push('Faltou conferir o estado do protocolo/tabela depois da última mudança.'); if (!saved) notesV.push('A configuração não foi salva (write memory): um reload desfaria a correção.'); }
       else notesV.push('Nenhuma mudança foi feita, então não há o que validar.');
 
-      /* documentação */
-      var dq = docQuality(s.doc), docOk = DOC_FIELDS.filter(function (k) { return dq[k] === 'ok'; }), causaKw = dq.causa === 'ok' && def.docChave && def.docChave.test(s.doc.causa || '');
-      var ptsDoc = docOk.length * 2 + (causaKw ? 2 : 0), notesDoc = [], LBL = { causa: 'causa', acao: 'ação', validacao: 'validação', prevencao: 'prevenção' };
-      var curto = DOC_FIELDS.filter(function (k) { return dq[k] === 'curto'; }), rep = DOC_FIELDS.filter(function (k) { return dq[k] === 'repetido'; });
-      if (curto.length) notesDoc.push('Campos vazios ou curtos demais (menos de 20 caracteres ou 4 palavras): ' + curto.map(function (k) { return LBL[k]; }).join(', ') + '.');
-      if (rep.length) notesDoc.push('Campos com o mesmo texto de outro campo não contam: ' + rep.map(function (k) { return LBL[k]; }).join(', ') + '.');
-      if (dq.causa === 'ok' && !causaKw) notesDoc.push('A causa registrada não menciona o elemento técnico central do incidente (verificação automática por palavra-chave, aproximada).');
-
       var ptsA = aval ? 5 : [5, 3, 2, 0][Math.min(3, s.hintsUsed)];
+      /* comentário técnico (presença e completude) e resultado declarado x estado real */
+      var cq = commentQuality(s.commentText()), notesDoc = [], LBL = { problema: 'Problema', causa: 'Causa raiz', acoes: 'Ações', resultado: 'Resultado' };
+      var faltam = SECOES.filter(function (x) { return cq[x[0]] === 'curto'; }).map(function (x) { return LBL[x[0]]; }), reps = SECOES.filter(function (x) { return cq[x[0]] === 'repetido'; }).map(function (x) { return LBL[x[0]]; });
+      if (cq.semRotulos && cq.ok) notesDoc.push('O comentário não usa os rótulos Problema, Causa raiz, Ações e Resultado: contou como uma parte só.');
+      if (faltam.length) notesDoc.push('Partes vazias ou curtas demais (menos de 20 caracteres ou 4 palavras): ' + faltam.join(', ') + '.');
+      if (reps.length) notesDoc.push('Partes com o mesmo texto de outra não contam: ' + reps.join(', ') + '.');
+      notesDoc.push('O texto é avaliado só pela presença e completude. A correção técnica da causa vem do diagnóstico, das evidências e do estado da rede.');
+      var realSt = val.servicoOk && val.protecaoOk && val.raizOk ? 'resolvido' : val.servicoOk ? 'parcial' : 'nao-resolvido';
+      var decl = s.status || '', coerente = !decl ? null : decl === 'inconclusivo' ? realSt !== 'resolvido' : decl === realSt;
+      var ptsV2 = deltas.length ? (e2e ? 6 : 0) + (stateChk ? 5 : 0) + (saved ? 4 : 0) : 0;
+      if (decl === 'resolvido' && realSt !== 'resolvido') { ptsV2 = Math.max(0, ptsV2 - 5); notesV.push('Você declarou "Resolvido", mas o estado real é "' + STATUS[realSt] + '" (−5): confirme antes de afirmar.'); }
+      else if (!decl) notesV.push('O resultado do atendimento não foi declarado no fechamento.');
+      else if (coerente === false) notesV.push('Resultado declarado: "' + STATUS[decl] + '"; estado real: "' + STATUS[realSt] + '".');
+
+      /* rubrica 2: causa raiz 25, evidências 20, correção 30, validação 15, documentação 10 */
+      var hintPen = aval ? 0 : [0, 2, 3, 5][Math.min(3, s.hintsUsed)];
+      var ptsRaiz = Math.max(0, Math.min(25, Math.round(25 * (ptsH + ptsD) / 30) - hintPen));
+      var notesRaiz = notesD.concat(notesH); if (hintPen) notesRaiz.push(s.hintsUsed + ' dica(s) usada(s) (−' + hintPen + ').');
+      var componentes = [
+        { id: 'evidencias', label: 'Evidências (bruto)', pts: ptsEv, max: 25 }, { id: 'hipoteses', label: 'Hipóteses', pts: ptsH, max: 15 },
+        { id: 'diagnostico', label: 'Diagnóstico', pts: ptsD, max: 15 }, { id: 'correcao', label: 'Correção (bruto)', pts: ptsC, max: 20 },
+        { id: 'validacao', label: 'Validação (bruto)', pts: ptsV, max: 10 }, { id: 'autonomia', label: 'Autonomia (dicas)', pts: ptsA, max: 5 }
+      ];
       var dims = [
-        { id: 'evidencias', label: 'Evidências', pts: ptsEv, max: 25, notas: notesEv },
-        { id: 'hipoteses', label: 'Hipóteses', pts: ptsH, max: 15, notas: notesH },
-        { id: 'diagnostico', label: 'Diagnóstico', pts: ptsD, max: 15, notas: notesD },
-        { id: 'correcao', label: 'Escolha da correção', pts: ptsC, max: 20, notas: notesC },
-        { id: 'validacao', label: 'Validação pós-mudança', pts: ptsV, max: 10, notas: notesV },
-        { id: 'documentacao', label: 'Documentação', pts: Math.min(10, ptsDoc), max: 10, notas: notesDoc },
-        { id: 'autonomia', label: 'Autonomia (dicas)', pts: ptsA, max: 5, notas: [aval ? 'Modo avaliação: dicas indisponíveis.' : s.hintsUsed ? s.hintsUsed + ' dica(s) usada(s).' : 'Nenhuma dica usada.'] }
+        { id: 'causa', label: 'Causa raiz', pts: ptsRaiz, max: 25, notas: notesRaiz },
+        { id: 'evidencias', label: 'Evidências', pts: Math.min(20, Math.round(ptsEv * 20 / 25)), max: 20, notas: notesEv },
+        { id: 'correcao', label: 'Correção', pts: Math.min(30, Math.round(ptsC * 1.5)), max: 30, notas: notesC },
+        { id: 'validacao', label: 'Validação', pts: ptsV2, max: 15, notas: notesV },
+        { id: 'documentacao', label: 'Documentação', pts: Math.round(10 * cq.ok / 4), max: 10, notas: notesDoc }
       ];
       var total = dims.reduce(function (a, d) { return a + d.pts; }, 0);
       var resolvido = val.servicoOk && val.protecaoOk, compreendeu = diagCerto && !!corr && corr.state === 'confirmada' && corr.comEvidencia && keyPinned >= 2;
       var quad = resolvido && compreendeu ? 'Resolveu e compreendeu' : resolvido ? 'Resolveu, mas sem demonstrar a compreensão da causa' : compreendeu ? 'Compreendeu a causa, mas não resolveu' : 'Ainda não resolveu nem demonstrou a causa';
       var inv = s.log.filter(function (e) { return e.kind === 'cmd' && !e.changed && !e.error && !e.help; }).length;
-      return { incidente: def.id, modo: s.mode, asCegas: aval && s.blind, total: total, dims: dims, resolvido: resolvido, compreendeu: compreendeu, quadrante: quad, raizCorrigida: val.raizOk, tipoCorrecao: tipo, validacao: val,
+      return { rubrica: 2, componentes: componentes, comentario: { qualidade: cq, ok: cq.ok }, status: { declarado: decl, real: realSt, coerente: coerente },
+        validacaoAluno: { fimAFim: e2e, estado: stateChk, salvo: saved },
+        incidente: def.id, modo: s.mode, asCegas: aval && s.blind, total: total, dims: dims, resolvido: resolvido, compreendeu: compreendeu, quadrante: quad, raizCorrigida: val.raizOk, tipoCorrecao: tipo, validacao: val,
         evidencias: evList, hipoteses: hypList, diagnostico: { escolhido: escolhido, certo: diagCerto, correto: certo.txt }, mudancas: cls, impactos: impactos,
         numeros: { comandos: s.log.filter(function (e) { return e.kind === 'cmd'; }).length, investigacao: inv, mudancas: s.changes.filter(function (c) { return c.kind === 'change'; }).length, desfeitas: s.discarded, validacoes: s.validations.length, dicas: s.hintsUsed, tempo: s.lab.clock - s.t0, evidenciasFixadas: s.pins.length },
         resolucao: def.resolucao };
@@ -403,7 +463,8 @@
     w: function (s, a) { s.wait(a[0]); }, u: function (s) { s.undo(); }, R: function (s) { s.revertAll(); },
     p: function (s, a) { s.pin(a[0]); }, pl: function (s, a) { s.pinLog(a[0]); }, up: function (s, a) { s.unpin(a[0]); }, np: function (s, a) { s.notePin(a[0], a[1]); },
     h: function (s, a) { s.setHyp(a[0], a[1], a[2]); }, hint: function (s) { s.hint(); }, d: function (s, a) { s.setDiag(a[0]); }, de: function (s, a) { s.setDiagEval(a[0]); },
-    doc: function (s, a) { s.setDoc(a[0]); }, v: function (s) { s.validate(); }
+    doc: function (s, a) { s.setDoc(a[0]); }, v: function (s) { s.validate(); },
+    cm: function (s, a) { s.setComment(a[0]); }, st: function (s, a) { s.setStatus(a[0]); }
   };
   function checkRecord(rec) {
     if (!rec || typeof rec !== 'object') return 'registro ausente';
@@ -439,16 +500,26 @@
     return { sess: s, warn: warn };
   }
 
-  /* ---------- XP: complementar, uma vez por incidente, só com substância ---------- */
-  function xpFor(r) {
-    var id = r.incidente, out = [];
-    if (r.numeros.investigacao >= 3 && r.numeros.evidenciasFixadas >= 1) out.push([10, 'noc:' + id + ':atendido', 'atendimento com investigação registrada']);
-    if (r.resolvido && r.raizCorrigida) out.push([20, 'noc:' + id + ':resolvido', 'causa raiz corrigida sem quebrar nada']);
-    if (r.compreendeu) out.push([20, 'noc:' + id + ':compreendeu', 'causa demonstrada com evidência']);
-    if (r.modo === 'avaliacao' && r.asCegas && r.total >= 70) out.push([30, 'noc:' + id + ':avaliacao', 'avaliação às cegas com nota 70 ou mais']);
+  /* ---------- XP (0.6): +5 por atendimento válido e +50 pela resolução correta, compreendida e validada ----------
+     Por incidente, a meta é 5 ou 55. Só se concede a diferença entre a meta e o que já foi creditado, inclusive pelas
+     chaves do modelo anterior (atendido 10, resolvido 20, compreendeu 20), então ninguém perde nem ganha em dobro.
+     Cada concessão tem chave única (uma vez só): recarregar, repetir ou abrir em outra aba não gera XP de novo.
+     "once" é o mapa de chaves já usadas (gm.once). O bônus de avaliação às cegas (+30) continua. */
+  var XP_V1 = { atendido: 10, resolvido: 20, compreendeu: 20 };
+  function xpFor(r, once) {
+    once = once || {}; var pre = 'noc:' + r.incidente + ':', out = [], antigo = 0, v2 = 0;
+    Object.keys(XP_V1).forEach(function (k) { if (once[pre + k]) antigo += XP_V1[k]; });
+    [5, 55].forEach(function (t) { if (once[pre + 'v2:t' + t]) v2 = Math.max(v2, t); });
+    var creditado = Math.max(antigo, v2), meta = 0;
+    var valido = r.numeros.investigacao >= 3 && r.numeros.evidenciasFixadas >= 1 && !!(r.comentario && r.comentario.ok >= 1);
+    if (valido) meta = 5;
+    if (valido && r.resolvido && r.raizCorrigida && r.compreendeu && r.validacaoAluno && r.validacaoAluno.fimAFim) meta = 55;
+    if (meta > creditado) out.push([meta - creditado, pre + 'v2:t' + meta, meta === 55 ? 'resolução correta, compreendida e validada' : 'atendimento válido']);
+    if (r.modo === 'avaliacao' && r.asCegas && r.total >= 70) out.push([30, pre + 'avaliacao', 'avaliação às cegas com nota 70 ou mais']);
     return out;
   }
 
   return { create: create, restore: restore, checkRecord: checkRecord, xpFor: xpFor, ENGINE: ENGINE, docQuality: docQuality,
+    parseComment: parseComment, commentQuality: commentQuality, legacyComment: legacyComment, SECOES: SECOES, MODELO_COMENTARIO: MODELO_COMENTARIO, STATUS: STATUS,
     diffCfg: diffCfg, describeDelta: describeDelta, humanPath: humanPath, evMatch: evMatch, converge: converge, cloneLab: cloneLab, setPath: setPath };
 });

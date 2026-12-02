@@ -47,6 +47,7 @@
   function sevText(sev) { return sev === 'critico' ? 'Crítico' : sev === 'aviso' ? 'Aviso' : 'OK'; }
   function ago(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'agora há pouco' : m < 60 ? 'há ' + m + ' min' : m < 1440 ? 'há ' + Math.round(m / 60) + ' h' : 'há ' + Math.round(m / 1440) + ' dia(s)'; }
   var KIND = { router: 'roteador', l3switch: 'switch multicamada', switch: 'switch', host: 'estação' };
+  var IC = W.Icones;
   var PRIV = /^(conf|configure|debug|undebug|clear|write|copy|reload|sh(o|ow)?\s+(run|running|start|startup))/i;
 
   W.RR_VIEWS.noc = function (ctx) {
@@ -86,16 +87,17 @@
           h('p', { class: 'lvinfo' }, 'Atenda chamados em uma rede simulada: investigue com o terminal, registre evidências e hipóteses, corrija, valide e documente. A causa não é revelada: você descobre.')),
         h('section', { class: 'card noc-modes', 'aria-labelledby': 'noc-modo' }, h('h2', { id: 'noc-modo', class: 'h-sm' }, 'Modo'), modeBtns,
           h('p', { class: 'muted' }, aval
-            ? 'Avaliação às cegas: sem área nem protocolo do chamado, sem dicas e sem validação assistida. As hipóteses vêm de um catálogo geral e o diagnóstico é descrito por você. Mudanças feitas e desfeitas por tentativa e erro custam pontos, como custariam em produção.'
+            ? 'Avaliação às cegas: sem área nem protocolo do chamado, sem dicas e sem validação assistida. As hipóteses vêm de um catálogo geral e o diagnóstico é feito escolhendo o equipamento e a tecnologia. Mudanças feitas e desfeitas por tentativa e erro custam pontos, como custariam em produção.'
             : 'Treino: a área do chamado aparece, há dicas, uma lista de hipóteses do próprio chamado e um botão que confere a resolução. Bom para aprender o método.')),
         h('section', { 'aria-labelledby': 'noc-fila' }, h('h2', { id: 'noc-fila' }, 'Fila de chamados'), h('ul', { class: 'noc-queue' }, rows)),
         h('section', { class: 'card', 'aria-labelledby': 'noc-como' }, h('h2', { id: 'noc-como', class: 'h-sm' }, 'Como você é avaliado'),
           h('ul', null,
-            h('li', null, 'Evidências que você registra, hipóteses que confirma ou descarta com base nelas, diagnóstico, escolha da correção, validação depois da mudança e documentação.'),
+            h('li', null, 'Cinco critérios (100 pontos): causa raiz 25 (hipóteses e diagnóstico), evidências 20, correção 30, validação 15 (teste fim a fim, protocolo, configuração salva e resultado declarado coerente) e documentação 10 (o comentário técnico completo).'),
+            h('li', null, 'A nota vem do estado da rede simulada e do que você registrou, sem inteligência artificial e sem palavras-chave: o mesmo atendimento tem sempre a mesma nota. Nada é revelado antes de encerrar.'),
             h('li', null, 'Comandos de investigação nunca tiram pontos. Mudanças desnecessárias, contornos e tentativa e erro custam (no modo avaliação).'),
             h('li', null, 'O relatório separa "resolveu" de "compreendeu": restaurar o serviço por tentativa e erro não é o mesmo que entender a causa.'),
-            h('li', null, 'XP é só um complemento, uma vez por chamado, e exige substância: investigação registrada, causa corrigida, causa demonstrada.')),
-          h('p', { class: 'muted noc-small' }, 'Atendimentos em andamento ficam salvos só neste navegador e podem ser retomados. Apagar o progresso (aba Sobre) apaga também esses atendimentos.')),
+            h('li', null, 'XP é só um complemento, uma vez por chamado: +5 por atendimento válido (investigação, evidência registrada e comentário) e +50 pela resolução correta, compreendida e validada. Repetir ou recarregar não dá XP de novo.')),
+          h('p', { class: 'muted noc-small' }, 'Atendimentos em andamento ficam salvos só neste navegador e podem ser retomados. Apagar o progresso (em Meu progresso) apaga também esses atendimentos.')),
         h('div', { class: 'row' }, feedbackBtn()),
         limitsBox());
     }
@@ -172,14 +174,28 @@
         h('button', { type: 'button', class: 'chip', 'aria-label': 'Ajustar a topologia à área', onClick: function () { M.zoom = { k: 1, x: 0, y: 0 }; applyZoom(); } }, 'Ajustar'), topoMaxBtn);
       var topo = h('section', { class: 'card noc-topo-card', 'aria-labelledby': 'noc-tp' },
         h('div', { class: 'row noc-cardhead' }, h('h2', { id: 'noc-tp', class: 'h-sm' }, 'Topologia'), layers, zoomBar), topoBox,
-        h('p', { class: 'muted noc-small' }, 'Clique (ou Enter) em um equipamento para abrir o terminal dele. Linha contínua: enlace ativo; tracejada: inativo. Com zoom, arraste para mover; Ctrl + roda do mouse também dá zoom.'));
+        h('p', { class: 'muted noc-small' }, 'Clique (ou Enter) em um equipamento para abrir o terminal dele. Linha contínua: enlace ativo; tracejada: inativo. Os ícones mostram só o tipo do equipamento. Com zoom, arraste para mover; Ctrl + roda do mouse também dá zoom.'));
       /* terminal */
       var term = terminal();
       /* caderno */
       var nb = notebook();
       root.append(head);
       if (warnBox) root.append(warnBox);
-      root.append(h('div', { class: 'noc-grid' }, h('div', { class: 'noc-col' }, ticket, guide, alerts, topo), h('div', { class: 'noc-col' }, term.el)), nb.el);
+      /* bancada: topologia e terminal lado a lado no computador; no celular, um de cada vez, sem perder o estado */
+      if (M.pane !== 'topo') M.pane = 'term';
+      var paneBtns = {};
+      var paneBar = h('div', { class: 'seg noc-panes', role: 'group', 'aria-label': 'Mostrar na tela' }, [['topo', 'Topologia'], ['term', 'Terminal']].map(function (o) {
+        return (paneBtns[o[0]] = h('button', { type: 'button', class: 'seg-btn' + (M.pane === o[0] ? ' on' : ''), 'aria-pressed': M.pane === o[0] ? 'true' : 'false', 'aria-controls': o[0] === 'topo' ? 'noc-pane-topo' : 'noc-pane-term', onClick: function () { setPane(o[0], true); } }, o[1]));
+      }));
+      topo.id = 'noc-pane-topo'; term.el.id = 'noc-pane-term';
+      var bench = h('div', { class: 'noc-bench', 'data-pane': M.pane }, paneBar, topo, term.el);
+      function setPane(k, focus) {
+        M.pane = k; bench.setAttribute('data-pane', k);
+        Object.keys(paneBtns).forEach(function (x) { paneBtns[x].classList.toggle('on', x === k); paneBtns[x].setAttribute('aria-pressed', x === k ? 'true' : 'false'); });
+        if (focus && k === 'term') term.focus();
+      }
+      function narrow() { return W.matchMedia ? W.matchMedia('(max-width: 899px)').matches : false; }
+      root.append(h('div', { class: 'noc-top' }, ticket, h('div', { class: 'noc-col' }, alerts, guide)), bench, nb.el);
       function layerBtn(k, label) { return h('button', { type: 'button', class: 'chip', 'aria-pressed': M.layer[k] ? 'true' : 'false', onClick: function () { M.layer[k] = !M.layer[k]; this.setAttribute('aria-pressed', M.layer[k] ? 'true' : 'false'); drawTopo(); } }, label); }
       function refreshLive() { clock.textContent = clockOf(s.lab); drawAlerts(); drawTopo(); term.drainAll(); nb.live(); }
       var sigA = '', sigT = '';
@@ -189,7 +205,7 @@
       function drawTopo() {
         var sg = JSON.stringify([s.lab.links.map(function (l) { return [l.up, s.lab.D.ifs[l.a.dev][l.a.name].line, s.lab.D.ifs[l.b.dev][l.b.name].line]; }), M.layer, M.dev, M.layer.proto ? s.overlay() : 0, M.layer.addr ? Object.keys(s.lab.devices).map(function (k) { return JSON.stringify(s.lab.devices[k].cfg.ifaces); }) : 0]);
         if (sg === sigT) return; sigT = sg; var hadFocus = document.activeElement && topoBox.contains(document.activeElement) ? document.activeElement.getAttribute('data-dev') : null;
-        topoBox.replaceChildren(topology(s, M, aval ? N.role : null, function (id) { if (M.dragged) { M.dragged = false; return; } term.select(id); sigT = ''; drawTopo(); }));
+        topoBox.replaceChildren(topology(s, M, aval ? N.role : null, function (id) { if (M.dragged) { M.dragged = false; return; } term.select(id); sigT = ''; drawTopo(); if (narrow()) setPane('term', true); }));
         if (hadFocus) { var n = topoBox.querySelector('[data-dev="' + hadFocus + '"]'); if (n) n.focus(); }
       }
       /* zoom e arraste da topologia */
@@ -438,7 +454,7 @@
       function dicasPanel() {
         var shown = d.dicas.slice(0, s.hintsUsed);
         return h('div', { class: 'stack' },
-          h('p', { class: 'muted' }, 'Cada dica custa um pouco da nota de autonomia (até 5 pontos no total). Elas orientam o raciocínio; nenhuma entrega a resposta.'),
+          h('p', { class: 'muted' }, 'Cada dica custa um pouco da nota de causa raiz (até 5 pontos no total). Elas orientam o raciocínio; nenhuma entrega a resposta.'),
           shown.length ? h('ol', null, shown.map(function (x) { return h('li', null, x); })) : null,
           s.hintsUsed < d.dicas.length ? btn(s.hintsUsed ? 'Pedir outra dica' : 'Pedir uma dica', function () { s.hint(); draw(); }, 'small') : h('p', null, 'Você já viu todas as dicas.'));
       }
@@ -453,7 +469,7 @@
           diag = h('fieldset', { class: 'noc-diag' }, h('legend', null, 'Diagnóstico: qual é a causa raiz?'),
             h('div', null, h('label', { class: 'lbl', for: 'dgv-dev' }, 'Em qual equipamento está a causa?'), devSel),
             h('div', null, h('label', { class: 'lbl', for: 'dgv-cat' }, 'Tecnologia ou camada'), catSel),
-            h('div', null, h('label', { class: 'lbl', for: 'dgv-txt' }, 'O que estava errado e por que causava o sintoma'), txt));
+            h('div', null, h('label', { class: 'lbl', for: 'dgv-txt' }, 'O que estava errado e por que causava o sintoma (registro: a nota vem das duas escolhas acima)'), txt));
         } else {
           diag = h('fieldset', { class: 'noc-diag' }, h('legend', null, 'Diagnóstico: qual é a causa raiz?'), d.diagnosticos.map(function (x) {
             var r = h('input', { type: 'radio', name: 'noc-diag', id: 'dg-' + x.id, value: x.id, checked: s.diag === x.id ? true : null });
@@ -461,12 +477,20 @@
             return h('label', { class: 'check', for: 'dg-' + x.id }, r, h('span', null, x.txt));
           }));
         }
-        var F = [['causa', 'Causa raiz (o que estava errado e por que causava o sintoma)'], ['acao', 'O que foi alterado (equipamento, comando)'], ['validacao', 'Como foi validado (comandos e resultados)'], ['prevencao', 'Prevenção e risco residual']];
-        var doc = h('div', { class: 'stack' }, h('h3', { class: 'h-sm' }, 'Registro do incidente'), F.map(function (f) {
-          var ta = h('textarea', { class: 'field noc-doc', id: 'doc-' + f[0], rows: '3', maxlength: '2000' }); ta.value = s.doc[f[0]] || '';
-          ta.addEventListener('input', function () { var o = {}; o[f[0]] = ta.value; s.setDoc(o); });
-          return h('div', null, h('label', { class: 'lbl', for: 'doc-' + f[0] }, f[1]), ta);
-        }));
+        /* 0.6: um comentário técnico único, com quatro rótulos-guia, e o resultado declarado; nada é obrigatório para encerrar */
+        var com = h('textarea', { class: 'field noc-doc noc-com', id: 'noc-comentario', rows: '9', maxlength: '4000', 'aria-describedby': 'noc-com-ajuda' });
+        com.value = s.commentText() || SESS.MODELO_COMENTARIO;
+        com.addEventListener('input', function () { s.setComment(com.value); });
+        var stBox = h('fieldset', { class: 'noc-diag noc-status' }, h('legend', null, 'Resultado do atendimento'),
+          [['resolvido', 'Resolvido', 'o serviço voltou e a causa foi corrigida'], ['parcial', 'Parcialmente resolvido', 'o serviço voltou por um contorno, ou falta algo'], ['nao-resolvido', 'Não resolvido', 'o serviço continua com problema'], ['inconclusivo', 'Inconclusivo', 'não deu para confirmar']].map(function (o) {
+            var r = h('input', { type: 'radio', name: 'noc-status', id: 'st-' + o[0], value: o[0], checked: s.status === o[0] ? true : null });
+            r.addEventListener('change', function () { s.setStatus(o[0]); });
+            return h('label', { class: 'check', for: 'st-' + o[0] }, r, h('span', null, h('b', null, o[1]), ' — ' + o[2]));
+          }));
+        var doc = h('div', { class: 'stack' }, h('h3', { class: 'h-sm' }, 'Comentário técnico'),
+          h('label', { class: 'lbl', for: 'noc-comentario' }, 'Escreva como num chamado real: problema, causa raiz, ações e resultado'), com,
+          h('p', { class: 'muted noc-small', id: 'noc-com-ajuda' }, 'Use os quatro rótulos (Problema, Causa raiz, Ações, Resultado). A avaliação mede se cada parte está presente e completa; quem diz se a causa está certa são o diagnóstico, as evidências e o estado da rede, não palavras do texto.'),
+          stBox);
         function validar() {
           var v = s.validate(); if (M.refresh) M.refresh();
           valBox.replaceChildren(h('p', null, h('b', null, v.resolvido ? 'Serviço restaurado e nada que funcionava foi quebrado.' : v.servicoOk ? 'O serviço voltou, mas algo que funcionava foi afetado.' : 'O serviço ainda não foi restaurado.')),
@@ -489,12 +513,24 @@
     function closeIncident() {
       var s = M.sess, id = s.def.id, r = s.close(); stop(); clearTimeout(M.saveTimer);
       var noc = S.noc = S.noc || {}, prev = noc[id] || {};
-      var nr = { sc: Math.max(prev.sc || 0, r.total), r: Math.max(prev.r || 0, r.resolvido ? 1 : 0), u: Math.max(prev.u || 0, r.compreendeu ? 1 : 0), n: (prev.n || 0) + 1, a: prev.a || 0, an: prev.an || 0 };
+      /* rv: rubrica que gerou a melhor nota (resultados antigos, sem rv, são da rubrica 1) */
+      var nr = { sc: Math.max(prev.sc || 0, r.total), r: Math.max(prev.r || 0, r.resolvido ? 1 : 0), u: Math.max(prev.u || 0, r.compreendeu ? 1 : 0), n: (prev.n || 0) + 1, a: prev.a || 0, an: prev.an || 0, rv: r.total >= (prev.sc || 0) ? 2 : (prev.rv || 1) };
       if (r.modo === 'avaliacao') { nr.an += 1; if (r.asCegas) nr.a = Math.max(nr.a, r.total); }
       noc[id] = nr; ctx.save();
-      M.xp = SESS.xpFor(r).filter(function (x) { return ctx.award(x[0], x[1], true) !== null; });
+      /* só a diferença do que já foi creditado (inclusive no modelo antigo), uma vez por chave */
+      M.xp = SESS.xpFor(r, (S.gm && S.gm.once) || {}).filter(function (x) { return ctx.award(x[0], x[1], true) !== null; });
       forget(s.mode, id); M.report = r; M.max = null;
       ctx.rerender(false);
+    }
+
+    /* resultado declarado x estado real, e partes do comentário */
+    function resultadoBox(r) {
+      var ST = SESS.STATUS, q = (r.comentario && r.comentario.qualidade) || {}, nomes = { problema: 'Problema', causa: 'Causa raiz', acoes: 'Ações', resultado: 'Resultado' };
+      return h('section', { class: 'card', 'aria-labelledby': 'rp-st' }, h('h2', { id: 'rp-st', class: 'h-sm' }, 'Resultado e comentário'),
+        h('p', null, h('b', null, 'Você declarou: '), r.status.declarado ? ST[r.status.declarado] : 'nada', ' · ', h('b', null, 'Estado real: '), ST[r.status.real],
+          r.status.coerente === false ? h('span', { class: 'tagc warn' }, 'Diferente do declarado') : r.status.coerente ? h('span', { class: 'tagc good' }, 'Coerente') : null),
+        h('ul', { class: 'noc-evlist' }, SESS.SECOES.map(function (x) { var v = q[x[0]]; return h('li', null, h('span', { class: 'tagc ' + (v === 'ok' ? 'good' : 'warn') }, v === 'ok' ? 'Completa' : v === 'repetido' ? 'Repetida' : 'Faltando ou curta'), ' ', nomes[x[0]]); })),
+        h('p', { class: 'muted noc-small' }, 'Rubrica ' + r.rubrica + ': causa raiz 25, evidências 20, correção 30, validação 15, documentação 10. A nota sai do estado da rede simulada e do que você registrou; é a mesma para o mesmo atendimento.'));
     }
 
     /* ====================== relatório ====================== */
@@ -509,7 +545,8 @@
           h('div', { class: 'noc-total' }, h('strong', null, String(r.total)), h('span', null, 'de 100')),
           h('div', null, h('p', { class: 'h-sm' }, r.quadrante),
             h('p', { class: 'muted' }, (r.resolvido ? 'Serviço restaurado' : 'Serviço não restaurado') + ' · ' + (r.raizCorrigida ? 'causa raiz corrigida' : 'causa raiz ainda presente') + ' · ' + r.numeros.comandos + ' comandos (' + r.numeros.investigacao + ' de investigação) · ' + r.numeros.mudancas + ' mudanças · ' + (r.modo === 'avaliacao' ? '' : r.numeros.dicas + ' dicas · ') + Math.round(r.numeros.tempo / 60) + ' min simulados'),
-            h('p', { class: 'muted noc-small' }, M.xp.length ? 'XP ganho: ' + M.xp.map(function (x) { return '+' + x[0] + ' (' + x[2] + ')'; }).join(', ') + '.' : 'Nenhum XP novo neste atendimento (XP é concedido uma vez por chamado e exige investigação registrada, causa corrigida ou causa demonstrada).'))),
+            h('p', { class: 'muted noc-small' }, M.xp.length ? 'XP ganho: ' + M.xp.map(function (x) { return '+' + x[0] + ' (' + x[2] + ')'; }).join(', ') + '.' : 'Nenhum XP novo neste atendimento. Por chamado: +5 por atendimento válido (investigação, evidência registrada e comentário) e +50 pela resolução correta, compreendida e validada, uma vez só; você recebe apenas o que ainda não tinha ganhado.'))),
+        resultadoBox(r),
         h('section', { class: 'card', 'aria-labelledby': 'rp-dims' }, h('h2', { id: 'rp-dims', class: 'h-sm' }, 'Por critério'),
           h('table', { class: 'noc-table' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Critério'), h('th', { scope: 'col' }, 'Pontos'), h('th', { scope: 'col' }, 'Observações'))),
             h('tbody', null, r.dims.map(function (x) { return h('tr', null, h('th', { scope: 'row' }, x.label), h('td', null, x.pts + ' / ' + x.max), h('td', null, x.notas.filter(Boolean).join(' '))); })))),
@@ -606,11 +643,11 @@
       [[l.a, A, B, 1], [l.b, B, A, -1]].forEach(function (t) {
         /* rótulo de cada ponta, perto do seu equipamento */
         var e = t[0], p = t[1], q = t[2], ux = (q.x - p.x) / LL, uy = (q.y - p.y) / LL, horiz = Math.abs(ux) > 0.6;
-        var dist = horiz ? 26 : (uy > 0.6 ? Math.min(66, LL * 0.45) : Math.min(52, LL * 0.4)), off = 9;
+        var dist = horiz ? 31 : (uy > 0.6 ? Math.min(66, LL * 0.45) : Math.min(52, LL * 0.4)), off = 9;
         var x = p.x + ux * dist + nx * off, y = p.y + uy * dist + ny * off + 2, ifc = lab.devices[e.dev].cfg.ifaces[e.name];
         var anchor = horiz ? (ux > 0 ? 'start' : 'end') : nx > 0.35 ? 'start' : nx < -0.35 ? 'end' : 'middle';
         var txt = Sim.shortIf(e.name); if (st.layer.addr) { if (ifc.ip) txt += ' .' + ifc.ip.a.split('.')[3]; else if (ifc.sw && lab.devices[e.dev].kind !== 'host' && lab.devices[e.dev].kind !== 'router') { var m = lab.D.opMode(e.dev, e.name); txt += m === 'trunk' ? ' tronco' : ' v' + ifc.sw.access; } }
-        if (lab.devices[e.dev].kind === 'host') { if (!st.layer.addr || !ifc.ip) return; x = p.x; y = p.y + 47; anchor = 'middle'; txt = ifc.ip.a; }
+        if (lab.devices[e.dev].kind === 'host') { if (!st.layer.addr || !ifc.ip) return; x = p.x; y = p.y + 55; anchor = 'middle'; txt = ifc.ip.a; }
         g.appendChild(svg('text', { x: x, y: y, class: 'tif', 'text-anchor': anchor }, [txt]));
       });
     });
@@ -624,13 +661,12 @@
       });
     }
     d.devices.forEach(function (x) {
-      var p = P[x.id], dv = lab.devices[x.id], name = dv.cfg.hostname, sel = st.dev === x.id, shape, role = roleFn ? roleFn(x.id) : x.role;
-      if (x.kind === 'router') shape = svg('circle', { cx: p.x, cy: p.y, r: 20, class: 'tshape' });
-      else if (x.kind === 'host') shape = svg('rect', { x: p.x - 18, y: p.y - 13, width: 36, height: 26, rx: 5, class: 'tshape host' });
-      else shape = svg('rect', { x: p.x - 26, y: p.y - 15, width: 52, height: 30, rx: 7, class: 'tshape' + (x.kind === 'l3switch' ? ' l3' : '') });
-      var glyph = svg('text', { x: p.x, y: p.y + 5, class: 'tglyph', 'text-anchor': 'middle', 'aria-hidden': 'true' }, [x.kind === 'router' ? 'R' : x.kind === 'host' ? '▭' : x.kind === 'l3switch' ? 'L3' : 'SW']);
-      var node = svg('g', { class: 'tn' + (sel ? ' sel' : ''), 'data-dev': x.id, role: 'button', tabindex: '0', 'aria-label': name + ', ' + KIND[x.kind] + ' — ' + role + '. Abrir terminal.' },
-        [shape, glyph, svg('text', { x: p.x, y: p.y + (x.kind === 'router' ? 37 : 32), class: 'tlabel', 'text-anchor': 'middle' }, [name])]);
+      var p = P[x.id], dv = lab.devices[x.id], name = dv.cfg.hostname, sel = st.dev === x.id, role = roleFn ? roleFn(x.id) : x.role;
+      /* ícone do catálogo (js/icones.js): mostra só o tipo do equipamento, nunca o estado da falha */
+      var tipo = IC.tipoDoEquipamento(x), icon = IC.desenhar(document, tipo, { transform: 'translate(' + p.x + ',' + p.y + ')', 'aria-hidden': 'true' });
+      var halo = svg('circle', { cx: p.x, cy: p.y, r: 29, class: 'thalo' });
+      var node = svg('g', { class: 'tn' + (sel ? ' sel' : ''), 'data-dev': x.id, 'data-icon': tipo, role: 'button', tabindex: '0', 'aria-pressed': sel ? 'true' : 'false', 'aria-label': name + ', ' + KIND[x.kind] + ' — ' + role + '. Abrir terminal.' },
+        [halo, icon, svg('text', { x: p.x, y: p.y + 40, class: 'tlabel', 'text-anchor': 'middle' }, [name])]);
       node.addEventListener('click', function () { onPick(x.id); });
       node.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onPick(x.id); } });
       g.appendChild(node);

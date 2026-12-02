@@ -7,15 +7,9 @@
   'use strict';
   var NS = 'http://www.w3.org/2000/svg', R = 26, W = 640;
 
-  /* ícones centrados em (0,0). Cada item: [tag, atributos] */
-  var ICONS = {
-    router: [['circle', { r: 21 }], ['path', { d: 'M-12 0H12M8 -4L12 0L8 4M-8 -4L-12 0L-8 4M0 -12V12M-4 -8L0 -12L4 -8M-4 8L0 12L4 8', 'class': 'ic' }]],
-    switch: [['rect', { x: -23, y: -15, width: 46, height: 30, rx: 5 }], ['path', { d: 'M-13 -4H13M9 -8L13 -4L9 0M13 6H-13M-9 2L-13 6L-9 10', 'class': 'ic' }]],
-    pc: [['rect', { x: -17, y: -17, width: 34, height: 23, rx: 3 }], ['path', { d: 'M-7 15H7M0 6V15', 'class': 'ic' }]],
-    server: [['rect', { x: -17, y: -19, width: 34, height: 11, rx: 2 }], ['rect', { x: -17, y: -6, width: 34, height: 11, rx: 2 }], ['rect', { x: -17, y: 7, width: 34, height: 11, rx: 2 }],
-      ['path', { d: 'M-11 -13.5H-6M-11 -0.5H-6M-11 12.5H-6', 'class': 'ic' }]],
-    cloud: [['path', { d: 'M-21 11C-32 11 -32 -4 -19 -4C-19 -17 1 -21 8 -9C21 -13 30 0 21 11Z' }]]
-  };
+  /* ícones: catálogo único do projeto (js/icones.js), o mesmo da Central de Operações */
+  var IC = typeof Icones !== 'undefined' ? Icones : (typeof require === 'function' ? require('./icones.js') : null);
+  var ICONS = IC.ICONES;
 
   function el(doc, tag, attrs, text) {
     var e = doc.createElementNS(NS, tag);
@@ -73,7 +67,7 @@
       if (n.type === 'note') {
         g.appendChild(el(doc, 'text', { y: 4, 'text-anchor': 'middle', 'class': 'tp-note' }, n.label));
       } else {
-        (ICONS[n.type] || ICONS.router).forEach(function (s) { g.appendChild(el(doc, s[0], s[1])); });
+        g.appendChild(IC.desenhar(doc, ICONS[n.type] ? n.type : 'router'));
         g.appendChild(el(doc, 'text', { y: 42, 'text-anchor': 'middle', 'class': 'tp-lbl' }, n.label));
         (n.sub ? [].concat(n.sub) : []).forEach(function (s, i) { g.appendChild(el(doc, 'text', { y: 57 + i * 13, 'text-anchor': 'middle', 'class': 'tp-sub' }, s)); });
       }

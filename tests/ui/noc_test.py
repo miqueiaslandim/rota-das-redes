@@ -110,10 +110,10 @@ with sync_playwright() as p:
     pg.click('.noc-devs button:has-text("R3-FILIAL")'); cmd(pg, 'write memory')
     pg.click('#noc-tab-fech')
     pg.check('#dg-d-mtu')
-    pg.fill('#doc-causa', 'ip mtu 1400 em R3 Gi0/0 diferente de R2 (1500): OSPF preso em EXSTART/EXCHANGE')
-    pg.fill('#doc-acao', 'no ip mtu na Gi0/0 de R3 e write memory')
-    pg.fill('#doc-validacao', 'vizinho FULL nos dois lados e ping do caixa ao ERP sem perda')
-    pg.fill('#doc-prevencao', 'checklist de MTU no plano de mudança e revisão por pares')
+    # 0.6: um comentário técnico único com quatro rótulos e o resultado declarado
+    ok('comentário começa com o modelo de quatro rótulos', all(k in pg.input_value('#noc-comentario') for k in ['Problema:', 'Causa raiz:', 'Ações:', 'Resultado:']))
+    pg.fill('#noc-comentario', 'Problema: caixas da filial Recife sem acesso ao ERP desde a mudança CHG-1907\nCausa raiz: ip mtu 1400 em R3 Gi0/0 diferente de R2 (1500): OSPF preso em EXSTART/EXCHANGE\nAções: no ip mtu na Gi0/0 de R3 e write memory\nResultado: vizinho FULL nos dois lados e ping do caixa ao ERP sem perda')
+    pg.check('#st-resolvido')
     pg.click('button:has-text("Validar resolução")')
     ok('validação confirma o serviço', 'Serviço restaurado' in pg.locator('.noc-val').inner_text())
     run_axe(pg, 'atendimento-fechamento')
@@ -127,6 +127,9 @@ with sync_playwright() as p:
     ok('resolveu e compreendeu', 'Resolveu e compreendeu' in pg.locator('.noc-score').inner_text())
     ok('resolução comentada e referências', pg.locator('.noc-res li').count() >= 4 and pg.locator('a[href*="cisco.com"]').count() >= 1)
     ok('XP complementar concedido', pg.locator('#xp').inner_text() != xp0, xp0)
+    ok('XP da Central: +55 na primeira resolução completa', '+55' in pg.locator('.noc-score').inner_text(), pg.locator('.noc-score').inner_text()[-300:])
+    ok('relatório mostra resultado declarado x real e as partes do comentário', 'Você declarou: Resolvido' in pg.inner_text('#app') and 'Coerente' in pg.inner_text('#app') and pg.locator('#rp-st').count() == 1)
+    ok('rubrica 2 no relatório', all(k in pg.inner_text('.noc-table') for k in ['Causa raiz', 'Evidências', 'Correção', 'Validação', 'Documentação']))
     run_axe(pg, 'avaliacao')
     pg.reload(); pg.goto(URL + '#noc'); pg.wait_for_selector('.noc-queue')
     ok('resultado salvo no navegador', 'Resolvido e compreendido' in pg.locator('.noc-q').first.inner_text())
@@ -150,8 +153,18 @@ with sync_playwright() as p:
         pg.click('.noc-q >> nth=2 >> button'); pg.wait_for_selector('#noc-cmd')
         cmd(pg, 'traceroute 203.0.113.10')
         ok('traceroute mostra !N no gateway (%s %d)' % (theme, vp[0]), '!N' in last_block(pg).inner_text())
+        if vp[0] < 900:
+            # 0.6: no celular, topologia e terminal alternam; trocar não perde o que estava no terminal
+            ok('celular: terminal visível e topologia escondida no início (%s)' % theme, pg.locator('#noc-pane-term').is_visible() and not pg.locator('#noc-pane-topo').is_visible())
+            pg.click('.noc-panes button:has-text("Topologia")')
+            ok('celular: alternar para a topologia (%s)' % theme, pg.locator('#noc-pane-topo').is_visible() and not pg.locator('#noc-pane-term').is_visible())
+        else:
+            ok('computador: topologia e terminal lado a lado (%s)' % theme, pg.evaluate("(() => { const a = document.querySelector('#noc-pane-topo').getBoundingClientRect(), b = document.querySelector('#noc-pane-term').getBoundingClientRect(); return a.right <= b.left + 1 && Math.abs(a.top - b.top) < 4; })()"))
         pg.click('button:has-text("Endereços e VLANs")')
         run_axe(pg, 'atendimento-%s-%d' % (theme, vp[0]))
+        if vp[0] < 900:
+            pg.click('.noc-panes button:has-text("Terminal")')
+            ok('celular: voltar ao terminal preserva a saída (%s)' % theme, '!N' in last_block(pg).inner_text())
         sw = pg.evaluate('document.documentElement.scrollWidth')
         ok('sem rolagem horizontal da página (%s %d)' % (theme, vp[0]), sw <= vp[0] + 1, str(sw))
         if errs: ok('sem erros de página', False, errs)

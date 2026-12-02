@@ -65,7 +65,7 @@ with sync_playwright() as p:
     ok('caderno: o relógio não fecha "Evidências associadas" aberto pela pessoa', pg.locator('.noc-hyp.st-analise details[open]').count() == 1)
     pg.locator('.noc-hyp.st-analise input[type=checkbox]').first.check(); pg.wait_for_timeout(1200)
     ok('caderno: associar evidência mantém o detalhe aberto', pg.locator('.noc-hyp.st-analise details[open]').count() == 1)
-    pg.click('#noc-tab-fech'); pg.fill('#doc-causa', 'suspeita de MTU diferente entre R2 e R3')
+    pg.click('#noc-tab-fech'); pg.fill('#noc-comentario', 'Causa raiz: suspeita de MTU diferente entre R2 e R3'); pg.check('#st-inconclusivo')
     pg.wait_for_timeout(700)
     ok('indicador de salvamento', 'Salvo neste navegador' in pg.inner_text('#noc-save'))
     pg.evaluate('window.scrollTo(0, document.body.scrollHeight)'); pg.reload(); go_noc(pg); pg.wait_for_timeout(300)
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     ok('retomada: mesmo equipamento e mesmo modo de configuração', prompt(pg) == 'R3-FILIAL(config-if)#', prompt(pg))
     ok('retomada: tela do terminal refeita a partir do registro', pg.locator('.term-out .tblock').count() >= 4 and 'EXSTART' in pg.locator('.term-out').inner_text())
     ok('retomada: evidência e hipótese preservadas', 'Evidências (1)' in pg.inner_text('.noc-tabs') and 'Hipóteses (1)' in pg.inner_text('.noc-tabs'))
-    pg.click('#noc-tab-fech'); ok('retomada: registro do incidente preservado', pg.input_value('#doc-causa') == 'suspeita de MTU diferente entre R2 e R3')
+    pg.click('#noc-tab-fech'); ok('retomada: comentário e resultado declarado preservados', pg.input_value('#noc-comentario') == 'Causa raiz: suspeita de MTU diferente entre R2 e R3' and pg.is_checked('#st-inconclusivo'))
     ok('retomada: sem aviso de divergência', pg.locator('.noc-warn').count() == 0)
     pg.press('#noc-cmd', 'ArrowUp'); ok('retomada: histórico de comandos (↑)', pg.input_value('#noc-cmd') == 'do show ip ospf neighbor', pg.input_value('#noc-cmd'))
 

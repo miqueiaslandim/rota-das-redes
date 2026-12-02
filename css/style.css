@@ -362,11 +362,6 @@ svg.topo { display: block; width: 100%; min-width: 600px; height: auto; }
 .topofig summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 .tp-zone { fill: none; stroke: var(--line); stroke-width: 2; stroke-dasharray: 6 6; }
 .tp-zlbl { font: 700 12px var(--font-mono); fill: var(--muted); }
-.tp-node circle, .tp-node rect, .tp-node path { fill: var(--surface); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
-.tp-node path.ic { fill: none; stroke-linecap: round; }
-.tp-node.t-router circle, .tp-node.t-router path.ic { stroke: var(--l2); }
-.tp-node.t-switch rect, .tp-node.t-switch path.ic { stroke: var(--l1); }
-.tp-node.t-cloud path { stroke: var(--muted); stroke-dasharray: 4 3; fill: var(--surface2); }
 .tp-lbl { font: 700 14px var(--font-display); fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
 .tp-sub { font: 500 10.5px var(--font-mono); fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
 .tp-if { font: 500 10.5px var(--font-mono); fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
@@ -532,9 +527,19 @@ textarea.fx-in { resize: vertical; }
 .noc-q-id { font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted); margin-bottom: 2px; }
 .noc-clock { font-family: var(--font-mono); font-weight: 500; color: var(--ink); background: var(--surface2); padding: 1px 6px; border-radius: 5px; }
 .noc-small { font-size: 0.84rem; }
-.noc-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+/* 0.6: chamado e monitoramento no topo; bancada com topologia e terminal lado a lado */
+.noc-top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: start; margin-bottom: 16px; }
 .noc-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-@media (max-width: 980px) { .noc-grid { grid-template-columns: minmax(0, 1fr); } }
+.noc-bench { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; margin-bottom: 16px; }
+/* no computador, a topologia acompanha a rolagem do terminal (fica visível ao lado dele) */
+@media (min-width: 900px) { .noc-bench > .noc-topo-card:not(.noc-max) { position: sticky; top: 112px; } }
+.noc-panes { display: none; }
+@media (max-width: 980px) { .noc-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 899px) {
+  .noc-bench { grid-template-columns: minmax(0, 1fr); }
+  .noc-panes { display: inline-flex; justify-self: start; }
+  .noc-bench[data-pane="term"] > .noc-topo-card:not(.noc-max), .noc-bench[data-pane="topo"] > .noc-term:not(.noc-max) { display: none; }
+}
 .noc-ticket p + p, .noc-ticket details { margin-top: 8px; }
 .noc-ticket summary, .noc-limits summary, .noc-hev summary { cursor: pointer; font-weight: 600; }
 .noc-limits ul { margin: 10px 0; }
@@ -562,15 +567,7 @@ textarea.fx-in { resize: vertical; }
 .noc-svg .tif { font-family: var(--font-mono); font-size: 12px; fill: var(--muted); paint-order: stroke; stroke: var(--surface2); stroke-width: 4px; }
 .noc-svg .tnet { fill: var(--l2); font-weight: 500; }
 .noc-svg .tn { cursor: pointer; outline: none; }
-.noc-svg .tshape { fill: var(--surface); stroke: var(--ink); stroke-width: 2.5; }
-.noc-svg .tshape.l3 { stroke-width: 3.5; }
-.noc-svg .tshape.host { stroke-dasharray: none; }
-.noc-svg .tglyph { font-family: var(--font-display); font-weight: 800; font-size: 13px; fill: var(--ink); pointer-events: none; }
 .noc-svg .tlabel { font-family: var(--font-display); font-weight: 700; font-size: 14px; fill: var(--ink); paint-order: stroke; stroke: var(--surface2); stroke-width: 5px; }
-.noc-svg .tn.sel .tshape { fill: var(--focus); stroke: #0F1B2A; }
-.noc-svg .tn.sel .tglyph { fill: #0F1B2A; }
-.noc-svg .tn:focus-visible .tshape { stroke: var(--l2); stroke-width: 5; }
-.noc-svg .tn:hover .tshape { stroke-width: 4; }
 .noc-svg .tadj { fill: none; stroke-width: 2.5; stroke-dasharray: 2 5; stroke-linecap: round; }
 .noc-svg .tadj.ok { stroke: var(--ok); }
 .noc-svg .tadj.bad { stroke: var(--l3); }
@@ -700,3 +697,17 @@ a.prog-line { color: inherit; text-decoration: none; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; font: inherit; cursor: pointer; }
 .linkbtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .rsrc { margin-top: 6px; }
+
+/* 0.6 · ícones do catálogo (js/icones.js), usados nos labs e na Central */
+.ic-b { fill: var(--surface); stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.ic-d { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic-p { fill: var(--ink); }
+.ic-cloud .ic-b { fill: var(--surface2); stroke: var(--muted); stroke-dasharray: 4 3; }
+.tp-node.t-router .ic-b, .tp-node.t-router .ic-d { stroke: var(--l2); }
+.tp-node.t-switch .ic-b, .tp-node.t-switch .ic-d { stroke: var(--l1); }
+.noc-svg .tn .ic { pointer-events: none; }
+.noc-svg .thalo { fill: transparent; stroke: none; }
+.noc-svg .tn:hover .thalo { fill: var(--line); }
+.noc-svg .tn.sel .thalo { fill: var(--focus); }
+.noc-svg .tn.sel .ic-b { stroke-width: 2.6; }
+.noc-svg .tn:focus-visible .thalo { stroke: var(--l2); stroke-width: 3; }

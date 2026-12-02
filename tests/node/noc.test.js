@@ -113,7 +113,9 @@ t('I3: rota padrão estática em R2 é contorno (rota BGP continua inválida)', 
 });
 t('I3: rota estática para o enlace do provedor é correção alternativa (citada pela Cisco), com nota menor que next-hop-self', () => {
   const s = sess('inc-bgp-parceiro'); cfgMode(s, 'R2', 'ip route 198.51.100.0 255.255.255.252 10.30.12.1'); const r = s.report();
-  assert.ok(r.resolvido && r.raizCorrigida); assert.strictEqual(r.tipoCorrecao, 'correcao-alternativa'); assert.strictEqual(r.dims.find(d => d.id === 'correcao').pts, 16);
+  assert.ok(r.resolvido && r.raizCorrigida); assert.strictEqual(r.tipoCorrecao, 'correcao-alternativa');
+  // rubrica 2: correção vale 30 (16 de 20 no cálculo bruto → 24 de 30)
+  assert.strictEqual(r.componentes.find(d => d.id === 'correcao').pts, 16); assert.strictEqual(r.dims.find(d => d.id === 'correcao').pts, 24);
 });
 t('I3: mexer no equipamento do provedor viola a proteção; derrubar o eBGP é prejudicial', () => {
   const s = sess('inc-bgp-parceiro'); cfgMode(s, 'ISP', 'router bgp 65000', 'neighbor 198.51.100.2 description X'); assert.ok(!s.validate(false).protecaoOk);
@@ -154,7 +156,8 @@ t('comandos de investigação não tiram pontos', () => {
   run(b, 'R2', 'enable', 'show ip route', 'show ip ospf neighbor', 'show ip protocols');
   [a, b].forEach(s => cfgMode(s, 'R3', 'int g0/0', 'no ip mtu'));
   const ra = a.report(), rb = b.report();
-  ['correcao', 'diagnostico', 'hipoteses', 'autonomia', 'documentacao', 'validacao'].forEach(k => assert.ok(rb.dims.find(d => d.id === k).pts >= ra.dims.find(d => d.id === k).pts, k));
+  ['causa', 'correcao', 'documentacao', 'validacao'].forEach(k => assert.ok(rb.dims.find(d => d.id === k).pts >= ra.dims.find(d => d.id === k).pts, k));
+  ['diagnostico', 'hipoteses', 'autonomia'].forEach(k => assert.ok(rb.componentes.find(d => d.id === k).pts >= ra.componentes.find(d => d.id === k).pts, k));
 });
 
 /* ---------- avaliação: resolver × compreender ---------- */
@@ -181,9 +184,11 @@ t('diagnóstico correto sem resolver: compreendeu, mas não resolveu', () => {
   const s = idealOspf(); s.revertAll(); const r = s.close(); assert.ok(!r.resolvido && r.compreendeu);
 });
 t('hipótese incorreta confirmada tira pontos; dicas custam pouco', () => {
-  const a = idealOspf(); const ra = a.report().dims.find(d => d.id === 'hipoteses').pts;
-  a.setHyp('h-rid', 'confirmada', []); const rb = a.report().dims.find(d => d.id === 'hipoteses').pts; assert.ok(rb < ra, ra + ' > ' + rb);
-  const b = idealOspf(); b.hint(); b.hint(); const auto = b.report().dims.find(d => d.id === 'autonomia').pts; assert.strictEqual(auto, 2); assert.strictEqual(b.hint() !== null, true); assert.strictEqual(b.hint(), null);
+  const a = idealOspf(); const ra = a.report().componentes.find(d => d.id === 'hipoteses').pts, ca = a.report().dims.find(d => d.id === 'causa').pts;
+  a.setHyp('h-rid', 'confirmada', []); const rb = a.report().componentes.find(d => d.id === 'hipoteses').pts; assert.ok(rb < ra, ra + ' > ' + rb);
+  assert.ok(a.report().dims.find(d => d.id === 'causa').pts < ca, 'a causa raiz (rubrica 2) também cai');
+  const b = idealOspf(), cb = b.report().dims.find(d => d.id === 'causa').pts; b.hint(); b.hint(); const rr = b.report(); assert.strictEqual(rr.componentes.find(d => d.id === 'autonomia').pts, 2);
+  assert.strictEqual(rr.dims.find(d => d.id === 'causa').pts, cb - 3, 'duas dicas custam 3 pontos na causa raiz'); assert.strictEqual(b.hint() !== null, true); assert.strictEqual(b.hint(), null);
 });
 t('validação: sem teste fim a fim e sem salvar a configuração perde pontos', () => {
   const s = sess('inc-ospf-filial'); cfgMode(s, 'R3', 'int g0/0', 'no ip mtu'); const v = s.report().dims.find(d => d.id === 'validacao');

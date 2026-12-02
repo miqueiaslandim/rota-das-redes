@@ -8,6 +8,8 @@ let n = 0, f = 0; const t = (name, fn) => { try { fn(); n++; console.log('PASS',
 const ids = I.list.map(d => d.id);
 const cfgMode = (s, dev, ...lines) => ['enable', 'configure terminal', ...lines, 'end'].map(l => s.run(dev, l));
 const dim = (r, id) => r.dims.find(d => d.id === id).pts;
+/* rubrica 2: hipóteses, diagnóstico e autonomia continuam calculados (sustentam a causa raiz) e ficam em r.componentes */
+const comp = (r, id) => r.componentes.find(d => d.id === id).pts;
 const rt = rec => JSON.parse(JSON.stringify(rec));
 /* imita a página: 1 s por "tick" e leitura das mensagens de console de todos os terminais abertos */
 const tick = (s, k) => { for (let i = 0; i < k; i++) { s.tick(1); Object.keys(s.clis).forEach(d => s.drain(d)); } };
@@ -97,15 +99,17 @@ function avalIdeal(id, blind) {
 }
 t('avaliação: atendimento completo às cegas tira nota alta, "resolveu e compreendeu" e XP de avaliação', () => {
   const r = avalIdeal('inc-bgp-parceiro').close(); assert.ok(r.total >= 85, r.total + ' ' + JSON.stringify(r.dims.map(d => d.id + ':' + d.pts)));
-  assert.ok(r.compreendeu && r.resolvido && r.asCegas); assert.strictEqual(dim(r, 'diagnostico'), 15); assert.strictEqual(dim(r, 'autonomia'), 5);
+  assert.ok(r.compreendeu && r.resolvido && r.asCegas); assert.strictEqual(comp(r, 'diagnostico'), 15); assert.strictEqual(comp(r, 'autonomia'), 5); assert.ok(dim(r, 'causa') >= 22, String(dim(r, 'causa')));
   assert.ok(SS.xpFor(r).some(x => /:avaliacao$/.test(x[1])));
   const r2 = avalIdeal('inc-bgp-parceiro', false).close(); assert.ok(!r2.asCegas); assert.ok(!SS.xpFor(r2).some(x => /:avaliacao$/.test(x[1])), 'sem XP de avaliação se não foi às cegas');
 });
 t('avaliação: diagnóstico estruturado com crédito parcial', () => {
   const s = SS.create('inc-bgp-parceiro', { mode: 'avaliacao' });
-  s.setDiagEval({ dev: 'R2', cat: 'bgp', txt: 'o next-hop do provedor não é alcançável a partir do R2' }); assert.strictEqual(dim(s.report(), 'diagnostico'), 12);
-  s.setDiagEval({ dev: 'R2', cat: 'ospf' }); assert.strictEqual(dim(s.report(), 'diagnostico'), 6);
-  s.setDiagEval({ dev: 'PC', cat: 'servidor', txt: 'portal fora do ar' }); assert.strictEqual(dim(s.report(), 'diagnostico'), 0);
+  // 0.6: só as escolhas estruturadas pontuam (tecnologia 8, equipamento 7 ou 3 se relacionado); o texto livre não muda a nota
+  s.setDiagEval({ dev: 'R2', cat: 'bgp', txt: 'o next-hop do provedor não é alcançável a partir do R2' }); assert.strictEqual(comp(s.report(), 'diagnostico'), 11);
+  s.setDiagEval({ txt: 'qualquer coisa sem relação' }); assert.strictEqual(comp(s.report(), 'diagnostico'), 11, 'texto livre não altera o diagnóstico');
+  s.setDiagEval({ dev: 'R2', cat: 'ospf' }); assert.strictEqual(comp(s.report(), 'diagnostico'), 3);
+  s.setDiagEval({ dev: 'PC', cat: 'servidor', txt: 'portal fora do ar' }); assert.strictEqual(comp(s.report(), 'diagnostico'), 0);
   s.setDiagEval({ dev: 'NAO', cat: 'zzz', txt: 5 }); assert.strictEqual(s.diagEval.dev, 'PC', 'valores inválidos ignorados');
 });
 t('avaliação: tentativa e erro e interrupções em produção custam pontos; no treino só aparecem no relatório', () => {
@@ -113,13 +117,14 @@ t('avaliação: tentativa e erro e interrupções em produção custam pontos; n
     ['ip ospf hello-interval 5', 'ip ospf network point-to-point', 'ip ospf cost 50', 'ip ospf priority 0'].forEach(c => { cfgMode(s, 'R3', 'int gi0/0', c); s.undo(); });
     cfgMode(s, 'R1', 'int gi0/0', 'shutdown'); s.undo(); cfgMode(s, 'R3', 'int gi0/0', 'no ip mtu'); return s.report(); };
   const tr = play('treino'), av = play('avaliacao');
-  assert.strictEqual(dim(tr, 'correcao'), 20); assert.ok(dim(av, 'correcao') <= 20 - 3 - 3, String(dim(av, 'correcao')));
+  assert.strictEqual(comp(tr, 'correcao'), 20); assert.ok(comp(av, 'correcao') <= 20 - 3 - 3, String(comp(av, 'correcao')));
+  assert.strictEqual(dim(tr, 'correcao'), 30); assert.strictEqual(dim(av, 'correcao'), Math.round(comp(av, 'correcao') * 1.5));
   assert.strictEqual(av.impactos.length, 1); assert.ok(/R1-MATRIZ/.test(av.impactos[0].dev)); assert.strictEqual(tr.impactos.length, 1);
   assert.strictEqual(av.numeros.desfeitas, 5);
 });
 t('avaliação: hipótese do catálogo que não se aplica — descartar não pontua, confirmar tira pontos', () => {
-  const s = SS.create('inc-ospf-filial', { mode: 'avaliacao' }); s.setHyp('g-tronco', 'descartada'); s.setHyp('g-bgp-nh', 'descartada'); assert.strictEqual(dim(s.report(), 'hipoteses'), 0);
-  s.setHyp('g-ospf-mtu', 'confirmada'); const a = dim(s.report(), 'hipoteses'); s.setHyp('g-bgp-sessao', 'confirmada'); assert.strictEqual(dim(s.report(), 'hipoteses'), Math.max(0, a - 3));
+  const s = SS.create('inc-ospf-filial', { mode: 'avaliacao' }); s.setHyp('g-tronco', 'descartada'); s.setHyp('g-bgp-nh', 'descartada'); assert.strictEqual(comp(s.report(), 'hipoteses'), 0);
+  s.setHyp('g-ospf-mtu', 'confirmada'); const a = comp(s.report(), 'hipoteses'); s.setHyp('g-bgp-sessao', 'confirmada'); assert.strictEqual(comp(s.report(), 'hipoteses'), Math.max(0, a - 3));
 });
 
 /* ======================= metodologia: brechas fechadas ======================= */
@@ -130,7 +135,7 @@ t('brecha: fixar tudo indiscriminadamente reduz a nota de evidências', () => {
   [s.run('R3', 'show ip ospf neighbor'), s.run('R3', 'show ip interface GigabitEthernet0/0')].forEach(e => s.pin(e.n));
   const focado = SS.create('inc-ospf-filial'); focado.run('R3', 'enable'); [focado.run('R3', 'show ip ospf neighbor'), focado.run('R3', 'show ip interface GigabitEthernet0/0')].forEach(e => focado.pin(e.n));
   const a = s.report(), b = focado.report(); assert.ok(dim(a, 'evidencias') < dim(b, 'evidencias'), dim(a, 'evidencias') + ' < ' + dim(b, 'evidencias'));
-  assert.ok(a.dims[0].notas.join(' ').indexOf('sem relação') >= 0);
+  assert.ok(a.dims.find(d => d.id === 'evidencias').notas.join(' ').indexOf('sem relação') >= 0);
 });
 t('brecha: associar todas as evidências a todas as hipóteses não maximiza a nota', () => {
   const build = careful => { const s = SS.create('inc-ospf-filial'); ['R2', 'R3'].forEach(d => s.run(d, 'enable'));
@@ -138,24 +143,28 @@ t('brecha: associar todas as evidências a todas as hipóteses não maximiza a n
     const mtu = s.pin(s.run('R3', 'show ip interface GigabitEthernet0/0').n), adj = s.pin(s.run('R3', 'show ip ospf neighbor').n), par = s.pin(s.run('R2', 'show ip ospf interface GigabitEthernet0/1').n);
     const all = s.pins.map(p => p.id);
     s.setHyp('h-mtu', 'confirmada', careful ? [mtu.id, adj.id] : all); s.setHyp('h-timers', 'descartada', careful ? [par.id] : all); s.setHyp('h-area', 'descartada', careful ? [par.id] : all);
-    return dim(s.report(), 'hipoteses'); };
+    return comp(s.report(), 'hipoteses'); };
   assert.ok(build(false) < build(true), build(false) + ' < ' + build(true));
 });
 t('brecha: descartar todas as hipóteses sem evidência não pontua', () => {
   const s = SS.create('inc-vlan-andar2'); I.get('inc-vlan-andar2').hipoteses.filter(h => !h.certa).forEach(h => s.setHyp(h.id, 'descartada'));
-  assert.strictEqual(dim(s.report(), 'hipoteses'), 0);
+  assert.strictEqual(comp(s.report(), 'hipoteses'), 0);
 });
 t('brecha: texto de enchimento e campos repetidos na documentação', () => {
   const s = SS.create('inc-ospf-filial'); const txt = 'ip mtu 1400 em R3 causou EXSTART no OSPF';
-  s.setDoc({ causa: txt, acao: txt, validacao: txt, prevencao: txt }); let r = s.report(); assert.strictEqual(dim(r, 'documentacao'), 4, 'só um campo conta + palavra-chave');
-  s.setDoc({ causa: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaa', acao: 'x x x x x x x x x x x x', validacao: '....................', prevencao: '' }); r = s.report(); assert.strictEqual(dim(r, 'documentacao'), 0);
+  // 0.6: comentário único; partes repetidas contam uma vez (1 de 4 → 3 pontos de 10)
+  s.setComment('Problema: ' + txt + '\nCausa raiz: ' + txt + '\nAções: ' + txt + '\nResultado: ' + txt); let r = s.report(); assert.strictEqual(dim(r, 'documentacao'), 3, 'só uma parte conta');
+  s.setComment('Problema: aaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nCausa raiz: x x x x x x x x x x x x\nAções: ....................\nResultado:'); r = s.report(); assert.strictEqual(dim(r, 'documentacao'), 0);
+  // atendimentos salvos antes da 0.6 (quatro campos) viram comentário com rótulos
+  const old = SS.create('inc-ospf-filial'); old.setDoc({ causa: txt, acao: txt, validacao: txt, prevencao: txt }); assert.strictEqual(dim(old.report(), 'documentacao'), 3);
   assert.deepStrictEqual(SS.docQuality({ causa: txt, acao: 'no ip mtu na Gi0/0 de R3 e write memory', validacao: '', prevencao: txt }), { causa: 'ok', acao: 'ok', validacao: 'curto', prevencao: 'repetido' });
 });
 t('brecha: encerrar sem fazer nada não dá XP e tira nota baixa', () => {
   ids.forEach(id => { const r = SS.create(id).close(); assert.ok(r.total <= 10, id + ' ' + r.total); assert.deepStrictEqual(SS.xpFor(r), []); });
 });
-t('XP: chute certo sem investigação dá só o XP da correção; contorno não dá XP de correção', () => {
-  const s = SS.create('inc-ospf-filial'); cfgMode(s, 'R3', 'int gi0/0', 'no ip mtu'); const x = SS.xpFor(s.close()).map(a => a[1]); assert.deepStrictEqual(x, ['noc:inc-ospf-filial:resolvido']);
+t('XP: chute certo sem investigação não dá XP; contorno também não', () => {
+  // 0.6: sem investigação registrada e sem comentário o atendimento não é válido: o chute certo não dá XP
+  const s = SS.create('inc-ospf-filial'); cfgMode(s, 'R3', 'int gi0/0', 'no ip mtu'); assert.deepStrictEqual(SS.xpFor(s.close()), []);
   const c = SS.create('inc-ospf-filial'); cfgMode(c, 'R3', 'int gi0/0', 'ip ospf mtu-ignore'); assert.deepStrictEqual(SS.xpFor(c.close()), []);
 });
 
