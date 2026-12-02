@@ -10,9 +10,9 @@ window.QUIZ = [
   { id: 'q103', lv: 1, topic: 'Switching', q: 'Um switch recebe um quadro unicast cujo MAC de destino não está na tabela MAC. O que ele faz?',
     opts: ['Envia por todas as portas da mesma VLAN, exceto a de entrada (flooding)', 'Descarta o quadro até aprender o MAC de destino pela resposta do host', 'Envia o quadro apenas à porta de uplink ou ao gateway padrão da VLAN', 'Pede o MAC de destino ao roteador por uma mensagem ICMP e espera a resposta'],
     why: 'É o unknown unicast flooding. Quando o destino responder, o switch aprende o MAC dele na porta de origem da resposta e deixa de inundar.' },
-  { id: 'q104', lv: 1, topic: 'Subnetting', q: 'Quantos hosts utilizáveis tem uma rede /26?',
+  { id: 'q104', lv: 1, topic: 'Subnetting', q: 'Quantos endereços IPv4 podem ser atribuídos a interfaces de hosts em uma sub-rede /26 convencional?',
     opts: ['62', '64', '60', '126'],
-    why: '32 − 26 = 6 bits de host. 2^6 = 64 endereços. Menos o de rede e o de broadcast = 62.' },
+    why: '32 − 26 = 6 bits de host, então o bloco tem 2^6 = 64 endereços no total. Numa sub-rede convencional, o primeiro (endereço de rede) e o último (broadcast) não vão para interfaces: sobram 62. Exceções: /31 em enlaces ponto a ponto (RFC 3021) usa os dois endereços, e /32 identifica um único endereço.' },
   { id: 'q105', lv: 1, topic: 'Endereçamento', q: 'Qual destes endereços é privado (RFC 1918)?',
     opts: ['172.20.5.9', '172.32.0.1', '192.169.1.1', '11.0.0.1'],
     why: 'As faixas privadas são 10.0.0.0/8, 172.16.0.0/12 (172.16.0.0 a 172.31.255.255) e 192.168.0.0/16. 172.32.x.x e 192.169.x.x ficam fora delas.' },
@@ -71,6 +71,9 @@ window.QUIZ = [
   { id: 'q123', lv: 1, topic: 'IOS', q: 'Qual prompt indica que você está no modo de configuração global de um roteador Cisco?',
     opts: ['Router(config)#', 'Router>', 'Router#', 'Router(config-if)#'],
     why: 'O Router> é o modo usuário e o Router# é o modo privilegiado. Com configure terminal você chega ao Router(config)#. O Router(config-if)# é o submodo de interface.' },
+  { id: 'q124', lv: 1, topic: 'Subnetting', q: 'Num enlace ponto a ponto entre dois roteadores endereçado com /31 (RFC 3021), quantos endereços podem ser atribuídos às interfaces?',
+    opts: ['2', '0', '1', '4'],
+    why: 'Um /31 tem 2 endereços no total. A RFC 3021 permite usar os dois em enlaces ponto a ponto, onde não há necessidade de endereço de rede nem de broadcast. Em sub-redes convencionais (/30 ou maiores) esses dois continuam reservados, e por isso um /30 tem só 2 atribuíveis de 4.' },
 
   /* ===== Nível 2 · CCNA ===== */
   { id: 'q201', lv: 2, topic: 'Trunk', q: 'Os dois lados de um trunk 802.1Q têm native VLAN diferentes (1 e 99). O que acontece?',
@@ -161,6 +164,9 @@ window.QUIZ = [
   { id: 'q229', lv: 2, topic: 'Roteamento', q: 'Qual a distância administrativa padrão do OSPF, do EIGRP interno e do eBGP, respectivamente?',
     opts: ['110, 90 e 20', '90, 110 e 20', '110, 170 e 200', '20, 90 e 110'],
     why: 'OSPF 110, EIGRP interno 90 e eBGP 20. O EIGRP externo é 170 e o iBGP é 200. Menor distância administrativa vence quando duas fontes oferecem o mesmo prefixo.' },
+  { id: 'q230', lv: 2, topic: 'Subnetting', q: 'Para que serve normalmente um prefixo /32 em IPv4?',
+    opts: ['Identificar um único endereço, como a loopback de um roteador ou uma rota de host', 'Criar um enlace ponto a ponto com dois endereços atribuíveis às interfaces', 'Formar uma sub-rede com dois endereços atribuíveis, além da rede e do broadcast', 'Representar a rota padrão em uma tabela de roteamento'],
+    why: 'Um /32 tem um único endereço. É o que se usa em loopbacks (router-id, origem de sessões BGP) e em rotas de host. O enlace ponto a ponto com dois endereços atribuíveis é o /31 (RFC 3021); dois atribuíveis mais rede e broadcast é o /30; a rota padrão é 0.0.0.0/0.' },
 
   /* ===== Nível 3 · ENCOR ===== */
   { id: 'q301', lv: 3, topic: 'Arquitetura', q: 'No desenho 2-tier (collapsed core), quais camadas são combinadas?',

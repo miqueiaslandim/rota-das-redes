@@ -501,10 +501,11 @@
     var d = Net.describe(p.ip, p.prefix), ip = Net.intToIp;
     var rows = [
       ['Endereço informado', ip(d.ip) + '/' + d.prefix], ['Endereço de rede', ip(d.network)], ['Máscara', ip(d.mask)], ['Wildcard', ip(d.wildcard)],
-      ['Broadcast', ip(d.broadcast)], ['Primeiro host', ip(d.first)], ['Último host', ip(d.last)], ['Hosts utilizáveis', d.hosts.toLocaleString('pt-BR')],
-      ['Endereços no bloco', d.total.toLocaleString('pt-BR')], ['Tipo', d.kind]
+      ['Broadcast', d.prefix >= 31 ? 'não há (' + (d.prefix === 31 ? 'enlace ponto a ponto, RFC 3021' : 'um único endereço') + ')' : ip(d.broadcast)],
+      ['Primeiro atribuível', ip(d.first)], ['Último atribuível', ip(d.last)],
+      ['Endereços no bloco', d.total.toLocaleString('pt-BR')], ['Atribuíveis a hosts', d.hosts.toLocaleString('pt-BR') + (d.prefix <= 30 ? ' (sem rede e broadcast)' : '')], ['Tipo', d.kind]
     ];
-    if (d.prefix >= 31) rows.push(['Observação', d.prefix === 31 ? '/31 serve para link ponto a ponto (RFC 3021): os dois endereços são utilizáveis.' : '/32 identifica um único host (loopback, rota de host).']);
+    if (d.prefix >= 31) rows.push(['Observação', d.prefix === 31 ? '/31 serve para enlace ponto a ponto (RFC 3021): os dois endereços são atribuíveis às interfaces.' : '/32 identifica um único endereço (loopback, rota de host).']);
     var tbl = h('div', { class: 'tbl-wrap', tabindex: '0', role: 'region', 'aria-label': 'Tabela: use as setas para rolar' }, h('table', { class: 'tbl' }, h('tbody', null, rows.map(function (r) { return h('tr', null, h('th', { scope: 'row' }, r[0]), h('td', { class: 'mono' }, r[1])); }))));
     var bits = h('div', { class: 'card' },
       h('div', { class: 'bits-row' }, h('b', null, 'IP'), bitsHtml(d.ip, d.prefix)),

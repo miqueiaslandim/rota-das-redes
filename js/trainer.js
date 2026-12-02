@@ -24,15 +24,15 @@
            'Máscara   ' + Net.bin(d.mask) + '  ' + ip(d.mask) + '  (/' + p + ')\n' +
            'Rede (E)  ' + Net.bin(d.network) + '  ' + ip(d.network) + '\n' +
            'Broadcast ' + Net.bin(d.broadcast) + '  ' + ip(d.broadcast) + '\n' +
-           'Bloco = 2^' + (32 - p) + ' = ' + d.total + ' endereços; hosts utilizáveis = ' + (d.total - 2) + '.';
+           'Bloco = 2^' + (32 - p) + ' = ' + d.total + ' endereços; ' + (p <= 30 ? 'atribuíveis a hosts = ' + (d.total - 2) + ' (sem rede e broadcast).' : p === 31 ? 'em enlace ponto a ponto /31 (RFC 3021) os 2 são atribuíveis.' : '/32 é um único endereço.');
   }
 
   /* ---------- Nível 1: fundamentos ---------- */
   var L1 = [
     function (rng) {
       var p = ri(rng, 22, 30), h = Math.pow(2, 32 - p) - 2;
-      return { prompt: 'Quantos hosts utilizáveis existem em uma rede /' + p + '?', answer: String(h), placeholder: 'ex.: 254',
-        explain: 'Bits de host = 32 − ' + p + ' = ' + (32 - p) + '.\nEndereços totais = 2^' + (32 - p) + ' = ' + (h + 2) + '.\nUtilizáveis = total − rede − broadcast = ' + h + '.' };
+      return { prompt: 'Quantos endereços IPv4 podem ser atribuídos a interfaces de hosts em uma sub-rede /' + p + ' convencional?', answer: String(h), placeholder: 'ex.: 254',
+        explain: 'Bits de host = 32 − ' + p + ' = ' + (32 - p) + '.\nEndereços totais = 2^' + (32 - p) + ' = ' + (h + 2) + '.\nAtribuíveis a hosts = total − endereço de rede − broadcast = ' + h + '.\n(Exceções: /31 em enlace ponto a ponto, RFC 3021, e /32, um único endereço.)' };
     },
     function (rng) {
       var p = ri(rng, 17, 30), m = ip(Net.prefixToMask(p));
@@ -64,12 +64,12 @@
     },
     function (rng) {
       var a = randIp(rng), p = ri(rng, 20, 29), d = Net.describe(a, p);
-      return { prompt: 'Qual o PRIMEIRO host utilizável da rede de ' + ip(a) + '/' + p + '?', answer: ip(d.first), placeholder: '10.0.0.1',
+      return { prompt: 'Qual o PRIMEIRO endereço atribuível a um host na sub-rede de ' + ip(a) + '/' + p + '?', answer: ip(d.first), placeholder: '10.0.0.1',
         explain: explainAnd(a, p) + '\nPrimeiro host = rede + 1 = ' + ip(d.first) + '.' };
     },
     function (rng) {
       var a = randIp(rng), p = ri(rng, 20, 29), d = Net.describe(a, p);
-      return { prompt: 'Qual o ÚLTIMO host utilizável da rede de ' + ip(a) + '/' + p + '?', answer: ip(d.last), placeholder: '10.0.0.254',
+      return { prompt: 'Qual o ÚLTIMO endereço atribuível a um host na sub-rede de ' + ip(a) + '/' + p + '?', answer: ip(d.last), placeholder: '10.0.0.254',
         explain: explainAnd(a, p) + '\nÚltimo host = broadcast − 1 = ' + ip(d.last) + '.' };
     },
     function (rng) {
@@ -88,7 +88,7 @@
   var L3 = [
     function (rng) {
       var n = pick(rng, [6, 12, 25, 30, 50, 100, 120, 200, 500, 1000, 2000]), p = Net.prefixForHosts(n);
-      return { prompt: 'Qual o MAIOR prefixo (menor bloco) que comporta ' + n + ' hosts utilizáveis?', answer: '/' + p, accept: function (x) { return norm(x).replace(/^\//, '') === String(p); }, placeholder: '/26',
+      return { prompt: 'Qual o MAIOR prefixo (menor bloco) de uma sub-rede convencional com pelo menos ' + n + ' endereços atribuíveis a hosts?', answer: '/' + p, accept: function (x) { return norm(x).replace(/^\//, '') === String(p); }, placeholder: '/26',
         explain: 'Precisa de ' + n + ' + 2 (rede e broadcast) = ' + (n + 2) + ' endereços.\nMenor potência de 2 ≥ ' + (n + 2) + ' é 2^' + (32 - p) + ' = ' + Math.pow(2, 32 - p) + '.\nBits de host = ' + (32 - p) + ', então o prefixo é /' + p + ' (' + (Math.pow(2, 32 - p) - 2) + ' hosts utilizáveis).' };
     },
     function (rng) {
