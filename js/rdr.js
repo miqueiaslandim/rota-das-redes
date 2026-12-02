@@ -1,0 +1,193 @@
+/* Rota das Redes — reconhecimentos educacionais RDR (0.6).
+   Quatro reconhecimentos locais: RDR-NF, RDR-NP, RDR-AN e RDR-NT. Cada um tem critérios públicos e versionados,
+   calculados a partir do que a pessoa fez nesta plataforma (quiz, estações, treino, laboratórios, tickets,
+   Central de Operações, PCAP). XP sozinho nunca basta.
+
+   O que isto NÃO é: certificação, credencial verificável, prova de identidade ou equivalência com qualquer
+   certificação de fabricante. O cálculo roda no navegador, com dados que a própria pessoa controla e pode alterar.
+   Por isso nada aqui é guardado como "conquistado": a elegibilidade é recalculada toda vez a partir das atividades.
+
+   UMD: no navegador vira window.RDR; no Node, module.exports (testes). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.RDR = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var VERSAO_CRITERIOS = '1.0', VIGENCIA = '2026-12-02';
+  var AVISO = 'Reconhecimento educacional local da Rota das Redes. Não é certificação, não tem verificação independente ' +
+    'e não equivale a nenhuma certificação da Cisco ou de outro fabricante. O progresso fica só neste navegador.';
+
+  /* tipos de critério:
+     quiz        {nivel, pct}      perguntas do nível com acerto registrado (última resposta certa) ≥ pct% do total
+     estacoes    {linha, min}      estações da linha dominadas (≥ 80% no cálculo de progresso da trilha)
+     treino      {min}             acertos no treino de subnetting
+     labs        {linha, min}      laboratórios da linha concluídos (participação: a conclusão é por pergunta de verificação)
+     tickets     {nivel?, min}     tickets de troubleshooting resolvidos (do nível, se indicado)
+     central     {ids?, min}       incidentes da Central resolvidos E compreendidos (estado real do simulador)
+     cegas       {nota, min}       avaliações às cegas na Central com nota ≥ nota
+     pcap        {min}             capturas analisadas no analisador PCAP */
+  var CATALOGO = [
+    { id: 'rdr-nf', sigla: 'RDR-NF', nome: 'Network Foundations', cor: '#12875A', corEscura: '#3DD598', trilha: 'fundamentos', status: 'disponivel',
+      resumo: 'Fundamentos de redes: modelo de camadas, endereçamento IPv4 e subnetting, switching e roteamento básicos.',
+      criterios: [
+        { id: 'quiz', tipo: 'quiz', nivel: 1, pct: 80, texto: 'Acertar pelo menos 80% das perguntas do quiz de Fundamentos' },
+        { id: 'estacoes', tipo: 'estacoes', linha: 'L1', min: 6, texto: 'Dominar pelo menos 6 das 8 estações da trilha Fundamentos' },
+        { id: 'treino', tipo: 'treino', min: 25, texto: 'Acertar pelo menos 25 exercícios no treino de subnetting' },
+        { id: 'labs', tipo: 'labs', linha: 'L1', min: 1, texto: 'Concluir pelo menos 1 laboratório da trilha Fundamentos' }] },
+    { id: 'rdr-np', sigla: 'RDR-NP', nome: 'Network Practitioner', cor: '#1F63D6', corEscura: '#6EA3FF', trilha: 'ccna', status: 'disponivel',
+      resumo: 'Prática de nível associado: VLANs, STP, OSPF, ACL, NAT, IPv6 e troubleshooting do dia a dia.',
+      criterios: [
+        { id: 'quiz', tipo: 'quiz', nivel: 2, pct: 75, texto: 'Acertar pelo menos 75% das perguntas do quiz de nível CCNA' },
+        { id: 'estacoes', tipo: 'estacoes', linha: 'L2', min: 8, texto: 'Dominar pelo menos 8 das 10 estações da trilha CCNA' },
+        { id: 'labs', tipo: 'labs', linha: 'L2', min: 3, texto: 'Concluir pelo menos 3 laboratórios da trilha CCNA' },
+        { id: 'tickets', tipo: 'tickets', nivel: 2, min: 2, texto: 'Resolver pelo menos 2 tickets de troubleshooting de nível CCNA' },
+        { id: 'central', tipo: 'central', min: 1, texto: 'Resolver e demonstrar a causa de pelo menos 1 incidente na Central de Operações' }] },
+    { id: 'rdr-an', sigla: 'RDR-AN', nome: 'Advanced Networking', cor: '#B45309', corEscura: '#FFB46B', trilha: 'ccnp', status: 'disponivel',
+      resumo: 'Redes corporativas de nível profissional: OSPF e BGP em profundidade, arquitetura e operação. Cobertura parcial: não inclui o conteúdo de exames de concentração nem o nível especialista.',
+      criterios: [
+        { id: 'quiz', tipo: 'quiz', nivel: 3, pct: 70, texto: 'Acertar pelo menos 70% das perguntas do quiz de nível CCNP' },
+        { id: 'estacoes', tipo: 'estacoes', linha: 'L3', min: 7, texto: 'Dominar pelo menos 7 das 10 estações da trilha CCNP Enterprise' },
+        { id: 'central', tipo: 'central', ids: ['inc-ospf-filial', 'inc-bgp-parceiro'], min: 2, texto: 'Resolver e demonstrar a causa dos incidentes de roteamento (OSPF e BGP) na Central' }] },
+    { id: 'rdr-nt', sigla: 'RDR-NT', nome: 'Network Troubleshooting', cor: '#6D3FC0', corEscura: '#B79CFF', trilha: null, status: 'disponivel',
+      resumo: 'Método de troubleshooting: evidência, hipótese, correção mínima e validação, em incidentes simulados e capturas.',
+      criterios: [
+        { id: 'central', tipo: 'central', min: 'todos', texto: 'Resolver e demonstrar a causa de todos os incidentes da Central de Operações' },
+        { id: 'cegas', tipo: 'cegas', nota: 70, min: 1, texto: 'Tirar 70 ou mais em pelo menos 1 avaliação às cegas na Central' },
+        { id: 'tickets', tipo: 'tickets', min: 8, texto: 'Resolver pelo menos 8 tickets de troubleshooting (qualquer nível)' },
+        { id: 'pcap', tipo: 'pcap', min: 1, texto: 'Analisar pelo menos 1 captura no analisador PCAP' }] }
+  ];
+
+  function get(id) { for (var i = 0; i < CATALOGO.length; i++) if (CATALOGO[i].id === id) return CATALOGO[i]; return null; }
+  function num(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+
+  /* ctx: { S, QUIZ, LINES, TICKETS, INCIDENTES (ids), estacaoDominada(st) } */
+  function medir(c, ctx) {
+    var S = ctx.S || {}, qh = S.qh || {}, noc = S.noc || {};
+    var linha = c.linha ? (ctx.LINES || []).filter(function (l) { return l.id === c.linha; })[0] : null;
+    if (c.tipo === 'quiz') {
+      var qs = (ctx.QUIZ || []).filter(function (q) { return q.lv === c.nivel; });
+      return { atual: qs.filter(function (q) { return qh[q.id] === 1; }).length, meta: Math.ceil(qs.length * c.pct / 100), unidade: 'perguntas', de: qs.length };
+    }
+    if (c.tipo === 'estacoes') {
+      var st = linha ? linha.stations : [];
+      return { atual: st.filter(function (x) { return !!ctx.estacaoDominada(x); }).length, meta: c.min, unidade: 'estações', de: st.length };
+    }
+    if (c.tipo === 'treino') return { atual: num(S.trainer && S.trainer.correct), meta: c.min, unidade: 'acertos' };
+    if (c.tipo === 'labs') {
+      var ids = []; (linha ? linha.stations : []).forEach(function (x) { (x.labs || []).forEach(function (l) { if (ids.indexOf(l) < 0) ids.push(l); }); });
+      return { atual: ids.filter(function (l) { return !!(S.labs || {})[l]; }).length, meta: c.min, unidade: 'laboratórios', de: ids.length };
+    }
+    if (c.tipo === 'tickets') {
+      var tk = (ctx.TICKETS || []).filter(function (t) { return !c.nivel || t.lv === c.nivel; });
+      return { atual: tk.filter(function (t) { return !!(S.tickets || {})[t.id]; }).length, meta: c.min, unidade: 'tickets', de: tk.length };
+    }
+    if (c.tipo === 'central') {
+      var alvo = c.ids || ctx.INCIDENTES || [], feito = alvo.filter(function (id) { var r = noc[id]; return !!(r && r.r && r.u); }).length;
+      return { atual: feito, meta: c.min === 'todos' ? alvo.length : c.min, unidade: 'incidentes', de: alvo.length };
+    }
+    if (c.tipo === 'cegas') {
+      var ok = Object.keys(noc).filter(function (id) { return (ctx.INCIDENTES || []).indexOf(id) >= 0 && num(noc[id] && noc[id].a) >= c.nota; }).length;
+      return { atual: ok, meta: c.min, unidade: 'avaliações' };
+    }
+    if (c.tipo === 'pcap') return { atual: Math.max(num(S.pcapN), num(S.gm && S.gm.pcaps)), meta: c.min, unidade: 'capturas' };
+    return { atual: 0, meta: 1, unidade: '' };
+  }
+
+  /* resultado de um reconhecimento: critérios medidos, quantos cumpridos e se é elegível */
+  function avaliar(rec, ctx) {
+    if (typeof rec === 'string') rec = get(rec);
+    if (!rec) return null;
+    var lista = rec.criterios.map(function (c) { var m = medir(c, ctx); return { id: c.id, texto: c.texto, atual: m.atual, meta: m.meta, de: m.de, unidade: m.unidade, ok: m.meta > 0 && m.atual >= m.meta }; });
+    var cumpridos = lista.filter(function (c) { return c.ok; }).length;
+    var pct = Math.round(lista.reduce(function (a, c) { return a + Math.min(1, c.meta ? c.atual / c.meta : 0); }, 0) / lista.length * 100);
+    return { id: rec.id, sigla: rec.sigla, nome: rec.nome, versao: VERSAO_CRITERIOS, criterios: lista, cumpridos: cumpridos, total: lista.length,
+      pct: pct, elegivel: rec.status === 'disponivel' && cumpridos === lista.length };
+  }
+
+  /* texto para compartilhar: sem nome, sem dados pessoais, com o aviso de que não há verificação */
+  function textoCompartilhar(rec, url) {
+    if (typeof rec === 'string') rec = get(rec);
+    var t = 'Cumpri os critérios do reconhecimento ' + rec.sigla + ' (' + rec.nome + ') da Rota das Redes, uma plataforma gratuita e aberta de estudos de redes em português. ' +
+      'É um reconhecimento educacional local, sem verificação independente; não é certificação.';
+    if (url) t += ' Critérios públicos: ' + url;
+    return t;
+  }
+
+  /* nome de arquivo sem dados pessoais */
+  function nomeArquivo(rec, ext) { return 'rota-das-redes-' + (typeof rec === 'string' ? rec : rec.id) + '.' + (ext || 'png'); }
+
+  /* nome opcional: só texto simples, curto, sem caracteres de controle. Nunca é guardado. */
+  function limparNome(v) { return String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60); }
+
+  /* ---------- selo em PNG (canvas). O nome, se informado, só é desenhado: nunca é guardado. ---------- */
+  function desenharSelo(canvas, rec, opts) {
+    if (typeof rec === 'string') rec = get(rec);
+    opts = opts || {};
+    var W = 1080, H = 1080, c = canvas.getContext('2d'), nome = limparNome(opts.nome), fonte = opts.fonte || 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    canvas.width = W; canvas.height = H;
+    c.fillStyle = '#F4F6F9'; c.fillRect(0, 0, W, H);
+    /* trilho com quatro estações (identidade da Rota das Redes) */
+    c.fillStyle = '#0F1B2A'; c.fillRect(140, 112, 800, 10);
+    ['#12875A', '#1F63D6', '#D9610A', '#B5235F'].forEach(function (cor, i) { c.beginPath(); c.arc(160 + i * 253, 117, 22, 0, Math.PI * 2); c.fillStyle = cor; c.fill(); c.lineWidth = 6; c.strokeStyle = '#F4F6F9'; c.stroke(); });
+    /* medalhão hexagonal */
+    var cx = W / 2, cy = 462, R = 288, larg = 2 * (R - 22) * Math.cos(Math.PI / 6) - 70; /* largura útil dentro do contorno */
+    function hexa(r) { c.beginPath(); for (var k = 0; k < 6; k++) { var a = Math.PI / 6 + k * Math.PI / 3, x = cx + r * Math.cos(a), y = cy + r * Math.sin(a); if (k) c.lineTo(x, y); else c.moveTo(x, y); } c.closePath(); }
+    hexa(R); c.fillStyle = rec.cor; c.fill();
+    hexa(R - 22); c.lineWidth = 6; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.stroke();
+    c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '700 38px ' + fonte; c.fillText('ROTA DAS REDES', cx, cy - 128, larg);
+    c.font = '800 112px ' + fonte; c.fillText(rec.sigla, cx, cy - 8, larg);
+    c.font = '600 42px ' + fonte; c.fillText(rec.nome, cx, cy + 100, larg);
+    c.fillStyle = '#0F1B2A';
+    c.font = '700 42px ' + fonte; c.fillText('Reconhecimento educacional local', cx, 800);
+    var y = 860;
+    if (nome) { c.font = '600 40px ' + fonte; c.fillText(nome, cx, y, W - 160); y += 56; }
+    c.fillStyle = '#3E4C5E'; c.font = '400 30px ' + fonte;
+    c.fillText('Gerado neste navegador em ' + (opts.data || '') + ' · critérios v' + VERSAO_CRITERIOS, cx, y, W - 160);
+    c.font = '400 26px ' + fonte;
+    c.fillText('Sem verificação independente. Não é certificação nem equivale a certificação de fabricante.', cx, H - 60, W - 80);
+    return canvas;
+  }
+
+  /* ---------- PDF mínimo (uma página A4 paisagem com a imagem do selo e linhas de texto) ----------
+     Desligado por padrão: só aparece quando a configuração do ambiente tiver pdf: true. Texto em Helvetica
+     (WinAnsi, cobre os acentos do português). Sem fontes nem recursos externos. */
+  function pdfTexto(t) {
+    var out = [];
+    String(t).split('').forEach(function (ch) {
+      var cp = ch.charCodeAt(0);
+      if (ch === '(' || ch === ')' || ch === '\\') out.push(92, cp);
+      else if (cp >= 32 && cp <= 126) out.push(cp);
+      else if (cp >= 160 && cp <= 255) out.push(cp);
+      else if (cp === 8212 || cp === 8211) out.push(45);
+      else if (cp === 183) out.push(183);
+      else out.push(63);
+    });
+    return out;
+  }
+  function pdfCom(jpeg, iw, ih, linhas) {
+    var parts = [], offs = [], len = 0;
+    function add(x) { var b = typeof x === 'string' ? Array.prototype.map.call(x, function (ch) { return ch.charCodeAt(0) & 255; }) : x; parts.push(b); len += b.length; }
+    function obj(n, body) { offs[n] = len; add(n + ' 0 obj\n'); body(); add('\nendobj\n'); }
+    var PW = 842, PH = 595, img = 380, ix = 40, iy = (PH - img) / 2;
+    var cont = [], cl = 0; function c(x) { var b = typeof x === 'string' ? x.split('').map(function (ch) { return ch.charCodeAt(0); }) : x; cont.push(b); cl += b.length; }
+    c('q ' + img + ' 0 0 ' + img + ' ' + ix + ' ' + iy + ' cm /Im1 Do Q\n');
+    var ty = PH - 120;
+    linhas.forEach(function (l, i) { c('BT /F1 ' + (i === 0 ? 22 : 13) + ' Tf ' + (ix + img + 30) + ' ' + ty + ' Td ('); c(pdfTexto(l)); c(') Tj ET\n'); ty -= i === 0 ? 36 : 22; });
+    add('%PDF-1.4\n'); add([37, 226, 227, 207, 211, 10]);
+    obj(1, function () { add('<< /Type /Catalog /Pages 2 0 R >>'); });
+    obj(2, function () { add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'); });
+    obj(3, function () { add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 5 0 R >> /XObject << /Im1 6 0 R >> >> /Contents 4 0 R >>'); });
+    obj(4, function () { add('<< /Length ' + cl + ' >>\nstream\n'); cont.forEach(add); add('endstream'); });
+    obj(5, function () { add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'); });
+    obj(6, function () { add('<< /Type /XObject /Subtype /Image /Width ' + iw + ' /Height ' + ih + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n'); add(Array.prototype.slice.call(jpeg)); add('\nendstream'); });
+    var xref = len, pad = function (n) { return ('0000000000' + n).slice(-10); };
+    add('xref\n0 7\n0000000000 65535 f \n'); for (var i = 1; i <= 6; i++) add(pad(offs[i]) + ' 00000 n \n');
+    add('trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    var out = new Uint8Array(len), p = 0; parts.forEach(function (b) { for (var k = 0; k < b.length; k++) out[p++] = b[k]; }); return out;
+  }
+
+  return { CATALOGO: CATALOGO, VERSAO_CRITERIOS: VERSAO_CRITERIOS, VIGENCIA: VIGENCIA, AVISO: AVISO, get: get, avaliar: avaliar, medir: medir,
+    textoCompartilhar: textoCompartilhar, nomeArquivo: nomeArquivo, limparNome: limparNome, desenharSelo: desenharSelo, pdfCom: pdfCom, pdfTexto: pdfTexto };
+});

@@ -6,7 +6,7 @@
      #pcap, #metodo, #sobre, #trilha) continuam abrindo as mesmas telas; o grupo só decide qual botão fica marcado. */
   var NAV = [['inicio', 'Início', ['inicio']], ['trilha', 'Trilhas', ['trilha']], ['pratica', 'Prática', ['treinar', 'labs', 'noc']],
     ['ferramentas', 'Ferramentas', ['ferramentas', 'comandos', 'pcap']], ['recursos', 'Recursos', ['recursos']], ['metodo', 'Métodos', ['metodo']],
-    ['progresso', 'Progresso', ['progresso']], ['sobre', 'Sobre', ['sobre']]];
+    ['progresso', 'Progresso', ['progresso', 'conquistas']], ['sobre', 'Sobre', ['sobre']]];
   var SUBNAV = { treinar: 'Quiz e treino', labs: 'Laboratórios', noc: 'Central de Operações', ferramentas: 'Calculadoras', comandos: 'Comandos', pcap: 'Analisador PCAP', progresso: 'Meu progresso', conquistas: 'Conquistas' };
   /* trilhas independentes: rota #trilha/<slug> → linha de conteúdo */
   var TRACKS = [
@@ -123,7 +123,7 @@
     setTimeout(function () { t.remove(); }, 3200);
   }
   function confetti(n) {
-    try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) { /* segue */ }
+    try { if (window.RRTema ? window.RRTema.movimentoReduzido() : window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) { /* segue */ }
     var colors = ['var(--l1)', 'var(--l2)', 'var(--l3)', 'var(--l4)', 'var(--focus)'], box = h('div', { class: 'confetti', 'aria-hidden': 'true' });
     for (var i = 0; i < (n || 36); i++) {
       var c = h('i'); c.style.setProperty('--x', Math.round(Math.random() * 100) + '%'); c.style.setProperty('--d', (Math.random() * 0.5).toFixed(2) + 's');
@@ -162,14 +162,40 @@
     nb.forEach(function (b) { toast('Medalha: ' + b.name, 'badge'); });
     return res;
   }
+  /* Aparência: tema (sistema, claro, escuro, alto contraste) e animações. Montado uma vez; não depende da aba. */
+  function renderAparencia() {
+    var box = document.getElementById('aparencia'), T = window.RRTema; if (!box || !T || box.firstChild) return;
+    var NOMES = { sistema: 'Seguir o aparelho', claro: 'Claro', escuro: 'Escuro', contraste: 'Alto contraste' };
+    var NS = 'http://www.w3.org/2000/svg', ic = document.createElementNS(NS, 'svg'), c1 = document.createElementNS(NS, 'circle'), p1 = document.createElementNS(NS, 'path');
+    ic.setAttribute('viewBox', '0 0 16 16'); ic.setAttribute('aria-hidden', 'true');
+    c1.setAttribute('cx', '8'); c1.setAttribute('cy', '8'); c1.setAttribute('r', '6.5'); c1.setAttribute('fill', 'none'); c1.setAttribute('stroke', 'currentColor'); c1.setAttribute('stroke-width', '1.5');
+    p1.setAttribute('d', 'M8 1.5A6.5 6.5 0 0 1 8 14.5Z'); p1.setAttribute('fill', 'currentColor'); ic.append(c1, p1);
+    var mov = h('input', { type: 'checkbox', id: 'ap-mov' }); mov.checked = T.movimento() === 'reduzir';
+    mov.addEventListener('change', function () { T.definirMovimento(mov.checked ? 'reduzir' : 'sistema'); });
+    var det = h('details', { class: 'aparencia' },
+      h('summary', { 'aria-label': 'Aparência: tema e animações' }, ic, h('span', null, 'Tema')),
+      h('div', { class: 'ap-pop' },
+        h('fieldset', null, h('legend', null, 'Tema'), T.TEMAS.map(function (k) {
+          var r = h('input', { type: 'radio', name: 'ap-tema', id: 'ap-' + k, value: k }); r.checked = T.tema() === k;
+          r.addEventListener('change', function () { T.definirTema(k); });
+          return h('label', { class: 'check', for: 'ap-' + k }, r, h('span', null, NOMES[k]));
+        })),
+        h('label', { class: 'check', for: 'ap-mov' }, mov, h('span', null, 'Reduzir animações')),
+        h('p', { class: 'muted' }, 'Fica salvo só neste navegador. "Seguir o aparelho" usa o modo claro ou escuro do sistema.')));
+    det.addEventListener('keydown', function (e) { if (e.key === 'Escape' && det.open) { det.open = false; det.querySelector('summary').focus(); } });
+    document.addEventListener('click', function (e) { if (det.open && !det.contains(e.target)) det.open = false; });
+    box.append(det);
+  }
   function renderXp() {
     var box = document.getElementById('xp'); if (!box) return;
     var rk = Game.rank(S.gm.xp), g = S.gm;
-    var b = h('button', { type: 'button', class: 'xp-in', 'aria-label': 'Nível ' + rk.level + ', ' + rk.name + ', ' + g.xp + ' XP. Abrir meu progresso', onClick: function () { ui.scrollTo = 'conq'; go('progresso'); } },
+    /* sem aria-label: o nome acessível é o próprio texto visível (WCAG 2.5.3, rótulo no nome) mais o destino */
+    var b = h('button', { type: 'button', class: 'xp-in', title: 'Nível ' + rk.level + ': abrir conquistas', onClick: function () { go('conquistas'); } },
       h('span', { class: 'xp-lv' }, 'Nv ' + rk.level), h('span', { class: 'xp-name' }, rk.name),
       h('span', { class: 'xp-bar' }, h('i', { style: 'width:' + rk.pct + '%' })),
       h('span', { class: 'xp-n' }, g.xp + ' XP'),
-      g.dayStreak >= 2 ? h('span', { class: 'xp-day', title: 'Dias seguidos estudando' }, g.dayStreak + ' dias') : null);
+      g.dayStreak >= 2 ? h('span', { class: 'xp-day', title: 'Dias seguidos estudando' }, g.dayStreak + ' dias') : null,
+      h('span', { class: 'sr-only' }, '. Abrir conquistas'));
     box.replaceChildren(b);
   }
   function starSvg(on) {
@@ -295,7 +321,7 @@
       return h('a', { href: '#' + t, class: 'subtab', 'aria-current': ui.tab === t ? 'page' : null }, SUBNAV[t]);
     })));
     $('#app').replaceChildren(view);
-    renderNav(); renderXp(); betaTag();
+    renderNav(); renderXp(); betaTag(); renderAparencia();
     if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
     if (ui.scrollTo) { var tg = document.getElementById(ui.scrollTo); ui.scrollTo = null; if (tg) tg.scrollIntoView({ block: 'start' }); }
   }
@@ -1223,7 +1249,7 @@
      ======================================================================== */
   function viewProgresso() {
     var page = h('div', { class: 'page' }, h('h1', { class: 'page-title' }, 'Meu progresso'),
-      h('p', { class: 'lead small' }, 'Tudo aqui vem do que você fez neste navegador. Participação, conclusão e desempenho são coisas diferentes: XP e medalhas medem atividade, não comprovam domínio técnico.'));
+      h('p', { class: 'lead small' }, 'Tudo aqui vem do que você fez neste navegador. Participação, conclusão e desempenho são coisas diferentes: XP e medalhas medem atividade; o quiz, os laboratórios e a Central mostram o que você já pratica.'));
     var sn = storeNotice(); if (sn) page.append(sn);
     page.append(h('section', { class: 'card', 'aria-labelledby': 'pg-trilhas' }, h('h2', { id: 'pg-trilhas', class: 'h-sm' }, 'Trilhas'),
       h('div', { class: 'pg-lines' }, TRACKS.map(function (t) {
@@ -1231,9 +1257,114 @@
         var row = h('a', { class: 'prog-line', href: '#trilha/' + t.slug }, h('span', null, t.nome), h('span', { class: 'n' }, lp.pct + '% · ' + lp.done + '/' + lp.total), h('div', { class: 'bar' }, h('i', { style: 'width:' + lp.pct + '%' })));
         row.style.setProperty('--c', l.color); return row;
       }))));
-    page.append(conquistas());
+    /* por atividade: o que foi feito e o que conta, sem inventar métricas */
+    var lv = [1, 2, 3, 4].map(function (n) { var qs = QUIZ.filter(function (q) { return q.lv === n; }); return [LVNAME[n], qs.filter(function (q) { return S.qh[q.id] === 1; }).length, qs.length]; });
+    var incs = incidentes(), noc = S.noc || {};
+    var labsFeitos = LABS.filter(function (x) { return S.labs[x.id]; }).length, tkFeitos = TICKETS.filter(function (t) { return S.tickets[t.id]; }).length;
+    page.append(h('section', { class: 'card', 'aria-labelledby': 'pg-ativ' }, h('h2', { id: 'pg-ativ', class: 'h-sm' }, 'Por atividade'),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'pg-table' },
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Atividade'), h('th', { scope: 'col' }, 'Feito'), h('th', { scope: 'col' }, 'O que conta'))),
+        h('tbody', null,
+          lv.map(function (x) { return h('tr', null, h('th', { scope: 'row' }, 'Quiz · ' + x[0]), h('td', null, x[1] + ' de ' + x[2]), h('td', null, 'perguntas com a última resposta certa')); }),
+          h('tr', null, h('th', { scope: 'row' }, 'Treino de subnetting'), h('td', null, S.trainer.correct + ' de ' + S.trainer.answered), h('td', null, 'acertos de respondidos')),
+          h('tr', null, h('th', { scope: 'row' }, 'Laboratórios'), h('td', null, labsFeitos + ' de ' + LABS.length), h('td', null, 'concluídos pela pergunta de verificação (participação)')),
+          h('tr', null, h('th', { scope: 'row' }, 'Tickets'), h('td', null, tkFeitos + ' de ' + TICKETS.length), h('td', null, 'resolvidos')),
+          incs.map(function (d) { var r = noc[d.id]; return h('tr', null, h('th', { scope: 'row' }, 'Central · ' + d.chamado.id), h('td', null, !r ? 'não atendido' : (r.r && r.u ? 'resolvido e compreendido' : r.r ? 'resolvido' : 'atendido') + ' · melhor nota ' + (r.sc || 0) + (r.a ? ' · às cegas ' + r.a : '')), h('td', null, 'estado real da rede simulada' + (r && r.sc && !r.rv ? ' (nota da rubrica anterior)' : ''))); }),
+          h('tr', null, h('th', { scope: 'row' }, 'Capturas PCAP'), h('td', null, String(S.pcapN || 0)), h('td', null, 'analisadas neste navegador')))))));
+    var rdr = window.RDR ? RDR.CATALOGO.map(function (r) { return RDR.avaliar(r, rdrCtx()); }) : [];
+    page.append(h('section', { class: 'card', 'aria-labelledby': 'pg-conq' }, h('h2', { id: 'pg-conq', class: 'h-sm' }, 'Conquistas'),
+      h('p', null, 'Nível ' + Game.rank(S.gm.xp).level + ' · ' + S.gm.xp + ' XP · ' + Game.BADGES.filter(function (b) { return S.gm.badges[b.id]; }).length + ' de ' + Game.BADGES.length + ' medalhas · reconhecimentos RDR com critérios cumpridos: ' + rdr.filter(function (x) { return x.elegivel; }).length + ' de ' + rdr.length + '.'),
+      h('a', { class: 'btn small', href: '#conquistas' }, 'Abrir conquistas')));
     page.append(h('section', { 'aria-labelledby': 'pg-backup' }, h('h2', { id: 'pg-backup', class: 'h-sm' }, 'Backup e restauração'), meuProgresso(), resetProgressBtn()));
     return page;
+  }
+
+  /* ========================================================================
+     CONQUISTAS: reconhecimentos RDR (critérios públicos e versionados) e medalhas
+     ======================================================================== */
+  function incidentes() { return (window.RR && RR.SimIncidents && RR.SimIncidents.list) || []; }
+  function rdrCtx() {
+    return { S: S, QUIZ: QUIZ, LINES: LINES, TICKETS: TICKETS, INCIDENTES: incidentes().map(function (d) { return d.id; }),
+      estacaoDominada: function (st) { return stationDone(st); } };
+  }
+  function cfg() { return window.RR_CONFIG || {}; }
+  function urlCriterios(id) { var u = cfg().urlPublica; return /^https:\/\/[^\s]+$/.test(u || '') ? u.replace(/\/+$/, '') + '/#conquistas/' + id : ''; }
+  function rdrEmblema(rec, small) {
+    var e = h('span', { class: 'rdr-emb' + (small ? ' sm' : ''), 'aria-hidden': 'true' }, h('b', null, rec.sigla.replace('RDR-', '')), h('i', null, 'RDR'));
+    e.style.setProperty('--c', rec.cor); e.style.setProperty('--cd', rec.corEscura); return e;
+  }
+  function viewConquistas() {
+    if (window.RDR && RDR.get(ui.arg)) return rdrPage(RDR.get(ui.arg));
+    var page = h('div', { class: 'page' }, h('h1', { class: 'page-title' }, 'Conquistas'),
+      h('p', { class: 'lead small' }, 'Reconhecimentos RDR têm critérios públicos, calculados a partir do que você praticou. Medalhas e XP são o jogo que dá ritmo ao estudo. Nenhum deles é certificação.'));
+    if (window.RDR) {
+      page.append(h('section', { 'aria-labelledby': 'cq-rdr' }, h('h2', { id: 'cq-rdr', class: 'h-sm' }, 'Reconhecimentos RDR'),
+        h('div', { class: 'rdr-grid' }, RDR.CATALOGO.map(function (rec) {
+          var a = RDR.avaliar(rec, rdrCtx());
+          var card = h('a', { class: 'rdr-card', href: '#conquistas/' + rec.id },
+            rdrEmblema(rec, true),
+            h('span', { class: 'rdr-txt' }, h('b', null, rec.sigla + ' · ' + rec.nome), h('span', { class: 'muted' }, rec.resumo),
+              h('span', { class: 'rdr-st' }, a.elegivel ? h('span', { class: 'tagc good' }, 'Critérios cumpridos') : h('span', { class: 'tagc' }, a.cumpridos + ' de ' + a.total + ' critérios'),
+                h('span', { class: 'bar', role: 'progressbar', 'aria-label': 'Progresso no ' + rec.sigla, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(a.pct) }, h('i', { style: 'width:' + a.pct + '%' })))));
+          card.style.setProperty('--c', rec.cor); return card;
+        })),
+        h('p', { class: 'muted small' }, RDR.AVISO)));
+    }
+    page.append(conquistas());
+    return page;
+  }
+  function rdrPage(rec) {
+    var a = RDR.avaliar(rec, rdrCtx()), tr = rec.trilha ? trackOf(rec.trilha) : null, usaCentral = rec.criterios.some(function (c) { return c.tipo === 'central' || c.tipo === 'cegas'; });
+    var page = h('div', { class: 'page' });
+    page.append(h('header', { class: 'rdr-head' }, rdrEmblema(rec),
+      h('div', null, h('a', { class: 'muted small', href: '#conquistas' }, '← Todas as conquistas'),
+        h('p', { class: 'eyebrow' }, 'Reconhecimento educacional · critérios v' + RDR.VERSAO_CRITERIOS + ', vigentes desde ' + RDR.VIGENCIA.split('-').reverse().join('/')),
+        h('h1', { class: 'page-title' }, rec.sigla + ' · ' + rec.nome), h('p', { class: 'lead small' }, rec.resumo))));
+    page.append(h('section', { class: 'card', 'aria-labelledby': 'rdr-crit' }, h('h2', { id: 'rdr-crit', class: 'h-sm' }, 'Critérios'),
+      h('ul', { class: 'rdr-crit' }, a.criterios.map(function (c) {
+        return h('li', { class: c.ok ? 'ok' : '' }, h('span', { class: 'tagc ' + (c.ok ? 'good' : '') }, c.ok ? 'Cumprido' : 'Pendente'), ' ', c.texto,
+          h('span', { class: 'muted' }, ' · neste navegador: ' + c.atual + ' de ' + c.meta + (c.unidade ? ' ' + c.unidade : '')));
+      })),
+      tr ? h('p', null, 'Onde praticar: ', h('a', { href: '#trilha/' + tr.slug }, 'trilha ' + tr.nome), usaCentral ? [' e ', h('a', { href: '#noc' }, 'Central de Operações')] : null, '.')
+        : h('p', null, 'Onde praticar: ', h('a', { href: '#noc' }, 'Central de Operações'), ', ', h('a', { href: '#treinar' }, 'tickets'), ' e ', h('a', { href: '#pcap' }, 'analisador PCAP'), '.'),
+      h('p', { class: 'muted small' }, 'Os critérios são públicos e podem mudar em versões futuras; a versão fica registrada. XP sozinho nunca basta.')));
+    page.append(h('section', { class: 'card rdr-aviso', 'aria-labelledby': 'rdr-av' }, h('h2', { id: 'rdr-av', class: 'h-sm' }, 'O que este reconhecimento é, e o que não é'),
+      h('p', null, RDR.AVISO),
+      h('p', { class: 'muted small' }, 'Quem tem acesso ao navegador pode alterar o progresso guardado nele. Por isso o selo é um registro pessoal de estudo, não um comprovante para terceiros.')));
+    page.append(a.elegivel ? rdrGerar(rec) : h('section', { class: 'card', 'aria-labelledby': 'rdr-pend' }, h('h2', { id: 'rdr-pend', class: 'h-sm' }, 'Selo'),
+      h('p', null, 'O selo fica disponível quando todos os critérios estiverem cumpridos neste navegador. ' + (a.total - a.cumpridos === 1 ? 'Falta 1.' : 'Faltam ' + (a.total - a.cumpridos) + '.'))));
+    return page;
+  }
+  /* geração local do selo: nome opcional, só em memória enquanto a página está aberta; nada é enviado nem guardado */
+  function rdrGerar(rec) {
+    var nome = h('input', { type: 'text', id: 'rdr-nome', class: 'field', maxlength: '60', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'rdr-nome-ajuda' });
+    var status = h('p', { class: 'muted small', role: 'status' });
+    var data = new Date().toLocaleDateString('pt-BR');
+    function canvas() { var cv = document.createElement('canvas'); RDR.desenharSelo(cv, rec, { nome: nome.value, data: data, fonte: '"Archivo", system-ui, sans-serif' }); return cv; }
+    function baixar(blob, arq) {
+      var u = URL.createObjectURL(blob), a = h('a', { href: u, download: arq }); document.body.append(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+    }
+    var bPng = btn('Baixar selo (PNG)', function () {
+      var cv = canvas();
+      if (!cv.toBlob) { status.textContent = 'Este navegador não gera imagens.'; return; }
+      cv.toBlob(function (b) { if (b) { baixar(b, RDR.nomeArquivo(rec, 'png')); status.textContent = 'Selo gerado neste navegador.'; } else status.textContent = 'Não foi possível gerar a imagem.'; }, 'image/png');
+    }, 'primary');
+    var bPdf = cfg().pdf === true ? btn('Baixar documento (PDF)', function () {
+      var cv = canvas(), jpg = atob(cv.toDataURL('image/jpeg', 0.92).split(',')[1]), bytes = new Uint8Array(jpg.length);
+      for (var i = 0; i < jpg.length; i++) bytes[i] = jpg.charCodeAt(i);
+      var n = RDR.limparNome(nome.value);
+      var linhas = [rec.sigla + ' · ' + rec.nome, 'Rota das Redes · reconhecimento educacional local'].concat(n ? [n] : []).concat(['Gerado neste navegador em ' + data + ' · critérios v' + RDR.VERSAO_CRITERIOS, 'Sem verificação independente. Não é certificação.']);
+      baixar(new Blob([RDR.pdfCom(bytes, cv.width, cv.height, linhas)], { type: 'application/pdf' }), RDR.nomeArquivo(rec, 'pdf'));
+    }) : null;
+    var txt = RDR.textoCompartilhar(rec, urlCriterios(rec.id));
+    return h('section', { class: 'card', 'aria-labelledby': 'rdr-gerar' }, h('h2', { id: 'rdr-gerar', class: 'h-sm' }, 'Seu selo'),
+      h('p', null, 'Todos os critérios estão cumpridos neste navegador. Você pode baixar o selo e copiar um texto para compartilhar.'),
+      h('label', { class: 'lbl', for: 'rdr-nome' }, 'Nome no selo (opcional)'), nome,
+      h('p', { class: 'muted small', id: 'rdr-nome-ajuda' }, 'O nome só é desenhado na imagem: não fica salvo no navegador, não vai para o nome do arquivo e não é enviado a lugar nenhum.'),
+      h('div', { class: 'row' }, bPng, bPdf, copyBtn(txt, 'Copiar texto para compartilhar')),
+      h('details', null, h('summary', null, 'Ver o texto'), h('p', null, txt)),
+      status);
   }
 
   /* ========================================================================
@@ -1257,7 +1388,7 @@
   }
   function extView(name) { return function () { var v = window.RR_VIEWS && window.RR_VIEWS[name]; return v ? v(viewCtx()) : h('div', { class: 'page' }, h('p', null, 'Esta seção não carregou. Recarregue a página.')); }; }
   var VIEWS = { inicio: viewInicio, trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, noc: extView('noc'), recursos: extView('recursos'), ferramentas: viewFerramentas,
-    comandos: viewComandos, pcap: extView('pcap'), metodo: extView('metodo'), progresso: viewProgresso, sobre: viewSobre };
+    comandos: viewComandos, pcap: extView('pcap'), metodo: extView('metodo'), progresso: viewProgresso, conquistas: viewConquistas, sobre: viewSobre };
 
   (function () { var r = parseRoute(); ui.tab = r.tab; ui.arg = r.arg; noteActivity(); })();
   render(false);

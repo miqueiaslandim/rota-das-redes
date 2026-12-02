@@ -38,6 +38,19 @@
     color-scheme: dark;
   }
 }
+/* 0.6: alto contraste (opcional, escolhido em Aparência). Fundo preto, texto branco, bordas fortes, foco amarelo. */
+:root[data-theme="contrast"] {
+  --bg: #000000; --surface: #000000; --surface2: #141414; --ink: #FFFFFF; --muted: #E2E2E2; --line: #FFFFFF;
+  --brand: #FFFFFF; --on-brand: #000000; --focus: #FFD400;
+  --l1: #4DFFA6; --l2: #8AB8FF; --l3: #FFB46B; --l3t: #FFB46B; --l4: #FF94CA;
+  --ok: #4DFFA6; --ok-t: #4DFFA6; --bad: #FF9494; --ok-bg: #002B16; --bad-bg: #3D0000;
+  --code-bg: #000000; --code-ink: #FFFFFF; --net: #8AB8FF;
+  color-scheme: dark;
+}
+:root[data-theme="contrast"] a:not(.home-track):not(.track-card):not(.prog-line):not(.btn):not(.subtab):not(.brand) { text-decoration: underline; }
+:root[data-theme="contrast"] .home-links a { text-decoration: none; }
+:root[data-theme="contrast"] .card, :root[data-theme="contrast"] .btn, :root[data-theme="contrast"] .chipbtn, :root[data-theme="contrast"] .seg-btn { border-width: 2px; }
+:root[data-theme="contrast"] .term-screen, :root[data-theme="contrast"] .term-in { outline: 2px solid var(--line); }
 :root[data-theme="dark"] {
   --bg: #0C1219; --surface: #141C26; --surface2: #1C2733; --ink: #E7EDF5; --muted: #93A2B5; --line: #263342;
   --brand: #E7EDF5; --on-brand: #0C1219;
@@ -531,8 +544,8 @@ textarea.fx-in { resize: vertical; }
 .noc-top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: start; margin-bottom: 16px; }
 .noc-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .noc-bench { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; margin-bottom: 16px; }
-/* no computador, a topologia acompanha a rolagem do terminal (fica visível ao lado dele) */
-@media (min-width: 900px) { .noc-bench > .noc-topo-card:not(.noc-max) { position: sticky; top: 112px; } }
+/* sem "sticky": a topologia já fica ao lado do terminal; fixá-la na rolagem fazia os botões passarem por baixo
+   do topo fixo em algumas posições (alvo de toque encoberto, WCAG 2.5.8) e o ganho era pequeno */
 .noc-panes { display: none; }
 @media (max-width: 980px) { .noc-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 899px) {
@@ -556,6 +569,8 @@ textarea.fx-in { resize: vertical; }
 
 .noc-layers { gap: 6px; }
 .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-size: 0.84rem; font-weight: 600; cursor: pointer; color: var(--ink); }
+/* WCAG 2.2 (2.5.8): alvo de toque de pelo menos 24 × 24 px */
+button.chip { min-height: 28px; min-width: 28px; justify-content: center; }
 .chip:hover { border-color: var(--ink); }
 .chip[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
 .noc-topo { margin-top: 8px; }
@@ -711,3 +726,42 @@ a.prog-line { color: inherit; text-decoration: none; }
 .noc-svg .tn.sel .thalo { fill: var(--focus); }
 .noc-svg .tn.sel .ic-b { stroke-width: 2.6; }
 .noc-svg .tn:focus-visible .thalo { stroke: var(--l2); stroke-width: 3; }
+
+/* 0.6 · aparência: tema e animações */
+.xpwrap { display: flex; align-items: center; gap: 8px; }
+.xpwrap #xp { flex: 1 1 auto; min-width: 0; }
+.aparencia { position: relative; flex: 0 0 auto; }
+.aparencia > summary { list-style: none; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 12px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.aparencia > summary::-webkit-details-marker { display: none; }
+.aparencia > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.aparencia > summary svg { width: 14px; height: 14px; }
+.ap-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: min(280px, 86vw); background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); display: grid; gap: 10px; }
+.ap-pop fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.ap-pop legend { font-weight: 700; margin-bottom: 4px; }
+.ap-pop .muted { font-size: 0.82rem; margin: 0; }
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+:root[data-motion="reduce"] .confetti { display: none; }
+/* 0.6 · Conquistas: reconhecimentos RDR e tabela de progresso */
+.rdr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0; }
+@media (max-width: 720px) { .rdr-grid { grid-template-columns: 1fr; } }
+.rdr-card { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; padding: 14px 16px; border: 1.5px solid var(--line); border-left: 6px solid var(--c); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.rdr-card:hover { border-color: var(--c); }
+.rdr-card:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.rdr-txt { display: grid; gap: 6px; min-width: 0; }
+.rdr-txt .muted { font-size: 0.9rem; }
+.rdr-st { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
+.rdr-emb { --s: 84px; width: var(--s); height: calc(var(--s) * 1.1547); display: grid; place-items: center; align-content: center; background: var(--c); color: #fff; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); font-family: var(--font-display); line-height: 1; }
+.rdr-emb.sm { --s: 56px; }
+.rdr-emb b { font-size: calc(var(--s) * 0.34); font-weight: 800; letter-spacing: 0.02em; }
+.rdr-emb i { font-style: normal; font-size: calc(var(--s) * 0.16); font-weight: 800; margin-top: 2px; }
+.rdr-head { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; margin-bottom: 16px; }
+@media (max-width: 560px) { .rdr-head { grid-template-columns: 1fr; } }
+.rdr-crit { list-style: none; padding: 0; display: grid; gap: 8px; }
+.rdr-crit li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rdr-crit li:last-child { border-bottom: 0; }
+.rdr-aviso { border-left: 4px solid var(--focus); }
+.table-wrap { overflow-x: auto; }
+.pg-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.pg-table th, .pg-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.pg-table thead th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.pg-table td:last-child { color: var(--muted); }

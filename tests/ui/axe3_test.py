@@ -6,14 +6,16 @@ URL = _rr.URL
 bad=0
 def run(pg,label):
     global bad
-    r=pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa','best-practice']})")
+    r=pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']})")
     for v in r['violations']:
         bad+=1; print('VIOL',label,v['id'],v['impact'],len(v['nodes']),v['nodes'][0]['html'][:140].replace('\n',' '))
 with sync_playwright() as p:
     b=_rr.launch(p)
-    for theme in ['light','dark']:
+    # 0.6: três temas — claro, escuro e alto contraste (escolhido em Aparência e lembrado no navegador)
+    for theme in ['light','dark','contrast']:
         for vp in [(1280,900),(390,844)]:
-            pg=b.new_page(color_scheme=theme,viewport={'width':vp[0],'height':vp[1]})
+            pg=b.new_page(color_scheme='dark' if theme=='contrast' else theme,viewport={'width':vp[0],'height':vp[1]})
+            if theme=='contrast': pg.add_init_script("try{localStorage.setItem('rota-das-redes:tema','contraste')}catch(e){}")
             errs=[]; pg.on('pageerror',lambda e: errs.append(str(e)))
             pg.goto(URL); pg.wait_for_selector('.hero h1'); pg.add_script_tag(content=axe)
             tag=f'{theme}-{vp[0]}'

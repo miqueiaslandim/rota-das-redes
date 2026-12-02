@@ -24,7 +24,7 @@ def ok(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name + ((" :: " + str(extra)[:300]) if extra and not cond else ""))
 
 def axe_run(pg, label):
-    r = pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa','best-practice']})")
+    r = pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']})")
     v = [(x['id'], x['nodes'][0]['html'][:120]) for x in r['violations']]
     ok(label + ": axe sem violações", not v, v)
 

@@ -21,7 +21,7 @@ def ok(name, cond, extra=''):
 def run_axe(pg, label, ctx=None):
     global bad
     if not pg.evaluate("typeof axe !== 'undefined'"): pg.add_script_tag(content=axe)
-    r = pg.evaluate("c => axe.run(c ? c : {exclude:[['#toasts']]},{runOnly:['wcag2a','wcag2aa','wcag21aa','best-practice']})", ctx)
+    r = pg.evaluate("c => axe.run(c ? c : {exclude:[['#toasts']]},{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']})", ctx)
     for v in r['violations']:
         bad += 1; print('FAIL axe', label, v['id'], v['impact'], len(v['nodes']), v['nodes'][0]['html'][:160].replace('\n', ' '))
     if not r['violations']: print('PASS axe', label)

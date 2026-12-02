@@ -342,8 +342,8 @@
       }
       function pinBtn(e) {
         var pinned = s.pins.some(function (p) { return p.src === 'cmd' && p.n === e.n; });
-        var b = h('button', { type: 'button', class: 'pin', 'aria-label': (pinned ? 'Evidência fixada: ' : 'Fixar como evidência: ') + e.line + ' em ' + s.devLabel(e.dev), disabled: pinned ? true : null }, pinned ? 'Fixada ✓' : 'Fixar evidência');
-        b.addEventListener('click', function () { if (s.pin(e.n)) { b.textContent = 'Fixada ✓'; b.disabled = true; b.setAttribute('aria-label', 'Evidência fixada: ' + e.line); ctx.toast('Evidência registrada no caderno.'); if (M.refresh) M.refresh(); } });
+        var b = h('button', { type: 'button', class: 'pin', 'aria-label': (pinned ? 'Fixada: ' : 'Fixar evidência: ') + e.line + ' em ' + s.devLabel(e.dev), disabled: pinned ? true : null }, pinned ? 'Fixada ✓' : 'Fixar evidência');
+        b.addEventListener('click', function () { if (s.pin(e.n)) { b.textContent = 'Fixada ✓'; b.disabled = true; b.setAttribute('aria-label', 'Fixada: ' + e.line + ' em ' + s.devLabel(e.dev)); ctx.toast('Evidência registrada no caderno.'); if (M.refresh) M.refresh(); } });
         return b;
       }
       function toolsButtons() {
@@ -431,8 +431,8 @@
           if (!L.length) { list.replaceChildren(h('li', { class: 'muted' }, 'Nenhuma linha com esse filtro.')); return; }
           list.replaceChildren.apply(list, L.map(function (l) {
             var pinned = s.pins.some(function (p) { return p.src === 'log' && p.n === l.n; });
-            var b = h('button', { type: 'button', class: 'pin', disabled: pinned ? true : null, 'aria-label': 'Fixar como evidência a linha de log de ' + lab.devices[l.dev].cfg.hostname + ': ' + l.text }, pinned ? 'Fixada ✓' : 'Fixar');
-            b.addEventListener('click', function () { if (s.pinLog(l.n)) { b.textContent = 'Fixada ✓'; b.disabled = true; drawTabs(); } });
+            var b = h('button', { type: 'button', class: 'pin', disabled: pinned ? true : null, 'aria-label': (pinned ? 'Fixada: ' : 'Fixar: ') + 'linha de log de ' + lab.devices[l.dev].cfg.hostname + ': ' + l.text }, pinned ? 'Fixada ✓' : 'Fixar');
+            b.addEventListener('click', function () { if (s.pinLog(l.n)) { b.textContent = 'Fixada ✓'; b.disabled = true; b.setAttribute('aria-label', 'Fixada: linha de log de ' + lab.devices[l.dev].cfg.hostname + ': ' + l.text); drawTabs(); } });
             return h('li', null, h('code', null, Sim.stamp(lab, l.t).replace(/\.\d+$/, '') + ' ' + lab.devices[l.dev].cfg.hostname + ' ' + l.text), b);
           }));
           var sc = function () { list.scrollTop = list.scrollHeight; }; sc(); setTimeout(sc, 0); /* a lista pode ainda não estar no documento */

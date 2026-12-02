@@ -42,6 +42,6 @@ Capturas em `docs/evidencias/capturas/`:
 - `central-antes-noc-1440.png`, `central-antes-topo-1440.png`, `central-antes-topo2-1440.png`: versão 0.5.0-rc.2
   (topologia abaixo do chamado, longe do terminal; letras "R", "SW" e "▭" no lugar de ícones).
 - `central-depois-bench-1440.png`, `central-depois-topo-1440.png`, `central-depois-topo2-1440.png`: 0.6, topologia
-  ao lado do terminal (e fixa durante a rolagem no computador), com os ícones do catálogo.
+  ao lado do terminal, com os ícones do catálogo.
 - `central-depois-mob-topo.png`, `central-depois-mob-term.png`: celular, alternando Topologia e Terminal sem perder
   o que estava no terminal.

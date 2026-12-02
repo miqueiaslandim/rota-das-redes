@@ -37,7 +37,7 @@ with sync_playwright() as p:
     ok("sem utm no link", all("utm_" not in (a.get_attribute("href") or "") for a in pg.locator("a").all()))
     ok("links externos com rel", all("noopener" in (a.get_attribute("rel") or "") for a in pg.locator("a[target=_blank]").all()))
     ok("faixa de XP inicial", "Nv 1" in pg.inner_text(".xp-in") and xp(pg) == 0)
-    pg.goto(URL + "#progresso"); pg.wait_for_selector(".conq")
+    pg.goto(URL + "#conquistas"); pg.wait_for_selector(".conq")
     ok("conquistas listadas", pg.locator(".bd").count() == 16 and pg.locator(".bd.on").count() == 0)
 
     # ---- quiz com recompensa ----
@@ -73,7 +73,7 @@ with sync_playwright() as p:
     before = xp(pg); ans(True); pg.wait_for_selector(".fb.ok")
     ok("redenção +20 XP", "+20 XP" in pg.inner_text(".fb") and "Redenção" in pg.inner_text(".fb") and xp(pg) == before + 20, pg.inner_text(".fb"))
     pg.click("#next-q"); pg.wait_for_selector(".result")
-    pg.goto(URL + "#progresso"); pg.wait_for_selector(".conq")
+    pg.goto(URL + "#conquistas"); pg.wait_for_selector(".conq")
     names = [e.inner_text() for e in pg.locator(".bd.on b").all()]
     ok("medalhas conquistadas", "Primeiro acerto" in names and "Redenção" in names, names)
     # quiz perfeito
@@ -85,7 +85,7 @@ with sync_playwright() as p:
     pg.wait_for_selector(".result")
     ok("100%: 3 estrelas, bônus 40", pg.locator(".result .stars svg.on").count() == 3 and "+40" in pg.inner_text(".result"), pg.inner_text(".result"))
     ok("confete aparece", pg.locator(".confetti").count() >= 1)
-    pg.goto(URL + "#progresso"); pg.wait_for_selector(".conq")
+    pg.goto(URL + "#conquistas"); pg.wait_for_selector(".conq")
     names = [e.inner_text() for e in pg.locator(".bd.on b").all()]
     ok("medalhas perfeito e sequência de 5", "Quiz perfeito" in names and "Sequência de 5" in names, names)
     ok("XP persiste no reload", (pg.reload(), pg.wait_for_selector(".xp-n"), xp(pg) > 100)[2], pg.inner_text(".xp-in"))
@@ -208,7 +208,7 @@ with sync_playwright() as p:
     ok("captura limpa: sem achados graves", pg.locator(".finding.alta").count() == 0, pg.inner_text("#pc-result")[:300])
     with pg.expect_download() as d: pg.click("text=Baixar relatório")
     ok("relatório baixa", d.value.suggested_filename == "relatorio-captura.txt")
-    pg.goto(URL + "#progresso"); pg.wait_for_selector(".conq")
+    pg.goto(URL + "#conquistas"); pg.wait_for_selector(".conq")
     ok("medalha Caçador de pacotes", "Caçador de pacotes" in [e.inner_text() for e in pg.locator(".bd.on b").all()])
 
     # ---- sobre ----
