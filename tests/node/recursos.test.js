@@ -6,4 +6,28 @@ t('autor', () => { assert.strictEqual(window.AUTHOR.name, 'Miqueias Landim'); as
 t('cursos: campos e voucher honesto', () => { window.CURSOS.forEach(c => { ['name','by','cost','cert','voucher','voucherTxt','desc','links'].forEach(k => assert.ok(c[k] && c[k].length !== 0, c.name + ':' + k)); assert.ok(['desconto','nao','nconf'].includes(c.voucher) || true); }); });
 t('NIC.br sem voucher afirmado', () => { const c = window.CURSOS.filter(x => /NIC/i.test(x.name + x.by)); assert.ok(c.length >= 1); c.forEach(x => assert.notStrictEqual(x.voucher, 'desconto', x.name)); });
 t('itens com ok boolean', () => { [].concat(window.CANAIS.br, window.CANAIS.en, window.CANAIS.pod, window.FERRAMENTAS.labs, window.FERRAMENTAS.tools, window.CURSOS).forEach(x => assert.strictEqual(typeof x.ok, 'boolean', x.name)); });
+// 0.6: catálogo com nível, certificado, voucher, data e fonte; "não confirmado" é estado próprio
+const NIV = window.CURSO_NIVEIS.map(x => x[0]), CER = window.CURSO_CERT.map(x => x[0]), VOU = window.CURSO_VOUCHER.map(x => x[0]);
+t('cursos: vocabulário fechado', () => { window.CURSOS.forEach(c => {
+  assert.ok(Array.isArray(c.niveis) && c.niveis.length > 0 && c.niveis.every(x => NIV.includes(x)), c.id + ' niveis');
+  assert.ok(CER.includes(c.certStatus), c.id + ' certStatus'); assert.ok(VOU.includes(c.voucher), c.id + ' voucher');
+  assert.ok(/^\d{2}\/\d{2}\/\d{4}$/.test(c.conferido), c.id + ' conferido');
+  if (c.fonte) assert.ok(c.fonte.length === 2 && c.fonte[1].startsWith('https://'), c.id + ' fonte');
+}); });
+t('ids únicos', () => { const ids = window.CURSOS.map(c => c.id); assert.strictEqual(new Set(ids).size, ids.length); });
+t('certificado coerente com o texto', () => { window.CURSOS.forEach(c => { if (c.certStatus === 'sem') assert.ok(/^Sem certificado/.test(c.cert), c.id); if (/^Sem certificado/.test(c.cert)) assert.strictEqual(c.certStatus, 'sem', c.id); }); });
+t('voucher afirmado só com texto que explica a regra', () => { window.CURSOS.filter(c => c.voucher === 'desconto' || c.voucher === 'integral').forEach(c => { assert.ok(c.ok && c.voucherTxt.length > 60, c.id); assert.ok(!/gratuito/i.test(c.voucherTxt) || /não é voucher (gratuito|integral)/i.test(c.voucherTxt), c.id); }); });
+t('nenhum voucher integral sem fonte', () => { window.CURSOS.filter(c => c.voucher === 'integral').forEach(c => assert.ok(c.fonte, c.id)); });
+t('filtros combináveis', () => {
+  const F = window.filtrarCursos, C = window.CURSOS;
+  assert.strictEqual(F(C, {}).length, C.length);
+  assert.deepStrictEqual(F(C, { voucher: 'desconto' }).map(c => c.id).sort(), ['juniper', 'netacad']);
+  assert.strictEqual(F(C, { voucher: 'desconto', nivel: 'profissional' }).length, 0);
+  assert.ok(F(C, { cert: 'nao-confirmado' }).every(c => c.certStatus === 'nao-confirmado'));
+  F(C, { nivel: 'associado', cert: 'sem' }).forEach(c => { assert.ok(c.niveis.includes('associado')); assert.strictEqual(c.certStatus, 'sem'); });
+  // soma por valor bate com o total (cada curso tem exatamente um estado de certificado e de voucher)
+  assert.strictEqual(CER.reduce((a, k) => a + F(C, { cert: k }).length, 0), C.length);
+  assert.strictEqual(VOU.reduce((a, k) => a + F(C, { voucher: k }).length, 0), C.length);
+  assert.strictEqual(F(C, { nivel: 'inexistente' }).length, 0);
+});
 console.log(`${n}/${n + f}`); process.exit(f ? 1 : 0);

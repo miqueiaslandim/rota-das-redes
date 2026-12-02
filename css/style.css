@@ -692,3 +692,11 @@ a.prog-line { color: inherit; text-decoration: none; }
 .home-guide span { color: var(--muted); font-size: 0.9rem; }
 .home-guide a { font-weight: 700; color: var(--ink); }
 .home .hero + section { margin-top: 28px; }
+/* 0.6 · Recursos: filtros combináveis */
+.filters { display: grid; gap: 10px; margin: 8px 0 4px; }
+.fgroup { display: grid; gap: 4px; }
+.flabel { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.fcount { margin: 4px 0 10px; font-size: 0.9rem; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; font: inherit; cursor: pointer; }
+.linkbtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.rsrc { margin-top: 6px; }

@@ -33,7 +33,8 @@ with sync_playwright() as p:
             pg.goto(URL+'#labs'); pg.wait_for_selector('.acc-h'); pg.click('#lh-lab4'); pg.wait_for_selector('#lc-lab4 .opt'); run(pg,tag+' lab-check')
             pg.click('#lc-lab4 .opt >> nth=0'); pg.wait_for_timeout(700); run(pg,tag+' lab-check-resp')
             # recursos ccie
-            pg.goto(URL+'#recursos'); pg.wait_for_selector('.rcard'); pg.click('.seg-btn:has-text("CCIE")'); run(pg,tag+' recursos-ccie')
+            pg.goto(URL+'#recursos'); pg.wait_for_selector('.rcard'); pg.click('.chipbtn:text-is("Associado")'); run(pg,tag+' recursos-cursos-filtro')
+            pg.click('.seg-btn:has-text("CCIE")'); run(pg,tag+' recursos-ccie')
             for t in ['ferramentas','comandos','pcap','sobre','metodo','progresso','noc']:
                 pg.goto(URL+'#'+t); pg.wait_for_timeout(200); run(pg,tag+' '+t)
             if errs: print('ERRS',tag,errs); bad+=1

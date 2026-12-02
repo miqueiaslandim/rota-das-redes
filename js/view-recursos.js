@@ -9,6 +9,7 @@
     var R = ui.rec, D = window.RECURSOS_DATA, A = ctx.AUTHOR;
 
     function ext(label, url) { return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, label); }
+    function proofDate(c) { return c.ok ? 'Conferido em ' + (c.conferido || D) : 'Orientação geral, não reconferida'; }
     function proof(ok) { return h('span', { class: 'tagc proof', title: ok ? 'Conferido em página oficial ou do próprio recurso' : 'Orientação geral de mercado. Não reconferido nesta revisão' }, ok ? 'Conferido em ' + D : 'Orientação geral'); }
 
     var page = h('div', { class: 'page' },
@@ -23,32 +24,42 @@
       var box = h('div', { class: 'stack' });
       box.append(h('div', { class: 'explain-box' },
         h('p', null, h('b', null, 'Voucher'), ' é um código que paga a prova de certificação, toda ou em parte. ', h('b', null, 'Certificado de conclusão'), ' só mostra que você terminou o curso: não é uma certificação.'),
-        h('p', { class: 'muted' }, 'Ofertas, turmas e percentuais mudam. A coluna "conferido" diz quando eu li a fonte. Antes de se programar, confirme no site oficial.')));
-      var filters = [['todos', 'Todos'], ['desconto', 'Com desconto em prova'], ['cert', 'Com certificado de conclusão'], ['sem', 'Sem certificado']];
-      box.append(h('div', { class: 'chips', role: 'group', 'aria-label': 'Filtrar cursos' }, filters.map(function (f) {
-        return h('button', { type: 'button', class: 'chipbtn', 'aria-pressed': String(R.filter === f[0]), onClick: function () { R.filter = f[0]; ctx.rerender(); } }, f[1]);
-      })));
-      var list = window.CURSOS.filter(function (c) {
-        var noCert = /^Sem certificado/.test(c.cert);
-        if (R.filter === 'desconto') return c.voucher === 'desconto';
-        if (R.filter === 'cert') return !noCert;
-        if (R.filter === 'sem') return noCert;
-        return true;
-      });
+        h('p', { class: 'muted' }, 'Ofertas, turmas e percentuais mudam. Cada curso diz quando a fonte foi conferida. "Não confirmado" quer dizer que não achei a informação em fonte oficial: não é sim nem não. Os níveis indicam o momento de estudo, não equivalência com certificações. Antes de se programar, confirme no site oficial.')));
+      /* 0.6: três filtros combináveis (nível, certificado, voucher). "Não confirmado" é um valor próprio, nunca vira sim ou não. */
+      R.f = R.f || { nivel: '', cert: '', voucher: '' };
+      function grupo(campo, rotulo, todos, opcoes) {
+        return h('div', { class: 'fgroup', role: 'group', 'aria-label': rotulo },
+          h('span', { class: 'flabel', 'aria-hidden': 'true' }, rotulo),
+          h('div', { class: 'chips' }, [['', todos]].concat(opcoes).map(function (o) {
+            return h('button', { type: 'button', class: 'chipbtn', 'aria-pressed': String(R.f[campo] === o[0]), onClick: function () { R.f[campo] = o[0]; ctx.rerender(); } }, o[1]);
+          })));
+      }
+      box.append(h('div', { class: 'filters' },
+        grupo('nivel', 'Nível', 'Todos os níveis', window.CURSO_NIVEIS),
+        grupo('cert', 'Certificado de conclusão', 'Qualquer certificado', window.CURSO_CERT),
+        grupo('voucher', 'Voucher de prova', 'Qualquer voucher', window.CURSO_VOUCHER)));
+      var list = window.filtrarCursos(window.CURSOS, R.f);
+      var ativos = ['nivel', 'cert', 'voucher'].filter(function (k) { return R.f[k]; }).length;
+      box.append(h('p', { class: 'muted fcount', role: 'status' }, list.length + ' de ' + window.CURSOS.length + ' cursos',
+        ativos ? ' · ' : null, ativos ? h('button', { type: 'button', class: 'linkbtn', onClick: function () { R.f = { nivel: '', cert: '', voucher: '' }; ctx.rerender(); } }, 'Limpar filtros') : null));
       var grid = h('div', { class: 'rgrid' });
       box.append(h('h2', { class: 'sr-only' }, 'Cursos gratuitos')); /* ordem dos títulos para leitores de tela (h1 → h2 → h3) */
       list.forEach(function (c) {
-        var vTag = c.voucher === 'desconto' ? h('span', { class: 'tagc good' }, 'Desconto em prova') : c.voucher === 'nao' ? h('span', { class: 'tagc' }, 'Sem voucher') : h('span', { class: 'tagc warn' }, 'Voucher não confirmado');
+        var vTag = c.voucher === 'integral' ? h('span', { class: 'tagc good' }, 'Voucher integral') : c.voucher === 'desconto' ? h('span', { class: 'tagc good' }, 'Desconto em prova') : c.voucher === 'nao' ? h('span', { class: 'tagc' }, 'Sem voucher') : h('span', { class: 'tagc warn' }, 'Voucher não confirmado');
+        var cTag = c.certStatus === 'com' ? h('span', { class: 'tagc' }, 'Com certificado') : c.certStatus === 'sem' ? h('span', { class: 'tagc' }, 'Sem certificado') : h('span', { class: 'tagc warn' }, 'Certificado não confirmado');
+        var nomes = (c.niveis || []).map(function (n) { var x = window.CURSO_NIVEIS.filter(function (y) { return y[0] === n; })[0]; return x ? x[1] : n; });
         grid.append(h('article', { class: 'rcard' },
           h('div', null, h('h3', null, c.name), h('p', { class: 'by' }, c.by)),
-          h('div', { class: 'rtags' }, h('span', { class: 'tagc good' }, c.cost), vTag, proof(c.ok)),
+          h('div', { class: 'rtags' }, h('span', { class: 'tagc good' }, c.cost), cTag, vTag),
+          h('p', { class: 'muted small' }, h('b', null, 'Nível: '), nomes.join(', ')),
           h('p', null, c.desc),
           h('p', null, h('b', null, 'Certificado: '), c.cert),
           h('p', null, h('b', null, 'Voucher: '), c.voucherTxt),
           c.note ? h('p', { class: 'callout' }, c.note) : null,
-          h('ul', { class: 'links' }, c.links.map(function (l) { return h('li', null, ext(l[0], l[1])); }))));
+          h('ul', { class: 'links' }, c.links.map(function (l) { return h('li', null, ext(l[0], l[1])); })),
+          h('p', { class: 'muted small rsrc' }, proofDate(c), c.fonte ? [' · Fonte: ', ext(c.fonte[0], c.fonte[1])] : null)));
       });
-      if (!list.length) grid.append(h('p', { class: 'muted' }, 'Nenhum curso neste filtro.'));
+      if (!list.length) grid.append(h('p', { class: 'muted' }, R.f.voucher === 'integral' ? 'Nenhum curso conferido oferece voucher integral hoje. Quando um aparecer com fonte oficial, ele entra aqui.' : 'Nenhum curso com essa combinação de filtros.'));
       box.append(grid);
       box.append(h('p', { class: 'muted', style: 'font-size:0.9rem' }, 'Conhece um curso gratuito que deveria estar aqui? Mande para ', ext(A.name + ' no LinkedIn', A.url), '. Eu confiro a fonte antes de incluir.'));
       return box;

@@ -1,0 +1,19 @@
+Etapa A3 — catálogo de cursos gratuitos com filtros combináveis
+Data: 2026-12-02 · branch claude/beta-evolution
+
+Campos novos por curso: niveis (iniciante/associado/profissional/especialista), certStatus (com/sem/nao-confirmado),
+voucher (integral/desconto/nao/nao-confirmado), conferido (data) e fonte (quando reconferida hoje).
+"Não confirmado" é um estado próprio: não vira sim nem não por suposição. Nenhum curso tem voucher integral;
+o filtro existe e diz isso, em vez de mostrar um benefício que não foi confirmado.
+
+Reconferido em 02/12/2026 em páginas oficiais:
+- Juniper Open Learning: treinamento gratuito; voucher de 75% de desconto após o teste de avaliação do voucher
+  (70% ou mais), válido para a prova on-line supervisionada, um por certificação (juniper.net e learningportal.juniper.net).
+- Fortinet: NSE 1 e 2 → Fortinet Certified Fundamentals; NSE 3 → Fortinet Certified Associate (fortinet.com/nse-training).
+Demais cursos mantêm a data da revisão anterior (30/11/2026); nada foi alterado neles além da classificação,
+derivada do texto já publicado.
+
+Testes: Node recursos.test.js 11/11 (vocabulário fechado, ids únicos, certificado coerente com o texto,
+voucher afirmado só com regra explicada, filtros combináveis com somas que batem com o total);
+UI ui2 (combinações, contagem anunciada, voucher integral vazio, limpar filtros) e axe3 (filtros em claro/escuro,
+1280 e 390 px) passando.
