@@ -229,12 +229,15 @@ with sync_playwright() as p:
     m.screenshot(path=_rr.shot("mob-trilha.png"))
     m.goto(URL + "#treinar"); m.wait_for_selector(".qprompt"); m.click("button.seg-btn:has-text('Calculadora')")
     m.screenshot(path=_rr.shot("mob-calc.png"))
-    # tema escuro
-    ctx3 = b.new_context(viewport={"width": 1280, "height": 900}, color_scheme="dark")
+    # Escolha pelo menu para o smoke visual. A preferência do sistema é exercitada em tema_test.py.
+    ctx3 = b.new_context(viewport={"width": 1280, "height": 900})
     d = ctx3.new_page(); d.goto(URL + "#trilha/ccnp"); d.wait_for_selector("#sh-e4"); d.click("#sh-e4")
+    d.locator(".aparencia summary").click()
+    d.locator("#ap-escuro").check()
+    d.keyboard.press("Escape")
     d.screenshot(path=_rr.shot("dark-trilha.png"))
     bg = d.evaluate("getComputedStyle(document.body).backgroundColor")
-    ok("tema escuro aplicado", bg.startswith("rgb(12, 18, 25)"), bg)
+    ok("tema escuro aplicado", bg == "rgb(12, 18, 25)" and d.locator("html").get_attribute("data-theme") == "dark", bg)
     b.close()
 
 print("\nErros de console/página:", errors if errors else "nenhum")
