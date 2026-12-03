@@ -34,8 +34,22 @@
   /* ========================================================================
      LEITURA DO ARQUIVO (pcap clássico e pcapng)
      ======================================================================== */
+  var MAX_CAPTURE_BYTES = 100 * 1024 * 1024;
+  var MAX_INTERFACES = 4096, MAX_BLOCK_OPTIONS = 4096, U32 = 4294967296;
+
+  function reader(format, link, snaplen) {
+    var r = { format: format, link: link, snaplen: snaplen, truncated: false, issue: '' };
+    r.finish = function (analyzer) {
+      var result = analyzer.finish(r);
+      return r.issue && !result.packets ? { error: r.issue } : result;
+    };
+    return r;
+  }
+
   function open(u8) {
-    if (!u8 || u8.length < 12) return { error: 'O arquivo é pequeno demais para ser uma captura.' };
+    if (!(u8 instanceof Uint8Array)) return { error: 'A captura precisa ser fornecida em bytes.' };
+    if (u8.byteLength > MAX_CAPTURE_BYTES) return { error: 'A captura excede o limite de 100 MiB.' };
+    if (u8.byteLength < 12) return { error: 'O arquivo é pequeno demais para ser uma captura.' };
     var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
     var m = dv.getUint32(0, false);
     if (m === 0x0A0D0D0A) return openNg(u8, dv);
@@ -45,13 +59,23 @@
     else if (m === 0xa1b23c4d) { le = false; nano = true; }
     else if (m === 0x4d3cb2a1) { le = true; nano = true; }
     else return { error: 'Formato não reconhecido. Envie um arquivo .pcap ou .pcapng (o mais comum no Wireshark e no tcpdump).' };
-    if (u8.length < 24) return { error: 'Cabeçalho de captura incompleto.' };
-    var snaplen = dv.getUint32(16, le), link = dv.getUint32(20, le) & 0x0FFFFFFF, pos = 24, len = u8.length, div = nano ? 1e9 : 1e6;
-    var r = { format: 'pcap', link: link, snaplen: snaplen, truncated: false };
+    if (u8.byteLength < 24) return { error: 'Cabeçalho de captura incompleto.' };
+    if (dv.getUint16(4, le) !== 2 || dv.getUint16(6, le) !== 4) return { error: 'Versão do PCAP não suportada. É esperado o formato 2.4.' };
+    var snaplen = dv.getUint32(16, le);
+    if (!snaplen) return { error: 'O cabeçalho PCAP declara um snaplen inválido.' };
+    var link = dv.getUint32(20, le) & 0xffff, pos = 24, len = u8.byteLength, div = nano ? 1e9 : 1e6;
+    var r = reader('pcap', link, snaplen);
+    function stop(issue, truncated) {
+      r.issue = issue; r.truncated = !!truncated; pos = len;
+      return null;
+    }
     r.next = function () {
-      if (pos + 16 > len) { if (pos < len) r.truncated = true; return null; }
+      if (pos === len) return null;
+      if (pos + 16 > len) return stop('O cabeçalho do último pacote PCAP está incompleto.', true);
       var sec = dv.getUint32(pos, le), frac = dv.getUint32(pos + 4, le), cap = dv.getUint32(pos + 8, le), orig = dv.getUint32(pos + 12, le);
-      if (cap > 0x4000000 || pos + 16 + cap > len) { r.truncated = true; pos = len; return null; }
+      if (frac >= div) return stop('O timestamp do pacote PCAP excede a resolução declarada.');
+      if (cap > snaplen || cap > orig) return stop('O comprimento capturado no PCAP excede o snaplen ou o comprimento original.');
+      if (pos + 16 + cap > len) return stop('Os dados do último pacote PCAP estão incompletos.', true);
       var rec = { o: pos + 16, c: cap, l: orig, t: sec + frac / div, link: link };
       pos += 16 + cap;
       return rec;
@@ -59,49 +83,104 @@
     return r;
   }
 
+  function align4(n) { return Math.ceil(n / 4) * 4; }
+
   function openNg(u8, dv) {
-    var pos = 0, len = u8.length, le = true, ifs = [], lastT = 0;
-    var r = { format: 'pcapng', link: null, snaplen: 0, truncated: false };
-    r.next = function () {
-      while (pos + 12 <= len) {
-        var type = dv.getUint32(pos, le);
-        if (type === 0x0A0D0D0A) {
-          var bom = dv.getUint32(pos + 8, false);
-          if (bom !== 0x1A2B3C4D && bom !== 0x4D3C2B1A) { r.truncated = true; pos = len; return null; }
-          le = bom === 0x4D3C2B1A; ifs = [];
-        }
-        var blen = dv.getUint32(pos + 4, le);
-        if (blen < 12 || blen % 4 !== 0 || pos + blen > len) { r.truncated = true; pos = len; return null; }
-        var body = pos + 8, end = pos + blen - 4;
-        if (type === 1 && body + 8 <= end) {
-          var res = 1e-6, o = body + 8;
-          while (o + 4 <= end) {
-            var code = dv.getUint16(o, le), ol = dv.getUint16(o + 2, le);
-            if (code === 0) break;
-            if (code === 9 && ol >= 1 && o + 5 <= end) { var v = u8[o + 4]; res = (v & 0x80) ? Math.pow(2, -(v & 0x7f)) : Math.pow(10, -v); }
-            o += 4 + ((ol + 3) & ~3);
-          }
-          var lk = dv.getUint16(body, le);
-          ifs.push({ link: lk, res: res });
-          if (r.link === null) r.link = lk;
-        } else if (type === 6 && body + 20 <= end) {
-          var ifc = ifs[dv.getUint32(body, le)] || { link: r.link === null ? 1 : r.link, res: 1e-6 };
-          var hi = dv.getUint32(body + 4, le), lo = dv.getUint32(body + 8, le), cap = dv.getUint32(body + 12, le), orig = dv.getUint32(body + 16, le);
-          if (body + 20 + cap > end) cap = Math.max(0, end - body - 20);
-          lastT = (hi * 4294967296 + lo) * ifc.res;
-          var rec = { o: body + 20, c: cap, l: orig, t: lastT, link: ifc.link };
-          pos += blen;
-          return rec;
-        } else if (type === 3 && body + 4 <= end) {
-          var ifc0 = ifs[0] || { link: r.link === null ? 1 : r.link };
-          var og = dv.getUint32(body, le), cp = Math.min(og, end - body - 4);
-          var rec2 = { o: body + 4, c: cp, l: og, t: lastT, link: ifc0.link };
-          pos += blen;
-          return rec2;
-        }
-        pos += blen;
-      }
+    var pos = 0, len = u8.byteLength, le = true, ifs = [], lastT = 0, sectionEnd = null;
+    var r = reader('pcapng', null, 0);
+    function stop(issue, truncated) {
+      r.issue = issue; r.truncated = !!truncated; pos = len;
       return null;
+    }
+
+    /* A lista pode acabar no próprio limite do bloco, com ou sem opção de fim. */
+    function validOptions(start, end, iface) {
+      for (var o = start, n = 0; o < end; n++) {
+        if (n >= MAX_BLOCK_OPTIONS || o + 4 > end) return false;
+        var code = dv.getUint16(o, le), size = dv.getUint16(o + 2, le), value = o + 4;
+        o = value + align4(size);
+        if (o > end) return false;
+        if (code === 0) return size === 0 && o === end;
+        if (iface && code === 9) {
+          if (size !== 1) return false;
+          var v = u8[value];
+          iface.res = (v & 0x80) ? Math.pow(2, -(v & 0x7f)) : Math.pow(10, -v);
+        }
+        if (iface && code === 14) {
+          if (size !== 8) return false;
+          iface.offset = dv.getInt32(value + (le ? 4 : 0), le) * U32 + dv.getUint32(value + (le ? 0 : 4), le);
+        }
+      }
+      return true;
+    }
+
+    /* undefined indica pausa cooperativa; null indica fim ou interrupção da leitura. */
+    r.next = function (maxBlocks) {
+      if (r.issue) return null;
+      if (maxBlocks == null) maxBlocks = Infinity;
+      for (var n = 0; n < maxBlocks; n++) {
+        if (pos === len) {
+          if (sectionEnd !== null && pos < sectionEnd) return stop('A seção PCAPNG está incompleta.', true);
+          return null;
+        }
+        if (pos + 12 > len) return stop('O último bloco PCAPNG tem um cabeçalho incompleto.', true);
+        var shb = dv.getUint32(pos, false) === 0x0A0D0D0A;
+        if (shb) {
+          if (sectionEnd !== null && pos !== sectionEnd) return stop('O comprimento da seção PCAPNG não coincide com o início da próxima seção.');
+          var bom = dv.getUint32(pos + 8, false);
+          if (bom !== 0x1A2B3C4D && bom !== 0x4D3C2B1A) return stop('A ordem de bytes da seção PCAPNG não é reconhecida.');
+          le = bom === 0x4D3C2B1A;
+        }
+        var type = dv.getUint32(pos, le), blen = dv.getUint32(pos + 4, le), blockEnd = pos + blen;
+        if (blen < 12 || blen % 4 !== 0) return stop('Um bloco PCAPNG declara um comprimento inválido.');
+        if (!shb && sectionEnd !== null && blockEnd > sectionEnd) return stop('Um bloco PCAPNG excede o comprimento declarado para a seção.');
+        if (blockEnd > len) return stop('Os dados do último bloco PCAPNG estão incompletos.', true);
+        var body = pos + 8, end = blockEnd - 4, rec;
+        if (dv.getUint32(end, le) !== blen) return stop('Os campos de comprimento do bloco PCAPNG não coincidem.');
+        if (shb) {
+          if (body + 16 > end) return stop('O cabeçalho de seção do PCAPNG está incompleto.');
+          var major = dv.getUint16(body + 4, le), minor = dv.getUint16(body + 6, le);
+          if (major !== 1 || (minor !== 0 && minor !== 2)) return stop('Versão da seção PCAPNG não suportada.');
+          var hiLen = dv.getInt32(body + (le ? 12 : 8), le), loLen = dv.getUint32(body + (le ? 8 : 12), le);
+          if (hiLen === -1 && loLen === 0xffffffff) sectionEnd = null;
+          else {
+            if (hiLen < 0 || loLen % 4 !== 0) return stop('A seção PCAPNG declara um comprimento inválido.');
+            // Se a metade alta é positiva, a seção declarada excede o limite do arquivo aceito.
+            sectionEnd = hiLen ? Infinity : blockEnd + loLen;
+          }
+          if (!validOptions(body + 16, end)) return stop('As opções da seção PCAPNG são inválidas ou excedem o limite.');
+          ifs = []; lastT = 0;
+        } else if (type === 1) {
+          if (body + 8 > end) return stop('O bloco de descrição de interface PCAPNG está incompleto.');
+          if (ifs.length >= MAX_INTERFACES) return stop('A seção PCAPNG excede o limite de interfaces.');
+          var iface = { link: dv.getUint16(body, le), snaplen: dv.getUint32(body + 4, le), res: 1e-6, offset: 0 };
+          if (!validOptions(body + 8, end, iface)) return stop('As opções da interface PCAPNG são inválidas ou excedem o limite.');
+          ifs.push(iface);
+          if (r.link === null) { r.link = iface.link; r.snaplen = iface.snaplen; }
+        } else if (type === 6) {
+          if (body + 20 > end) return stop('O cabeçalho do pacote PCAPNG está incompleto.');
+          var ifc = ifs[dv.getUint32(body, le)];
+          if (!ifc) return stop('O pacote PCAPNG faz referência a uma interface não declarada.');
+          var hi = dv.getUint32(body + 4, le), lo = dv.getUint32(body + 8, le);
+          var cap = dv.getUint32(body + 12, le), orig = dv.getUint32(body + 16, le), data = body + 20;
+          if (cap > orig || (ifc.snaplen && cap > ifc.snaplen) || data + align4(cap) > end) {
+            return stop('O comprimento capturado no PCAPNG não coincide com o bloco, o snaplen ou o comprimento original.');
+          }
+          if (!validOptions(data + align4(cap), end)) return stop('As opções do pacote PCAPNG são inválidas ou excedem o limite.');
+          lastT = (hi * U32 + lo) * ifc.res + ifc.offset;
+          rec = { o: data, c: cap, l: orig, t: lastT, link: ifc.link };
+        } else if (type === 3) {
+          if (body + 4 > end) return stop('O cabeçalho do pacote simples PCAPNG está incompleto.');
+          var ifc0 = ifs[0];
+          if (!ifc0) return stop('O pacote simples PCAPNG depende da primeira interface da seção.');
+          var og = dv.getUint32(body, le), cp = ifc0.snaplen ? Math.min(og, ifc0.snaplen) : og;
+          if (body + 4 + align4(cp) !== end) return stop('O comprimento do pacote simples PCAPNG não coincide com o bloco.');
+          rec = { o: body + 4, c: cp, l: og, t: lastT, link: ifc0.link };
+        }
+        pos = blockEnd;
+        if (rec) return rec;
+      }
+      return undefined;
     };
     return r;
   }
@@ -927,7 +1006,7 @@
         find('baixa', 'plain', 'Protocolos sem criptografia: ' + plainKeys.join(', '), 'Há tráfego de protocolos que trafegam senha e dados em texto puro. Quem tiver acesso ao caminho pode ler. Esta ferramenta não extrai credenciais.', topN(A.plainHosts, 5).map(function (e) { return e[0] + ' (' + e[1] + ' pacotes)'; }), 'Troque Telnet por SSH, FTP por SFTP e TFTP por transferência segura sempre que possível.', 'telnet || ftp || tftp');
       }
       if (A.trunc > 0 && pc(A.trunc, A.n) >= 5) {
-        find('info', 'snaplen', 'Captura truncada (snaplen)', r1(pc(A.trunc, A.n)) + '% dos pacotes foram gravados incompletos. A análise de conteúdo (DNS, DHCP) fica limitada. Os contadores de camadas 2 a 4 continuam válidos.', [], 'Recapture com snaplen maior (tcpdump -s 0).', '');
+        find('info', 'snaplen', 'Captura truncada (snaplen)', r1(pc(A.trunc, A.n)) + '% dos pacotes foram gravados incompletos. A análise pode perder dados ou cabeçalhos, dependendo de onde o pacote foi cortado.', [], 'Recapture com snaplen maior (tcpdump -s 0).', '');
       }
       if (A.unsupported > 0) {
         find('info', 'link', 'Tipo de enlace não suportado', A.unsupported + ' pacotes usam um tipo de enlace que este analisador não decodifica. Eles foram contados, mas não analisados.', [], 'Abra no Wireshark ou converta com editcap/tshark.', '');
@@ -938,7 +1017,9 @@
       if (A.vlans.size) {
         find('info', 'vlans', (A.vlanPairs.size ? 'Tráfego com dupla tag (QinQ): VLAN externa/interna ' + Array.from(A.vlanPairs).slice(0, 8).join(', ') : 'Tráfego com tag 802.1Q (VLANs ' + Array.from(A.vlans).sort(function (a, b) { return a - b; }).slice(0, 12).join(', ') + ')'), 'A captura veio de uma porta trunk ou de um SPAN com tags. Lembre disso ao filtrar: use vlan.id == N.', [], '', 'vlan');
       }
-      if (meta.truncated) find('info', 'filecut', 'Arquivo de captura cortado no final', 'O arquivo termina no meio de um pacote (a captura foi interrompida ou a cópia ficou incompleta). Tudo o que veio antes foi analisado normalmente.', [], 'Se a captura é importante, copie o arquivo de novo ou recapture.', '');
+      if (meta.issue) {
+        find('info', meta.truncated ? 'filecut' : 'filepartial', 'Análise parcial do arquivo', meta.issue + ' Os registros anteriores foram analisados.', [], 'Copie o arquivo de novo ou faça outra captura.', '');
+      }
       if (A.n === 0) find('info', 'empty', 'A captura não tem nenhum pacote', 'O arquivo foi lido, mas não contém pacotes.', [], '', '');
 
       F.sort(function (a, b) { return SEV_ORDER[a.sev] - SEV_ORDER[b.sev]; });
@@ -950,7 +1031,8 @@
       var counts = { alta: 0, media: 0, baixa: 0, info: 0 }; F.forEach(function (x) { counts[x.sev]++; });
       return {
         format: meta.format || '', link: meta.link, linkName: LINK_NAMES[meta.link] || ('tipo ' + meta.link), truncatedFile: !!meta.truncated,
-        packets: A.n, bytes: A.bytes, start: A.t0, duration: dur, pps: dur > 0 ? A.n / dur : 0, bps: dur > 0 ? A.bytes * 8 / dur : 0,
+        partialFile: !!meta.issue, fileIssue: meta.issue || '',
+        packets: A.n, decodedPackets: A.n - A.bad - A.unsupported, bytes: A.bytes, start: A.t0, duration: dur, pps: dur > 0 ? A.n / dur : 0, bps: dur > 0 ? A.bytes * 8 / dur : 0,
         categories: cats, apps: topN(A.apps, 10).map(function (e) { return { name: e[0], pk: e[1] }; }), talkers: talkers, convs: convs,
         timeline: { w: A.binW, bins: A.bins }, ipv4: A.ipv4, ipv6: A.ipv6, bcast: A.bcast, mcast: A.mcast, peakBcast: peakB, vlans: Array.from(A.vlans),
         tcp: { flows: A.flows.size, segments: A.segTotal, retrans: A.retrTotal, retransPct: pc(A.retrTotal, A.segTotal), dupAckEvents: A.dupEv, rst: A.rstTotal, zeroWindow: A.zwTotal, rttMedianMs: Math.round(rttMed * 1000 * 10) / 10, rttMaxMs: Math.round(A.rttMax.v * 1000 * 10) / 10, syn: A.synTotal, fastRetrans: A.fastRetr, outOfOrder: A.oooTotal, lostSegs: Math.max(0, A.lostTotal), spurious: A.spurTotal, partialRetrans: A.partialTotal, holeUnknown: A.holeUnknown, captureDup: A.capDupTotal, reused: A.reusedTotal, oneWayFlows: oneWay, oooBasis: { forte: A.oooBasis[0], media: A.oooBasis[1], fraca: A.oooBasis[2] }, zeroWindowStallSec: Math.round(A.zwStall.v * 10) / 10, ttfbMaxSec: Math.round(A.ttfb.reduce(function (m, x) { return x.v > m ? x.v : m; }, 0) * 100) / 100 },
@@ -973,7 +1055,7 @@
     if (r.error) return { error: r.error };
     var A = createAnalyzer(), rec;
     while ((rec = r.next())) A.add(u8, rec);
-    return A.finish({ format: r.format, link: r.link, truncated: r.truncated });
+    return r.finish(A);
   }
 
   /* ---------- relatório em texto (para copiar) ---------- */
@@ -1246,7 +1328,8 @@
     if (byId.tunnel) limits.push('Há tráfego em túnel (GRE, VXLAN, IP-in-IP ou IPsec) que não foi analisado por dentro.');
     if (byId.capdup) limits.push('Há pacotes duplicados na captura (provável SPAN em dois sentidos). Eles foram descartados da conta de retransmissões, mas outras ferramentas podem contá-los.');
     if (byId.holeunk) limits.push('Alguns segmentos que preencheram lacunas não puderam ser classificados como reordenação ou retransmissão por falta de evidência.');
-    if (R.truncatedFile) limits.push('O arquivo está cortado no final: o que veio depois não foi analisado.');
+    if (R.truncatedFile) limits.push('O arquivo está cortado: foram analisados somente os registros anteriores ao corte.');
+    else if (R.partialFile) limits.push('Análise parcial: ' + R.fileIssue);
     if (R.counts && byId.snaplen) limits.push('Muitos pacotes foram gravados truncados (snaplen), então a análise de DNS e DHCP fica limitada.');
     limits.push('A captura vê um ponto da rede. Ela mostra o que passou ali, não o que aconteceu antes ou depois.');
     limits.push('Tráfego criptografado (TLS, VPN, SSH) só aparece nas camadas 2 a 4. Problemas de aplicação não são visíveis aqui.');
@@ -1294,5 +1377,5 @@
     return L.join('\n');
   }
 
-  return { open: open, decode: decode, createAnalyzer: createAnalyzer, analyze: analyze, toText: toText, diagnose: diagnose, SYMPTOMS: SYMPTOMS, LINK_NAMES: LINK_NAMES };
+  return { MAX_CAPTURE_BYTES: MAX_CAPTURE_BYTES, open: open, decode: decode, createAnalyzer: createAnalyzer, analyze: analyze, toText: toText, diagnose: diagnose, SYMPTOMS: SYMPTOMS, LINK_NAMES: LINK_NAMES };
 });

@@ -16,7 +16,11 @@ Limite: isso prova o comportamento nos caminhos instrumentados. Não é prova fo
 
 ## Entrada não confiável
 
-Arquivos `.pcap/.pcapng` e JSON de progresso importado são tratados como não confiáveis. No JSON importado: limite de 1 MB, campos validados e saneados, chaves como `__proto__` ignoradas. No analisador: tetos nas tabelas internas (fluxos, origens, conjuntos) para que uma captura hostil não esgote a memória por esse caminho; o tamanho do arquivo em si não tem teto e capturas acima de 100 MB não foram medidas. O texto vindo da captura entra na página por `textContent`/nós de DOM (helper `h()`), nunca como HTML. Não usar `innerHTML` reduz o risco de XSS, mas **não o elimina**; novos usos de HTML dinâmico exigem revisão.
+Arquivos `.pcap/.pcapng` e JSON de progresso importado são tratados como não confiáveis. No JSON importado, há limite de 1 MB, saneamento dos campos e descarte de chaves como `__proto__`.
+
+O analisador aceita até 100 MiB. Valida os cabeçalhos, os comprimentos dos pacotes e blocos, as opções lidas e as referências a interfaces de cada seção PCAPNG. Se a leitura falhar antes de obter um pacote, apresenta o motivo. Se houver um trecho já lido, mostra o resultado parcial com aviso. A interface faz a leitura em fatias e pode ser cancelada entre elas. Ainda há processamento síncrono no fechamento do relatório, e o tempo e a memória variam com a captura e o navegador. O teto de tamanho e os limites internos não representam uma garantia de desempenho máximo.
+
+O texto vindo da captura entra na página por `textContent` e nós de DOM via `h()`. Qualquer uso futuro de HTML dinâmico exige revisão do contexto de entrada.
 
 ## Relatar uma vulnerabilidade
 
