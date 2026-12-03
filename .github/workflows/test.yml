@@ -69,7 +69,7 @@ jobs:
           (cd "$extraido" && sha256sum -c "$manifesto")
           nohup python tools/servir-pacote.py "$extraido" 8790 >/dev/null 2>&1 &
           sleep 1
-          for f in csp_ ui_test noc_test conquistas; do RR_URL=http://127.0.0.1:8790/ RR_REQUIRE_HEADERS=1 python tests/run-ui.py "$f" || exit 1; done
+          for f in csp_ ui_test noc_test conquistas pcap_merito privacy; do RR_URL=http://127.0.0.1:8790/ RR_REQUIRE_HEADERS=1 python tests/run-ui.py "$f" || exit 1; done
       - name: Capturas de tela (se falhar)
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -143,9 +143,10 @@
         if (R.cancelled || PC.id !== my) return;
         if (R.error) { PC.phase = 'error'; PC.err = R.error; ctx.rerender(true); return; }
         PC.R = R; PC.phase = 'done'; PC.sample = !!isSample;
+        ctx.rerender(true);
         if (!R.partialFile && R.decodedPackets > 0 && generation !== null && generation === ctx.generation()) {
           return ctx.withProgressLock(function () {
-            if (generation !== ctx.generation() || PC.id !== my) return;
+            if (generation !== ctx.generation()) return;
             var S = ctx.state();
             S.pcapN = (S.pcapN || 0) + 1;
             if (!isSample) {
@@ -153,9 +154,10 @@
               if (ctx.award(30, 'pcap') === null) ctx.save();
             } else ctx.save();
             ctx.sync();
-          }).then(function () { ctx.rerender(true); });
+          }).catch(function () {
+            ctx.toast('Não consegui registrar esta análise no progresso.');
+          });
         }
-        ctx.rerender(true);
       }).catch(function () {
         if (PC.id !== my) return;
         PC.phase = 'error'; PC.err = 'Não consegui ler ou processar o arquivo.'; ctx.rerender(true);

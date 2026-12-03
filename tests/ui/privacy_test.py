@@ -11,7 +11,7 @@ Limite: prova o comportamento nos caminhos instrumentados, nao e prova formal de
 """
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _rr
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError, sync_playwright
 
 n = 0; bad = 0
 def ok(name, cond, extra=""):
@@ -56,9 +56,15 @@ with sync_playwright() as p:
 
     for fn in ["tudo-junto.pcap", "fast-retransmit.pcapng"]:
         pg.set_input_files("#pc-file", _rr.FIX_SCEN + fn)
-        pg.wait_for_selector(".dx, .diag, h2:has-text('Resumo')", timeout=15000)
+        summary = pg.locator("#pc-result h2").filter(has_text=fn)
+        try:
+            summary.wait_for(timeout=15000)
+        except TimeoutError:
+            status = pg.locator("main [role=alert], #pc-prog, #pc-result h2").all_inner_texts()
+            ok("analisa offline: " + fn, False, {"interface": status, "erros": errors})
+            continue
         pg.wait_for_timeout(800)
-        ok("analisa offline: " + fn, pg.locator(".dx, .diag, h2:has-text('Resumo')").count() > 0)
+        ok("analisa offline: " + fn, summary.is_visible())
 
     ok("zero requisicoes de rede durante a analise", len(reqs) == 0, reqs[:5])
     ok("zero chamadas fetch/XHR/WebSocket/beacon/Worker/Image", pg.evaluate("window.__net.length") == 0, pg.evaluate("window.__net"))

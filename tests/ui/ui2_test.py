@@ -15,6 +15,10 @@ def saved(pg):  # progresso gravado: envelope v2 ou, antes da primeira gravaçã
     v2 = pg.evaluate("localStorage.getItem('rota-das-redes:v2')")
     if v2: return json.loads(v2)["data"]
     d = json.loads(pg.evaluate("localStorage.getItem('rota-das-redes:v1')") or "{}"); d.setdefault("gm", {}).setdefault("once", {}); return d
+def wait_pcap(pg, count):
+    pg.wait_for_function("""count =>
+      JSON.parse(localStorage.getItem('rota-das-redes:v2') || 'null')?.data.pcapN === count
+    """, arg=count)
 def new_station_keys(a, b): return sorted(k for k in b["gm"]["once"] if k.startswith("station:") and k not in a["gm"]["once"])
 def click_opt(pg, text, scope=".opt"):
     for k in range(pg.locator(scope).count()):
@@ -176,6 +180,7 @@ with sync_playwright() as p:
     ok("PCAP no grupo Ferramentas", pg.locator("button.tab[aria-current]").inner_text() == "Ferramentas" and pg.locator(".subnav a[aria-current]").inner_text() == "Analisador PCAP")
     x0 = xp(pg); s0 = saved(pg)
     pg.click("#pc-sample"); pg.wait_for_selector("#pc-result .finding")
+    wait_pcap(pg, s0.get("pcapN", 0) + 1)
     r = pg.inner_text("#pc-result")
     ok("exemplo: retrans, scan, IP duplicado, recusadas", all(k in r for k in ["Retransmiss", "varredura", "mais de um MAC", "recusadas"]), r[:400])
     # Regra: o exemplo não dá o XP de captura (+30) nem conta para a medalha; ele vale para o progresso da estação
@@ -199,18 +204,25 @@ with sync_playwright() as p:
     ok("filtro do Wireshark copiável", pg.locator(".finding .codewrap").count() >= 3)
     s2 = saved(pg)
     pg.set_input_files("#pc-file", PC + "retrans.pcap"); pg.wait_for_selector("#pc-result h2:has-text('retrans.pcap')")
+    wait_pcap(pg, s2["pcapN"] + 1)
     s3 = saved(pg); st3 = new_station_keys(s2, s3)
     ok("upload real +30 XP (mais 30 por estação que ele completar)", xp(pg) == x0 + 30 + 30 * len(st3) and "pcap" in s3["gm"]["once"], (x0, xp(pg), st3))
     x0 = xp(pg)
     ok("retransmissão detectada em arquivo", "Retransmiss" in pg.inner_text("#pc-result"))
     pg.set_input_files("#pc-file", PC + "scan.pcap"); pg.wait_for_selector("#pc-result h2:has-text('scan.pcap')")
+    captures = s3["pcapN"] + 1
+    wait_pcap(pg, captures)
     ok("segundo upload não repete XP", xp(pg) == x0)
     for f, key in [("loop.pcap", "loop"), ("synflood.pcap", "SYN"), ("clean.pcapng", None), ("truncated.pcap", "captura parcial não conta como atividade")]:
         pg.set_input_files("#pc-file", PC + f); pg.wait_for_selector(f"#pc-result h2:has-text('{f}')")
         ok("analisa " + f, pg.locator("[role=alert]").count() == 0 and (key is None or key.lower() in pg.inner_text("#pc-result").lower()), pg.inner_text("#pc-result")[:300])
+        if f != "truncated.pcap":
+            captures += 1
+            wait_pcap(pg, captures)
     pg.set_input_files("#pc-file", PC + "garbage.pcap"); pg.wait_for_selector("[role=alert]")
     ok("arquivo inválido: erro claro", "Formato não reconhecido" in pg.inner_text("[role=alert]") or "pequeno" in pg.inner_text("[role=alert]"), pg.inner_text("[role=alert]"))
     pg.set_input_files("#pc-file", PC + "clean.pcap"); pg.wait_for_selector("#pc-result h2:has-text('clean.pcap')")
+    wait_pcap(pg, captures + 1)
     ok("captura limpa: sem achados graves", pg.locator(".finding.alta").count() == 0, pg.inner_text("#pc-result")[:300])
     with pg.expect_download() as d: pg.click("text=Baixar relatório")
     ok("relatório baixa", d.value.suggested_filename == "relatorio-captura.txt")
@@ -238,10 +250,12 @@ with sync_playwright() as p:
     p3.goto(URL + "#pcap"); p3.reload(); p3.wait_for_selector(".drop")
     ok("cenário: acertar todo o tópico (até 6 perguntas) deixa a estação em 75% sem captura", len(ids) >= 3 and xp(p3) == 100 and "station:f7" not in saved(p3)["gm"]["once"], (len(ids), xp(p3)))
     p3.click("#pc-sample"); p3.wait_for_selector("#pc-result .finding")
+    wait_pcap(p3, 1)
     s_ex = saved(p3)
     ok("cenário: exemplo completa a estação e rende só o bônus dela (+30)", xp(p3) == 130 and "station:f7" in s_ex["gm"]["once"] and "pcap" not in s_ex["gm"]["once"], (xp(p3), s_ex["gm"]["once"]))
     ok("cenário: o aviso diz de onde veio o XP", "Estação dominada: Serviços essenciais" in p3.inner_text("#toasts"))
     p3.set_input_files("#pc-file", PC + "retrans.pcap"); p3.wait_for_selector("#pc-result h2:has-text('retrans.pcap')")
+    wait_pcap(p3, 2)
     ok("cenário: depois, a primeira captura real dá +30 e a estação não repete", xp(p3) == 160, xp(p3))
     c3.close()
 
