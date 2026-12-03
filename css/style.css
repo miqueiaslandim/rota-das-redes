@@ -287,7 +287,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
 
 @media (prefers-reduced-motion: no-preference) {
   .bar > i, .qbar > i { transition: width 0.35s ease; }
-  .st-head, .opt, .btn, .tab { transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease; }
+  /* O menu troca texto e fundo juntos para manter o contraste durante a navegação. */
+  .st-head, .opt, .btn { transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease; }
 }
 
 /* ======================================================================

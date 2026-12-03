@@ -67,6 +67,9 @@ with sync_playwright() as p:
         page.locator("#app h1").get_by_text("Treinar", exact=True).wait_for()
         check(f"{width}px menu mantém foco ao ir à Prática",
               practice.evaluate("e => e === document.activeElement"), True)
+        check(f"{width}px seleção do menu muda cor e fundo no mesmo instante",
+              practice.evaluate("""e => getComputedStyle(e).transitionDuration
+                  .split(',').every(duration => parseFloat(duration) === 0)"""), True)
         labs = page.locator(".subnav").get_by_role("link", name="Laboratórios", exact=True)
         labs.press("Enter")
         page.get_by_role("heading", name="Laboratórios guiados", exact=True).wait_for()
