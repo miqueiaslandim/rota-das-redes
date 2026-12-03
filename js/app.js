@@ -459,6 +459,7 @@
       h('section', { class: 'card', 'aria-labelledby': 'tk-sobre' },
         h('h2', { id: 'tk-sobre', class: 'h-sm' }, 'Para quem é'), h('p', null, l.who),
         h('h3', { class: 'h-xs' }, 'Antes de começar'), h('p', null, l.note),
+        t.slug !== 'fundamentos' ? h('p', null, h('a', { href: '#recursos/provas' }, 'Guia de provas Cisco: códigos, estrutura, preços oficiais e agendamento')) : null,
         h('h3', { class: 'h-xs' }, 'Cobertura'), h('p', null, h('span', { class: 'tagc ' + (t.cobertura === 'parcial' ? 'warn' : 'good') }, t.cobertura === 'parcial' ? 'Parcial' : 'Disponível'), ' ', t.notaCobertura),
         (t.planejado || []).map(function (x) { return h('p', null, h('span', { class: 'tagc' }, 'Planejado'), ' ', h('b', null, x[0] + ': '), x[1]); }),
         h('p', { class: 'muted small' }, 'Material de apoio independente, sem vínculo com a Cisco.')),

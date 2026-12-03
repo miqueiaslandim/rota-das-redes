@@ -23,7 +23,7 @@ ESPERADO = {
     "#treinar": ("Prática", "Quiz e treino"), "#labs": ("Prática", "Laboratórios"), "#noc": ("Prática", "Central de Operações"),
     "#ferramentas": ("Ferramentas", "Calculadoras"), "#comandos": ("Ferramentas", "Comandos"), "#pcap": ("Ferramentas", "Analisador PCAP"),
     "#recursos": ("Recursos", ""), "#metodo": ("Métodos", ""), "#progresso": ("Progresso", "Meu progresso"), "#sobre": ("Sobre", ""),
-    "#conquistas": ("Progresso", "Conquistas"), "#conquistas/rdr-nf": ("Progresso", "Conquistas"), "#conquistas/rdr-nt": ("Progresso", "Conquistas"),
+    "#recursos/provas": ("Recursos", ""), "#conquistas": ("Progresso", "Conquistas"), "#conquistas/rdr-nf": ("Progresso", "Conquistas"), "#conquistas/rdr-nt": ("Progresso", "Conquistas"),
 }
 TITULO_TRILHA = {"fundamentos": "Fundamentos de Redes", "ccna": "CCNA", "ccnp": "CCNP Enterprise", "ccie": "CCIE Enterprise Infrastructure"}
 INVALIDAS = ["#naoexiste", "#trilha/../sobre", "#%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E", "#trilha/%3Cb%3Ex%3C%2Fb%3E", "#__proto__", "#constructor", "#" + "a" * 300, "#%E0%A4%A"]

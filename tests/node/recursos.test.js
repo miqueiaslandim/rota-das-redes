@@ -30,4 +30,13 @@ t('filtros combináveis', () => {
   assert.strictEqual(VOU.reduce((a, k) => a + F(C, { voucher: k }).length, 0), C.length);
   assert.strictEqual(F(C, { nivel: 'inexistente' }).length, 0);
 });
+// 0.6: guia de provas Cisco — só fontes oficiais da Cisco, data de conferência, preço em US$ e nunca em reais
+require(__dirname + '/../../js/data-provas.js');
+t('provas Cisco: CCNA, CCNP Enterprise e CCIE EI com fontes oficiais e data', () => {
+  const P = window.PROVAS_CISCO; assert.deepStrictEqual(P.certificacoes.map(c => c.id), ['ccna', 'ccnp', 'ccie']); assert.ok(/^\d{2}\/\d{2}\/\d{4}$/.test(P.conferido));
+  const links = [].concat(P.links, ...P.certificacoes.map(c => c.links)); assert.ok(links.length >= 6);
+  links.forEach(l => assert.ok(/^https:\/\/(www\.)?cisco\.com\//.test(l[1]), 'fonte não oficial: ' + l[1]));
+  const txt = JSON.stringify(P); assert.ok(!/R\$|reais?\b(?! *:)/.test(txt.replace(/convertemos para reais/g, '')), 'preço em reais'); assert.ok(!/certified/i.test(txt));
+  P.certificacoes.forEach(c => c.exames.forEach(e => assert.ok(/US\$/.test(e.preco) && /impostos/.test(e.preco), c.id + ' ' + e.codigo)));
+});
 console.log(`${n}/${n + f}`); process.exit(f ? 1 : 0);

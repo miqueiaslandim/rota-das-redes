@@ -15,7 +15,10 @@
     var page = h('div', { class: 'page' },
       h('h1', { class: 'page-title' }, 'Recursos'),
       h('p', { class: 'lead small' }, 'Cursos gratuitos, canais em português e inglês, simuladores e ferramentas que um engenheiro de redes usa de verdade. Só entra o que foi conferido, e o que não foi aparece marcado como orientação geral.'));
-    page.append(h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Tipo de recurso' }, [['cursos', 'Cursos gratuitos'], ['canais', 'Canais e podcasts'], ['ferramentas', 'Simuladores e ferramentas'], ['ccie', 'CCIE Enterprise (oficial Cisco)']].map(function (s) {
+    /* 0.6: #recursos/<sub> abre direto uma subaba (ex.: #recursos/provas); depois, as abas mudam normalmente */
+    var SUBS = [['cursos', 'Cursos gratuitos'], ['provas', 'Provas Cisco'], ['canais', 'Canais e podcasts'], ['ferramentas', 'Simuladores e ferramentas'], ['ccie', 'CCIE Enterprise (oficial Cisco)']];
+    if (ui.arg !== R.argUsado) { R.argUsado = ui.arg; if (SUBS.some(function (x) { return x[0] === ui.arg; })) R.sub = ui.arg; }
+    page.append(h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Tipo de recurso' }, SUBS.map(function (s) {
       return h('button', { type: 'button', role: 'tab', class: 'seg-btn' + (R.sub === s[0] ? ' on' : ''), 'aria-selected': String(R.sub === s[0]), onClick: function () { R.sub = s[0]; ctx.rerender(); } }, s[1]);
     })));
 
@@ -115,6 +118,32 @@
     }
 
     /* ---------------- CCIE: só fontes oficiais da Cisco e da Cisco Press ---------------- */
+    /* ---------------- guia de provas Cisco (só páginas oficiais, com data) ---------------- */
+    function viewProvas() {
+      var P = window.PROVAS_CISCO, box = h('div', { class: 'stack' });
+      if (!P) return h('p', { class: 'muted' }, 'O guia de provas não carregou. Recarregue a página.');
+      box.append(h('h2', { class: 'h-sm' }, 'Guia de provas Cisco'),
+        h('div', { class: 'explain-box' },
+          h('p', null, 'Códigos, estrutura, preços e agendamento de CCNA, CCNP Enterprise e CCIE Enterprise Infrastructure, conforme as páginas oficiais da Cisco ', h('b', null, 'conferidas em ' + P.conferido), '.'),
+          h('p', { class: 'muted' }, 'Preços em dólares americanos, mais impostos, como a Cisco publica. Não convertemos para reais: o valor final depende de câmbio, impostos, país e forma de pagamento. Material independente, sem vínculo com a Cisco: confirme tudo na página oficial antes de pagar ou agendar.')));
+      P.certificacoes.forEach(function (c) {
+        box.append(h('article', { class: 'card prova', 'aria-labelledby': 'pv-' + c.id },
+          h('h3', { id: 'pv-' + c.id }, c.nome, ' ', h('span', { class: 'tagc' }, c.nivel)),
+          h('p', null, h('b', null, 'Estrutura: '), c.estrutura),
+          h('div', { class: 'table-wrap' }, h('table', { class: 'pg-table' },
+            h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Exame'), h('th', { scope: 'col' }, 'Papel'), h('th', { scope: 'col' }, 'Duração e idiomas'), h('th', { scope: 'col' }, 'Preço oficial'))),
+            h('tbody', null, c.exames.map(function (e) {
+              return h('tr', null, h('th', { scope: 'row' }, h('code', { class: 'inline' }, e.codigo), ' ', e.nome), h('td', null, e.papel), h('td', null, e.duracao + ' · ' + e.idiomas + (e.validade ? ' · ' + e.validade : '')), h('td', null, e.preco));
+            })))),
+          h('ul', null, c.notas.map(function (n) { return h('li', null, n); })),
+          h('ul', { class: 'links' }, c.links.map(function (l) { return h('li', null, ext(l[0], l[1])); }).concat(c.trilha ? [h('li', null, h('a', { href: '#trilha/' + c.trilha }, 'Estudar pela trilha ' + c.nome + ' aqui na Rota das Redes'))] : []))));
+      });
+      box.append(h('section', { class: 'card', 'aria-labelledby': 'pv-geral' }, h('h3', { id: 'pv-geral' }, 'Como funciona o agendamento'),
+        h('dl', { class: 'pv-dl' }, P.geral.map(function (g) { return [h('dt', null, g[0]), h('dd', null, g[1])]; })),
+        h('ul', { class: 'links' }, P.links.map(function (l) { return h('li', null, ext(l[0], l[1])); }))));
+      return box;
+    }
+
     function viewCcie() {
       var RES = window.RES, box = h('div', { class: 'stack' });
       var card = function (k, tag, desc, extra) {
@@ -149,7 +178,7 @@
       return box;
     }
 
-    page.append(R.sub === 'ccie' ? viewCcie() : R.sub === 'canais' ? viewCanais() : R.sub === 'ferramentas' ? viewFerramentas() : viewCursos());
+    page.append(R.sub === 'ccie' ? viewCcie() : R.sub === 'provas' ? viewProvas() : R.sub === 'canais' ? viewCanais() : R.sub === 'ferramentas' ? viewFerramentas() : viewCursos());
     return page;
   };
 })();
