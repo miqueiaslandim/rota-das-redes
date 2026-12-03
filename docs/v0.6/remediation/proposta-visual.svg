@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="414" viewBox="0 0 1120 414" role="img" aria-labelledby="title description">
+  <title id="title">Rota das Redes · Proposta de ícones da Central</title>
+  <desc id="description">Sete representações originais de dispositivos de redes em temas claro e escuro, para avaliação antes da implementação.</desc>
+  <defs>
+    <style>
+      text { font-family: system-ui, sans-serif; }
+      .device { stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.4; fill: none; }
+      .case { fill: var(--case); }
+      .top { fill: var(--top); }
+      .port { fill: currentColor; stroke: none; }
+      .signal { stroke: var(--signal); }
+      .glow { fill: var(--signal); stroke: none; }
+      .caption { font-size: 13px; font-weight: 600; }
+    </style>
+    <g id="router" class="device">
+      <path class="case" d="M12 21h65v23a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z"/>
+      <path class="top" d="M12 21l9-12h47l9 12v15H12z"/>
+      <path class="signal" d="M28 19h24m-4-4 4 4-4 4m13 5H37m4-4-4 4 4 4"/>
+      <circle class="glow" cx="22" cy="42" r="2"/>
+      <path d="M61 42h8"/>
+    </g>
+    <g id="switch" class="device">
+      <path class="case" d="M8 18h72v24a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z"/>
+      <path class="top" d="M8 18l8-8h56l8 8z"/>
+      <path class="port" d="M16 25h6v5h-6zm10 0h6v5h-6zm10 0h6v5h-6zm10 0h6v5h-6zm10 0h6v5h-6zm-40 8h6v5h-6zm10 0h6v5h-6zm10 0h6v5h-6zm10 0h6v5h-6zm10 0h6v5h-6z"/>
+      <rect class="signal" x="68" y="25" width="5" height="12" rx="1"/>
+    </g>
+    <g id="workstation" class="device">
+      <rect class="case" x="19" y="6" width="51" height="33" rx="4"/>
+      <rect class="top" x="24" y="11" width="41" height="22" rx="2"/>
+      <path class="signal" d="m30 19 4 3-4 3m8 0h10"/>
+      <path d="M44 40v8m-11 1h23"/>
+    </g>
+    <g id="server" class="device">
+      <rect class="case" x="27" y="5" width="34" height="47" rx="4"/>
+      <path class="top" d="M32 11h24v8H32zm0 12h24v8H32z"/>
+      <path d="M34 38h5m-5 4h5m-5 4h5"/>
+      <circle class="glow" cx="51" cy="43" r="3"/>
+    </g>
+    <g id="firewall" class="device">
+      <rect class="case" x="12" y="9" width="64" height="40" rx="4"/>
+      <path d="M16 19h55M16 29h55M16 39h55m-43-19v9m33-10v10M27 39v9m34-9v9"/>
+      <path class="top signal" d="m44 14 11 4v9c0 6-5 10-11 13-6-3-11-7-11-13v-9z"/>
+      <path class="signal" d="m39 26 4 4 6-7"/>
+    </g>
+    <g id="wan" class="device">
+      <path class="case" d="M25 42a13 13 0 0 1-1-26 19 19 0 0 1 35-5 13 13 0 0 1 13 14 9 9 0 0 1-5 17z"/>
+      <path class="signal" d="M33 28h22m-4-4 4 4-4 4"/>
+      <circle class="glow" cx="29" cy="28" r="3"/>
+      <circle class="glow" cx="60" cy="28" r="3"/>
+    </g>
+    <g id="ap" class="device">
+      <ellipse class="case" cx="44" cy="39" rx="25" ry="9"/>
+      <ellipse class="top" cx="44" cy="35" rx="25" ry="9"/>
+      <path class="signal" d="M36 17a11 11 0 0 1 16 0M30 11a20 20 0 0 1 28 0m-14 13v9"/>
+      <circle class="glow" cx="44" cy="38" r="2"/>
+    </g>
+    <g id="catalog">
+      <use href="#router" x="52"/>
+      <use href="#switch" x="207"/>
+      <use href="#workstation" x="362"/>
+      <use href="#server" x="517"/>
+      <use href="#firewall" x="672"/>
+      <use href="#wan" x="827"/>
+      <use href="#ap" x="982"/>
+      <g class="caption" fill="currentColor" text-anchor="middle">
+        <text x="96" y="73">Roteador</text>
+        <text x="251" y="73">Switch</text>
+        <text x="406" y="73">Workstation</text>
+        <text x="561" y="73">Servidor</text>
+        <text x="716" y="73">Firewall</text>
+        <text x="871" y="73">WAN</text>
+        <text x="1026" y="73">Access point</text>
+      </g>
+    </g>
+  </defs>
+  <rect width="1120" height="414" rx="20" fill="#e8eff8"/>
+  <text x="42" y="52" font-size="29" font-weight="700" fill="#152338">Rota das Redes · Ícones da Central</text>
+  <text x="42" y="79" font-size="15" fill="#314a68">Proposta de SVG original para avaliação visual</text>
+  <rect x="24" y="103" width="1072" height="126" rx="14" fill="#f8fbff"/>
+  <text x="44" y="128" font-size="13" font-weight="700" fill="#314a68">Tema claro</text>
+  <use href="#catalog" y="141" style="color:#243a57; --top:#dce8f6; --case:#9bb3d0; --signal:#126050"/>
+  <rect x="24" y="244" width="1072" height="126" rx="14" fill="#172439"/>
+  <text x="44" y="269" font-size="13" font-weight="700" fill="#d9e8fc">Tema escuro</text>
+  <use href="#catalog" y="282" style="color:#d5e6f9; --top:#355476; --case:#203952; --signal:#78e9c0"/>
+  <text x="42" y="397" font-size="13" fill="#314a68">O tipo é indicado por silhueta e detalhes. Estado, foco, nome e ligações continuam no renderizador da topologia.</text>
+</svg>

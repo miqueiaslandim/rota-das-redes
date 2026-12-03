@@ -16,4 +16,12 @@ A, B (XP e rubricas), C e F (workflows e runners) ainda requerem integração e 
 - Store e XP foram integrados com a Central porque o encerramento grava a tentativa e o prêmio sob o mesmo lock de progresso. Restauração e exclusão passam a confirmar a gravação antes de trocar a geração ativa.
 - Reproduções de origem preservadas nos logs da auditoria e em `ab-antes-store.log`, `ab-antes-xp.log`, `noc-history-ui-red.log` e `pcap-merit-red.log`. Reteste local: 16 verificações Store/XP, quatro cenários no Chromium com abas da mesma origem, sete de rubrica/privacidade e quatro de mérito PCAP. Testes específicos da Central e de Conquistas também passaram.
 - F · workflows: `ae8c784` preservado remotamente. O gate requer push de main no próprio repositório, SHA conferido e permissões separadas. Filtros vazios e falhas detectadas agora resultam em erro. Gate estático, actionlint e testes do runner passaram.
-- G · a candidata ainda é 0.6.0-rc.1 neste checkpoint. Próximo passo: preparar 0.6.0-rc.2 e exercitar os ZIPs extraídos, com o parecer condicionado ao resultado. O relatório vai distinguir os testes locais do CI.
+- G · a candidata ainda era 0.6.0-rc.1 nesse marco. Próximo passo: preparar 0.6.0-rc.2 e exercitar os ZIPs extraídos, com o parecer condicionado ao resultado. O relatório vai distinguir os testes locais do CI.
+
+## Validação local da candidata
+
+O commit `8f36072307e3adaca28a56a3c933543ebdb4d897` marcou a rc.2. Os dois ZIPs extraídos passaram no recorte local em Chromium. Veja [proveniência, comandos e hashes](VALIDACAO.md). O recorte local confirma 19 arquivos de teste da beta e oito da produção simulada, mais os testes de domínio e migração.
+
+A primeira execução remota da interface falhou. A reprodução local em recorte de persistência isolou um aviso de dados ilegíveis encoberto pelo aviso do espelho v1. O commit `6ce0b34` corrige e testa a combinação, identifica os arquivos reprovados nas anotações do CI e é a base dos ZIPs finais.
+
+A repetição no GitHub avançou com Node aprovado, mas a interface Chromium ainda falhou em `progress_storage_test.py` e `persist_test.py`. As anotações identificaram os arquivos, sem a exceção completa; o download dos logs completos foi recusado pelo proxy. `10d68ea` executa esses cenários antes da bateria longa e inclui a exceção nas anotações. Esse commit só altera CI e testes, sem mudar os arquivos embalados. Os dois perfis da rc.2 passaram localmente no Chromium após extração. Até fechar a regressão remota, o parecer permanece **Necessita de correções antes da homologação**. Próximo passo: consultar as anotações do gate, corrigir a causa observada e retestar.
