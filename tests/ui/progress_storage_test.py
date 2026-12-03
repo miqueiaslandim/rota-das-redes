@@ -37,7 +37,8 @@ with sync_playwright() as pw:
     payload = json.dumps({"app": "rota-das-redes", "schema": 2, "data": {"labs": {"lab3": True}, "gm": {"xp": 40}}})
     page.locator("#pg-import-file").set_input_files({"name": "progresso.json", "mimeType": "application/json", "buffer": payload.encode()})
     page.locator("#pg-replace").click()
-    expect(page.locator("#meu-progresso")).to_contain_text("40 XP")
+    expect(page.locator("#toasts")).to_contain_text("Progresso restaurado.")
+    expect(page.locator("#xp .xp-n")).to_have_text("40 XP")
     assert progress(page)["labs"] == {"lab3": True}
     b.reload()
     expect(b.locator("#xp .xp-n")).to_contain_text("40 XP")

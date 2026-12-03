@@ -184,6 +184,8 @@ with sync_playwright() as p:
     # ---------- 8. apagar e rollback ----------
     ctx, pg, errs = new_page(b, v1=prog())
     quiz_acertar(pg)
+    # O evento de quiz atualiza a interface enquanto a gravação aguarda o lock.
+    pg.wait_for_function("key => Number(JSON.parse(localStorage.getItem(key))?.data.gm.xp) > 340", arg=V2)
     xpv = json.loads(raw(pg, V2))["data"]["gm"]["xp"]
     antigo = json.loads(raw(pg, V1))
     ok("rollback: o v1 (lido pelo site antigo) tem o XP ganho depois da migração", antigo["gm"]["xp"] == xpv and xpv > 340 and antigo["labs"] == {"lab1": True}, (antigo["gm"]["xp"], xpv))
