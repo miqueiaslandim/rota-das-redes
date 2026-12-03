@@ -128,7 +128,11 @@
   var holdingProgressLock = false, progressMutationPending = false, progressRefreshTimer;
   function refreshProgress() {
     clearTimeout(progressRefreshTimer);
-    progressRefreshTimer = setTimeout(function () { renderXp(); render(true); }, 250);
+    progressRefreshTimer = setTimeout(function () {
+      // O quiz em curso usa a própria tentativa. Atualizar o saldo não precisa recriar suas opções.
+      if (ui.tab === 'treinar' && ui.sub === 'quiz' && ui.quiz.phase === 'run') renderXp();
+      else render(true);
+    }, 250);
   }
   // Serializa leitura, mesclagem e gravação entre abas da mesma origem.
   function withProgressLock(action) {

@@ -65,4 +65,23 @@ with sync_playwright() as pw:
     expect(b.locator("#xp .xp-n")).to_contain_text("0 XP")
     assert progress(page)["labs"] == {}
     print("PASS reset persistido chega à outra aba")
+
+    lab_pick = open_lab(context.new_page(), "lab1")
+    b.goto(_rr.URL + "#treinar")
+    b.get_by_role("tab", name="Quiz", exact=True).click()
+    b.get_by_role("button", name="Começar", exact=True).click()
+    prompt = b.locator("#qq").inner_text()
+    question = b.evaluate("prompt => QUIZ.find(q => q.q === prompt)", prompt)
+    choice = b.locator(".opt").get_by_text(question["opts"][0], exact=True)
+    choice.scroll_into_view_if_needed()
+    box = choice.bounding_box()
+    b.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    b.mouse.down()
+    lab_pick.evaluate("button => button.click()")
+    expect(b.locator("#xp .xp-n")).to_have_text("40 XP")
+    b.mouse.up()
+    expect(b.locator(".fb.ok")).to_be_visible(timeout=5000)
+    b.wait_for_function("k => JSON.parse(localStorage.getItem(k)).data.gm.xp === 50", arg=KEY)
+    assert progress(b)["qh"][question["id"]] == 1
+    print("PASS resposta em andamento sobrevive à gravação da outra aba e os XP se somam")
     browser.close()

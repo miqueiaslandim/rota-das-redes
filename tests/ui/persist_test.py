@@ -36,9 +36,8 @@ def quiz_acertar(pg):
     pg.click("button.seg-btn:has-text('Quiz')"); pg.wait_for_selector("text=Montar um quiz")
     pg.click("button.btn.primary:has-text('Começar')"); pg.wait_for_selector(".opt")
     quiz = pg.evaluate("window.QUIZ"); prompt = pg.inner_text("#qq"); want = [x for x in quiz if x["q"] == prompt][0]["opts"][0]
-    for k in range(pg.locator(".opt").count()):
-        if pg.locator(".opt").nth(k).inner_text().split("\n", 1)[-1].strip() == want: pg.locator(".opt").nth(k).click(); break
-    pg.wait_for_selector(".fb")
+    pg.locator(".opt").get_by_text(want, exact=True).click()
+    pg.wait_for_selector(".fb.ok")
     return pg.evaluate("window.QUIZ.find(x=>x.q===%s).id" % json.dumps(prompt))
 
 def xp_text(pg): return pg.inner_text("#xp .xp-n") if pg.locator("#xp .xp-n").count() else ""
@@ -173,7 +172,7 @@ with sync_playwright() as p:
     qa = quiz_acertar(A); qb = quiz_acertar(B)
     B.bring_to_front(); B.wait_for_timeout(400)
     st = json.loads(raw(A, V2))["data"]
-    ok("duas abas: as duas respostas ficaram gravadas", st["qh"].get(qa) == 1 and st["qh"].get(qb) == 1 or qa == qb, (qa, qb, st["qh"]))
+    ok("duas abas: as respostas ficaram gravadas mesmo se a pergunta for a mesma", st["qh"].get(qa) == 1 and st["qh"].get(qb) == 1, (qa, qb, st["qh"]))
     ok("duas abas: sem erros", not errs, errs)
     A.bring_to_front(); A.wait_for_timeout(900)   # evento storage -> mescla -> re-renderiza
     xp_gravado = json.loads(raw(A, V2))["data"]["gm"]["xp"]
