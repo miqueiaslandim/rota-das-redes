@@ -2,8 +2,10 @@
 
 ## Princípios
 
-- **Nada sai do navegador.** O site é estático e não tem servidor, conta, analytics ou rastreamento. O arquivo de captura aberto no analisador é lido localmente.
-- **Progresso local.** Fica em `localStorage`. Exportar e importar é manual (aba *Sobre > Meu progresso*).
+- **Nada sai do navegador.** O site é estático e não tem servidor, conta, analytics ou rastreamento. Desde a 0.6 as fontes também são do próprio site (antes vinham do Google Fonts). O arquivo de captura aberto no analisador é lido localmente.
+- **Progresso local.** Fica em `localStorage`. Exportar e importar é manual (*Progresso > Meu progresso*). Por ficar no navegador, pode ser alterado por quem o controla: XP, medalhas e reconhecimentos RDR são registro pessoal, **não** credenciais verificáveis.
+- **Nome no selo RDR** (opcional) só existe na memória da página; não é guardado nem enviado.
+- **Cabeçalhos dos pacotes** (`tools/empacotar.js`): CSP estrita (`default-src 'none'`, `script-src 'self'`, sem `unsafe-inline`/`unsafe-eval`), `nosniff`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, COOP/CORP. HSTS só depois de validar o HTTPS do domínio.
 - **Dados sintéticos.** Capturas e exemplos do repositório são sempre gerados. Nunca use dados corporativos reais ou confidenciais em testes, issues ou pull requests.
 
 ## O que é verificado automaticamente
@@ -18,4 +20,6 @@ Arquivos `.pcap/.pcapng` e JSON de progresso importado são tratados como não c
 
 ## Relatar uma vulnerabilidade
 
-Use *Security > Report a vulnerability* no repositório (relato privado) ou abra uma issue sem detalhes sensíveis pedindo contato. Não inclua capturas reais nem dados de produção.
+O relato privado do GitHub (*Security > Report a vulnerability*) **estava desativado em 02/12/2026**; quando o mantenedor ativá-lo, use-o. Até lá, abra uma issue **sem detalhes** pedindo contato privado (o `/.well-known/security.txt` dos pacotes aponta para isso). Não inclua capturas reais, dados pessoais, senhas ou tokens.
+
+Relatório da última auditoria (automatizada e assistida por IA, não é pentest independente): [`docs/seguranca/relatorio-0.6.md`](docs/seguranca/relatorio-0.6.md). Modelo de ameaças: [`docs/seguranca/modelo-de-ameacas.md`](docs/seguranca/modelo-de-ameacas.md).

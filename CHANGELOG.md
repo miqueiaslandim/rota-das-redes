@@ -2,7 +2,24 @@
 
 Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua sendo o commit `d26cf7a` da `main` até aprovação do mantenedor.
 
-## Em desenvolvimento (branch `claude/evolution`, não publicado)
+## Em desenvolvimento (branch `claude/beta-evolution`, não publicado)
+
+### 0.6.0-rc.1 — plano mestre de evolução (02–03/12/2026)
+Base: `aaac2e0` (0.5.0-rc.2). Revisão crítica, modelo de ameaças e decisões em `docs/v0.6/00-revisao-critica.md`.
+- **Subnetting:** perguntas e treino falam em "endereços atribuíveis a hosts" (sem rede e broadcast) e tratam /31 (RFC 3021) e /32; duas perguntas novas; teste independente com 2.000 casos e 1.800 perguntas recalculadas.
+- **Navegação:** menu agrupado (Início, Trilhas, Prática, Ferramentas, Recursos, Métodos, Progresso, Sobre) com subnavegação; todas as rotas antigas continuam valendo; rota desconhecida ou com HTML abre o Início.
+- **Início** com "Por onde começar?" e "Continue de onde parou" (guarda só rota e hora). **Uma página por trilha** (Fundamentos, CCNA, CCNP Enterprise, CCIE EI) com cobertura declarada.
+- **Cursos gratuitos** com filtros combináveis por nível, certificado e voucher ("não confirmado" é estado próprio), data e fonte; Juniper e Fortinet reconferidos.
+- **Guia de provas Cisco** (`#recursos/provas`): CCNA, CCNP Enterprise e CCIE EI, códigos, estrutura, preços oficiais em US$ mais impostos, agendamento, validade; conferido em 02/12/2026.
+- **Central de Operações:** topologia ao lado do terminal (no celular, alternância sem perder o estado); ícones próprios (`js/icones.js`), que mostram só o tipo do equipamento; comentário técnico único (Problema, Causa raiz, Ações, Resultado) e resultado declarado comparado ao estado real; **rubrica 2** (causa raiz 25, evidências 20, correção 30, validação 15, documentação 10), determinística e sem palavra-chave; **XP** +5 por atendimento válido e +50 pela resolução correta, compreendida e validada, só pela diferença do que já foi ganho.
+- **Meu progresso** por atividade e **Conquistas** como área própria; **reconhecimentos RDR** (RDR-NF, RDR-NP, RDR-AN, RDR-NT) com critérios públicos e versionados, selo PNG local, nome opcional só em memória; PDF implementado e desligado. Nenhum é certificação.
+- **Aparência:** seguir o aparelho, claro, escuro, alto contraste e reduzir animações. **Acessibilidade:** testes com WCAG 2.1 A e 2.2 AA; corrigidos rótulos divergentes do texto visível, alvos encobertos e contraste.
+- **Ambientes:** `js/config.js`; `tools/empacotar.js` gera beta e produção do mesmo código (noindex só na beta; robots, canonical, Open Graph e sitemap na produção, estes só com endereço validado); `_headers` com CSP estrita e cabeçalhos de segurança; `security.txt`; fontes hospedadas no site.
+- **Segurança:** relatório em `docs/seguranca/relatorio-0.6.md` (auditoria automatizada e assistida por IA; sem crítico ou alto); testes adversariais; checklists de Cloudflare, DNS, HTTPS, DNSSEC, GitHub e contas em `docs/infra/checklists.md`.
+- **Estudos futuros** (só planejamento): `docs/v0.6/estudos-futuros.md`.
+- Pacotes `rota-das-redes-beta-0.6.0-rc.1.zip` e `rota-das-redes-producao-0.6.0-rc.1.zip` (produção só para validação local). Os pacotes da rc.1 e da rc.2 continuam em `dist/` e reprodutíveis.
+
+### Branch `claude/evolution` (0.5.x, preservada)
 
 ### 0.5.0-rc.2 — fechamento da beta (01/12/2026)
 Última implementação planejada antes da primeira rodada com a comunidade Café com Redes. Depois dela, funcionalidades congeladas.

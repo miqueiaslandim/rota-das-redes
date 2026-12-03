@@ -6,16 +6,19 @@ A ideia é acessibilidade: quem não pode pagar curso ou livro deve conseguir es
 
 ## O que tem dentro
 
-- **Trilha em 4 linhas e 36 estações:** Fundamentos, CCNA, ENCOR (CCNP) e especialista (CCIE Enterprise Infrastructure). Cada estação diz o que estudar, qual domínio da prova ela cobre e mede o seu progresso sozinha.
-- **Quiz com 106 perguntas**, com explicação de cada resposta, XP, níveis e medalhas.
+- **Quatro trilhas independentes, 36 estações:** Fundamentos de Redes, CCNA, CCNP Enterprise e CCIE Enterprise Infrastructure, cada uma com página própria (público, pré-requisitos, cobertura declarada, progresso, quiz do nível, laboratórios e referências). Cada estação diz o que estudar e mede o seu progresso sozinha.
+- **Página inicial** com guia "Por onde começar?" e "Continue de onde parou".
+- **Quiz com 108 perguntas**, com explicação de cada resposta, XP, níveis e medalhas.
 - **Treino de subnetting e VLSM**, calculadora IPv4/IPv6.
 - **10 laboratórios com diagramas** e checkpoints, e **11 tickets de troubleshooting**.
-- **Central de Operações** (em avaliação, não publicada): atenda chamados numa rede simulada com terminal estilo Cisco IOS, topologia, logs e avaliação do raciocínio (evidências, hipóteses, correção, validação). Três incidentes: OSPF, VLAN/tronco e BGP.
+- **Central de Operações** (beta): atenda chamados numa rede simulada com terminal estilo Cisco IOS e a topologia ao lado, logs, comentário técnico único e avaliação automática e determinística (causa raiz, evidências, correção, validação e documentação). Três incidentes: OSPF, VLAN/tronco e BGP.
 - **Analisador de capturas (.pcap e .pcapng):** lê o arquivo no próprio navegador, sem enviar nada a servidor, e aponta retransmissões, servidor lento, varredura de portas, ARP e DNS estranhos, com o filtro do Wireshark para conferir.
-- **Método de estudo:** hábito, técnicas que funcionam, semana-modelo e um temporizador de foco.
-- **Recursos:** cursos gratuitos (com a situação de certificado e voucher), canais, ferramentas de laboratório (Packet Tracer, CML-Free, DevNet Sandbox) e uma aba só com fontes oficiais para o CCIE.
+- **Métodos de estudo:** Bundinha na Cadeira e Fixação Ativa com IA (gerador de prompts local).
+- **Recursos:** cursos gratuitos com filtros por nível, certificado e voucher ("não confirmado" é um estado próprio), guia de provas Cisco com preços oficiais e data de conferência, canais, ferramentas de laboratório e fontes oficiais para o CCIE.
+- **Meu progresso e Conquistas:** progresso por atividade, medalhas e quatro reconhecimentos educacionais RDR (RDR-NF, RDR-NP, RDR-AN, RDR-NT) com critérios públicos. **Não são certificações** nem têm verificação independente.
+- **Aparência:** claro, escuro, alto contraste ou seguir o aparelho, e reduzir animações.
 
-O progresso fica salvo no navegador (localStorage) e pode ser exportado e importado em *Sobre > Meu progresso*. Na Central, o atendimento em andamento também fica no navegador, para ser retomado. Não há conta, servidor nem rastreamento; relatos de erro só saem do site se você abrir a issue no GitHub ou copiar o texto.
+O progresso fica salvo no navegador (localStorage) e pode ser exportado e importado em *Progresso > Meu progresso*. Na Central, o atendimento em andamento também fica no navegador, para ser retomado. Não há conta, servidor nem rastreamento; relatos de erro só saem do site se você abrir a issue no GitHub ou copiar o texto.
 
 ## Como rodar
 
@@ -28,17 +31,21 @@ cd rota-das-redes
 python3 -m http.server 8000
 ```
 
-## Publicar no GitHub Pages
+## Publicar
 
-1. Em **Settings > Pages**, escolha **Deploy from a branch**, branch `main`, pasta `/ (root)`.
-2. Em alguns minutos o site fica em `https://miqueiaslandim.github.io/rota-das-redes/`.
+- **GitHub Pages (versão original):** em **Settings > Pages**, **Deploy from a branch**, branch `main`, pasta `/ (root)`.
+- **Pacotes por ambiente (beta e produção):** `node tools/empacotar.js beta|producao [--url https://...]` gera em `dist/` o pacote, o `.zip` reprodutível e o manifesto SHA-256, com configuração, `noindex` (só na beta) e cabeçalhos de segurança. Nada é publicado automaticamente. Ver [docs/v0.6/ambientes-e-empacotamento.md](docs/v0.6/ambientes-e-empacotamento.md).
 
 ## Estrutura
 
 ```
 index.html        página única
-css/style.css     estilos
-js/app.js         navegação, trilha, quiz, treino e laboratórios
+css/style.css     estilos (css/fonts.css: fontes locais em fonts/)
+js/config.js      configuração do ambiente (gerada por tools/empacotar.js nos pacotes)
+js/app.js         navegação, início, trilhas, quiz, treino, laboratórios, progresso e conquistas
+js/rdr.js         reconhecimentos RDR: critérios, selo PNG
+js/icones.js      catálogo de ícones de rede (desenho próprio)
+js/tema.js        aparência (tema e animações)
 js/data-*.js      conteúdo: trilha, plano por estação, quiz, labs, recursos
 js/pcap.js        leitor e analisador de capturas
 js/progress.js    cálculo automático de progresso

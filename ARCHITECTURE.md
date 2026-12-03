@@ -4,8 +4,13 @@ Site estático de página única. Sem build, sem framework, sem dependências em
 
 ```
 index.html          casca da página; carrega os scripts em ordem
-css/style.css       estilos (identidade visual do projeto)
-js/app.js           roteador por hash, trilha, quiz, treino, laboratórios, aba Sobre
+css/style.css       estilos (identidade visual do projeto); css/fonts.css + fonts/: fontes locais (OFL)
+js/config.js        configuração do ambiente (versão, beta, indexação, endereço, formulário); gerada por ambiente
+js/tema.js          aparência (tema e animações), carregado no <head> para não piscar
+js/app.js           roteador por hash (rotas agrupadas no menu), início, trilhas, quiz, treino, labs, progresso, conquistas, Sobre
+js/rdr.js           reconhecimentos RDR: catálogo, critérios versionados, avaliação, selo PNG, PDF desligado (UMD)
+js/icones.js        catálogo de ícones de rede usado por topo.js e view-noc.js (UMD)
+js/data-provas.js   guia de provas Cisco (fontes oficiais com data)
 js/store.js         armazenamento do progresso (UMD, testável em Node)
 js/gamify.js        XP, níveis, medalhas
 js/progress.js      progresso automático por estação
@@ -16,14 +21,16 @@ js/sim-*.js         Central de Operações: motor de simulação, terminal, inci
 js/view-noc.js      tela da Central de Operações
 js/data-*.js        conteúdo: trilha, plano, quiz, labs, recursos, topologias, comandos
 js/trainer.js, topo.js, view-*.js   treino, diagramas e telas
-tools/              utilitários de desenvolvimento (não carregados pelo site): roteiros de laboratório da Central
+tools/              utilitários de desenvolvimento (não carregados pelo site): empacotamento por ambiente, servidor de pacote com _headers, roteiros de laboratório da Central
 ```
 
 ## Decisões
 
 - **UMD nos módulos de lógica.** `store.js`, `pcap.js`, `net.js` etc. funcionam no navegador e em Node, então o mesmo código é testado sem navegador.
 - **DOM por `h()`.** A interface é montada com um helper que cria nós e usa texto, nunca HTML em string. Não há `innerHTML` no código.
-- **Rotas por hash** (`#treinar`, `#pcap`…), compatíveis com GitHub Pages sem configuração.
+- **Rotas por hash** (`#treinar`, `#pcap`, `#trilha/ccna`, `#conquistas/rdr-nf`…), compatíveis com GitHub Pages sem configuração. A rota passa por lista fechada; qualquer outra coisa abre o Início. O menu agrupa as telas (Prática, Ferramentas, Progresso) sem mudar as rotas antigas.
+- **Ambiente por configuração**, nunca pelo endereço da página (`js/config.js`).
+- **CSP estrita** nos pacotes (`script-src 'self'`, `style-src 'self'`, sem `unsafe-*`): estilos dinâmicos só via CSSOM (`el.style`), nunca atributo `style`.
 - **Dados separados da lógica** (`data-*.js`), para que testes validem o conteúdo (ids únicos, referências, formato).
 
 ## Armazenamento (`js/store.js`)
