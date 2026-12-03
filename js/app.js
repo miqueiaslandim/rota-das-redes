@@ -125,16 +125,45 @@
   var store = Store.create({ storage: safeStorage(), blank: blank, aliases: ID_ALIASES });
   var loaded = store.load(), S = loaded.state, pstatus = loaded.status;
   Game.ensure(S);
-  function save(opts) { pstatus = store.save(S, opts); return pstatus; }
+  var holdingProgressLock = false, progressMutationPending = false, progressRefreshTimer;
+  function refreshProgress() {
+    clearTimeout(progressRefreshTimer);
+    progressRefreshTimer = setTimeout(function () { renderXp(); render(true); }, 250);
+  }
+  // Serializa leitura, mesclagem e gravação entre abas da mesma origem.
+  function withProgressLock(action) {
+    function run() {
+      holdingProgressLock = true;
+      try { return action(); } finally { holdingProgressLock = false; }
+    }
+    if (navigator.locks && typeof navigator.locks.request === 'function') {
+      return navigator.locks.request('rota-das-redes:progresso', run);
+    }
+    return Promise.resolve().then(run);
+  }
+  function save(opts) {
+    function write() {
+      var before = pstatus;
+      pstatus = store.save(S, opts);
+      if (pstatus.changedByOthers || pstatus.persisted !== before.persisted || pstatus.mirrorFailed !== before.mirrorFailed) refreshProgress();
+      return pstatus;
+    }
+    if (holdingProgressLock) return write();
+    return withProgressLock(write).catch(function () {
+      toast('Não consegui confirmar a gravação. Baixe uma cópia antes de fechar.');
+    });
+  }
   var persistAsked = false;
   function askPersist() { // pedido educado; o navegador pode negar e, mesmo concedido, limpar os dados do site apaga o progresso
     if (persistAsked || S.gm.xp <= 0) return; persistAsked = true;
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) { /* opcional */ }
   }
-  window.addEventListener('storage', function (ev) { // outra aba gravou
+  function absorbProgress(ev) {
     var e = store.onStorage(ev);
-    if (e && store.absorb(S, e.env)) { Game.ensure(S); clearTimeout(window.__rrAbsorb); window.__rrAbsorb = setTimeout(function () { renderXp(); render(true); }, 250); }
-  });
+    if (e && store.absorb(S, e.env)) { pstatus = store.status(); Game.ensure(S); return true; }
+    return false;
+  }
+  window.addEventListener('storage', function (ev) { if (absorbProgress(ev)) refreshProgress(); });
 
   /* ---------- recompensas: XP, avisos, confete, som ---------- */
   var actx = null;
@@ -185,15 +214,17 @@
     return { ticketsTotal: TICKETS.length, stationsDone: allStations().filter(stationDone).length,
       linesDone: LINES.filter(function (l) { return l.stations.every(stationDone); }).length };
   }
-  /* concede XP. 'key' garante uma única concessão por evento (evita ganhar marcando e desmarcando). */
-  function award(n, key, quiet) {
-    if (key && !Game.onceKey(S.gm, key)) return null;
+  var xpStream = 'sessao:' + (window.crypto && typeof window.crypto.randomUUID === 'function'
+    ? window.crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  /* A chave identifica o crédito único. Eventos repetíveis acumulam no subtotal desta página. */
+  function award(n, key, quiet, deferSave) {
     var before = Game.rank(S.gm.xp).level;
-    S.gm.xp += n;
+    if (!Game.creditXp(S.gm, n, key, xpStream)) return null;
     Game.touchDay(S.gm, Game.dayKey());
     var rk = Game.rank(S.gm.xp), nb = Game.newBadges(S, extra());
-    save(); renderXp(); askPersist();
     var res = { xp: n, badges: nb, levelUp: rk.level > before ? rk : null };
+    if (deferSave) return res;
+    save(); renderXp(); askPersist();
     if (!quiet && n > 0) toast('+' + n + ' XP', '');
     if (res.levelUp) { toast('Novo nível: ' + rk.name + '!', 'level'); sfx('level'); confetti(44); }
     nb.forEach(function (b) { toast('Medalha: ' + b.name, 'badge'); });
@@ -1204,7 +1235,7 @@
      ======================================================================== */
   /* ---------- Meu progresso: avisos, baixar, restaurar, cópias ---------- */
   function storeNotice() {
-    var m = pstatus && pstatus.message, bad = pstatus && (!pstatus.persisted || pstatus.reason);
+    var m = pstatus && pstatus.message, bad = pstatus && (!pstatus.persisted || pstatus.reason || pstatus.mirrorFailed);
     var nodes = [];
     if (m && bad) nodes.push(h('p', { class: 'muted', id: 'store-notice', role: 'status', style: 'font-size:0.85rem' }, m + ' ',
       pstatus.mode === 'ro' || !pstatus.persisted ? btn('Baixar progresso', downloadProgress, 'small') : null));
@@ -1241,7 +1272,7 @@
                 h('p', null, h('b', null, 'No arquivo' + (pr.exportedAt ? ' (' + pr.exportedAt.slice(0, 10) + ')' : '') + ': '), resumo(pr.summary)),
                 h('p', null, h('b', null, 'Agora neste navegador: '), resumo(Store.summary(S))),
                 pr.changes.length ? h('p', { class: 'muted' }, 'Alguns itens do arquivo eram inválidos e foram ignorados (' + pr.changes.length + ').') : null,
-                h('p', { class: 'muted' }, 'Combinar mantém o maior valor de cada item e não duplica XP. Substituir troca tudo pelo conteúdo do arquivo. Em ambos, uma cópia do progresso atual é guardada antes.'),
+                h('p', { class: 'muted' }, 'Combinar reúne o progresso e as recompensas registradas. Substituir torna o arquivo a referência para todas as abas e encerra a retomada de atendimentos da geração anterior. Uma cópia do progresso é guardada antes da gravação.'),
                 h('div', { class: 'row' },
                   h('button', { type: 'button', id: 'pg-merge', class: 'btn small primary', onClick: function () { doImport(pr, 'merge'); } }, 'Combinar'),
                   h('button', { type: 'button', id: 'pg-replace', class: 'btn small', onClick: function () { doImport(pr, 'replace'); } }, 'Substituir'),
@@ -1255,9 +1286,24 @@
     return box;
   }
   function doImport(pr, mode) {
-    var r = store.applyImport(S, pr, mode);
-    if (!r.ok) { toast(r.error); return; }
-    pstatus = r.status; Game.ensure(S); syncStations(); renderXp(); toast(mode === 'merge' ? 'Progresso combinado.' : 'Progresso restaurado.'); render(true);
+    changeProgress(function (epoch) { return store.applyImport(S, pr, mode, epoch); }, function () {
+      toast(mode === 'merge' ? 'Progresso combinado.' : 'Progresso restaurado.');
+    });
+  }
+  function changeProgress(action, onSuccess, epoch) {
+    if (progressMutationPending) return;
+    progressMutationPending = true;
+    epoch = epoch || pstatus.epoch;
+    return withProgressLock(function () {
+      var result = action(epoch);
+      pstatus = result.status;
+      if (result.ok) onSuccess(result.status);
+      else toast(result.error);
+      Game.ensure(S);
+      render(true);
+    }).catch(function () {
+      toast('Não consegui confirmar a alteração do progresso. Confira o estado antes de tentar de novo.');
+    }).finally(function () { progressMutationPending = false; });
   }
 
   /* ---------- beta: selo discreto e seção de opinião/relato (nada é enviado sem a pessoa agir) ---------- */
@@ -1306,8 +1352,9 @@
       h('p', null, 'Seu conhecimento é seu. Seu progresso é seu. Seus dados também. O Rota das Redes existe para compartilhar conhecimento, não para coletar informações sobre quem aprende.'),
       h('ul', null,
         h('li', null, 'Progresso, XP, medalhas, quiz, laboratórios, atendimentos da Central e preferências ficam guardados só neste navegador (armazenamento local). Não há conta, cadastro nem servidor do projeto recebendo esses dados.'),
-        h('li', null, 'Para levar o progresso a outro navegador ou endereço, use Baixar e Restaurar em ', h('a', { href: '#progresso' }, 'Meu progresso'), '. Lá também dá para apagar tudo.'),
-        h('li', null, 'O analisador PCAP, o gerador de prompts e os comentários técnicos são processados no seu navegador e não são enviados a ninguém.'),
+        h('li', null, 'Para levar o progresso a outro navegador ou endereço, use Baixar e Restaurar em ', h('a', { href: '#progresso' }, 'Meu progresso'), '. O arquivo inclui progresso e resultados concluídos. Atendimentos em andamento e preferências de aparência ficam no navegador de origem.'),
+        h('li', null, 'Apagar o progresso reinicia as atividades e guarda uma cópia de segurança local quando havia dados salvos. Preferências e cópias de recuperação podem permanecer. Para remover todos os dados locais do site, feche as abas e use as configurações do navegador. Arquivos que você baixou ficam sob seu controle.'),
+        h('li', null, 'O analisador PCAP, o gerador de prompts e os comentários técnicos são processados no seu navegador. Você escolhe o que copiar ou compartilhar em outro serviço.'),
         h('li', null, 'O site é hospedado por terceiros (Cloudflare Pages ou GitHub Pages). Como em qualquer site, a hospedagem pode processar dados técnicos de acesso, como endereço IP e navegador.'),
         h('li', null, 'O formulário de opinião e o relato de erros no GitHub são externos e voluntários: o que você escrever lá chega ao mantenedor e segue as regras dessas plataformas. Links externos têm políticas próprias.'),
         h('li', null, 'Não informe dados pessoais nem dados de empresa (nomes, IPs, configurações, clientes) em comentários, prompts, formulários ou relatos.')),
@@ -1323,8 +1370,16 @@
 
   function resetProgressBtn() {
     return btn('Apagar meu progresso neste navegador', function () {
-        if (!window.__confirmReset) { window.__confirmReset = true; this.textContent = 'Clique de novo para confirmar'; var b = this; setTimeout(function () { window.__confirmReset = false; b.textContent = 'Apagar meu progresso neste navegador'; }, 4000); return; }
-        window.__confirmReset = false; var r = store.reset(S); pstatus = r.status; if (!r.ok) { toast(r.error); return; } try { if (window.RR_VIEWS && window.RR_VIEWS.noc && window.RR_VIEWS.noc.clearSaved) window.RR_VIEWS.noc.clearSaved(); } catch (e) { /* nada */ } Game.ensure(S); ui.open = null; toast('Progresso apagado. Uma cópia ficou guardada em Meu progresso.'); render(false);
+        if (!window.__confirmReset) { window.__confirmReset = pstatus.epoch; this.textContent = 'Clique de novo para confirmar'; var b = this; setTimeout(function () { window.__confirmReset = null; b.textContent = 'Apagar meu progresso neste navegador'; }, 4000); return; }
+        var selectedEpoch = window.__confirmReset;
+        window.__confirmReset = null;
+        changeProgress(function (epoch) { return store.reset(S, epoch); }, function (status) {
+          var noc = window.RR_VIEWS && window.RR_VIEWS.noc;
+          var removed = !noc || !noc.clearSaved || noc.clearSaved(status.epoch);
+          ui.open = null;
+          toast('Progresso redefinido. Uma cópia de recuperação ficou em Meu progresso.');
+          if (removed === false) toast('O navegador não removeu os registros anteriores da Central. Eles não podem ser retomados nesta geração.');
+        }, selectedEpoch);
       }, 'small');
   }
 
@@ -1356,8 +1411,26 @@
           h('tr', null, h('th', { scope: 'row' }, 'Treino de subnetting'), h('td', null, S.trainer.correct + ' de ' + S.trainer.answered), h('td', null, 'acertos de respondidos')),
           h('tr', null, h('th', { scope: 'row' }, 'Laboratórios'), h('td', null, labsFeitos + ' de ' + LABS.length), h('td', null, 'concluídos pela pergunta de verificação (participação)')),
           h('tr', null, h('th', { scope: 'row' }, 'Tickets'), h('td', null, tkFeitos + ' de ' + TICKETS.length), h('td', null, 'resolvidos')),
-          incs.map(function (d) { var r = noc[d.id]; return h('tr', null, h('th', { scope: 'row' }, 'Central · ' + d.chamado.id), h('td', null, !r ? 'não atendido' : (r.r && r.u ? 'resolvido e compreendido' : r.r ? 'resolvido' : 'atendido') + ' · melhor nota ' + (r.sc || 0) + (r.a ? ' · às cegas ' + r.a : '')), h('td', null, 'estado real da rede simulada' + (r && r.sc && !r.rv ? ' (nota da rubrica anterior)' : ''))); }),
+          incs.map(function (d) {
+            var r = noc[d.id];
+            return h('tr', null, h('th', { scope: 'row' }, 'Central · ' + d.chamado.id),
+              h('td', null, r && r.n ? r.n + ' · melhor nota ' + r.sc + (r.a ? ' · às cegas ' + r.a : '') : 'não atendido'),
+              h('td', null, r && r.rv ? 'Rubrica ' + r.rv : r && r.n ? 'Rubrica da nota indisponível' : 'atendimentos registrados'));
+          }),
           h('tr', null, h('th', { scope: 'row' }, 'Capturas PCAP'), h('td', null, String(S.pcapN || 0)), h('td', null, 'analisadas neste navegador')))))));
+    var history = incs.filter(function (d) { return noc[d.id] && noc[d.id].n; });
+    if (history.length) page.append(h('section', { class: 'card', 'aria-labelledby': 'pg-noc' },
+      h('h2', { id: 'pg-noc', class: 'h-sm' }, 'Histórico de atendimentos'),
+      h('p', { class: 'muted small' }, 'Rubrica atual: ' + RR.SimSession.RUBRICA + '. As notas registradas conservam a rubrica disponível na ocasião.'),
+      history.map(function (d) {
+        var r = noc[d.id], attempts = Object.values(r.attempts || {}).sort(function (a, b) { return b.closedAt - a.closedAt; });
+        var legacy = r.legacy || (attempts.length ? null : r);
+        return h('details', null, h('summary', null, d.chamado.id + ' · ' + r.n + (r.n === 1 ? ' tentativa' : ' tentativas')),
+          legacy && legacy.n ? h('p', { class: 'muted small' }, legacy.n + ' atendimentos no histórico agregado. Melhor nota ' + legacy.sc + (legacy.rv ? ' · Rubrica ' + legacy.rv : ' · rubrica indisponível') + '.') : null,
+          attempts.length ? h('ul', null, attempts.map(function (a) {
+            return h('li', null, new Date(a.closedAt).toLocaleString('pt-BR') + ' · ' + a.score + '/100 · Rubrica ' + a.rubric + ' · ' + RR.SimSession.STATUS[a.outcome]);
+          })) : null);
+      })));
     var rdr = window.RDR ? RDR.CATALOGO.map(function (r) { return RDR.avaliar(r, rdrCtx()); }) : [];
     page.append(h('section', { class: 'card', 'aria-labelledby': 'pg-conq' }, h('h2', { id: 'pg-conq', class: 'h-sm' }, 'Conquistas'),
       h('p', null, 'Nível ' + Game.rank(S.gm.xp).level + ' · ' + S.gm.xp + ' XP · ' + Game.BADGES.filter(function (b) { return S.gm.badges[b.id]; }).length + ' de ' + Game.BADGES.length + ' medalhas · reconhecimentos RDR com critérios cumpridos: ' + rdr.filter(function (x) { return x.elegivel; }).length + ' de ' + rdr.length + '.'),
@@ -1417,6 +1490,7 @@
       h('p', { class: 'muted small' }, 'Os critérios são públicos e podem mudar em versões futuras; a versão fica registrada. XP sozinho nunca basta.')));
     page.append(h('section', { class: 'card rdr-aviso', 'aria-labelledby': 'rdr-av' }, h('h2', { id: 'rdr-av', class: 'h-sm' }, 'O que este reconhecimento é, e o que não é'),
       h('p', null, RDR.AVISO),
+      h('p', { class: 'muted small' }, 'Os critérios atuais da Central exigem evidência de uma única tentativa. Totais anteriores continuam no histórico, mas não informam o que aconteceu em cada tentativa. Selos já baixados mantêm a versão indicada no arquivo.'),
       h('p', { class: 'muted small' }, 'Quem tem acesso ao navegador pode alterar o progresso guardado nele. Por isso o selo é um registro pessoal de estudo, não um comprovante para terceiros.')));
     page.append(a.elegivel ? rdrGerar(rec) : h('section', { class: 'card', 'aria-labelledby': 'rdr-pend' }, h('h2', { id: 'rdr-pend', class: 'h-sm' }, 'Selo'),
       h('p', null, 'O selo fica disponível quando todos os critérios estiverem cumpridos neste navegador. ' + (a.total - a.cumpridos === 1 ? 'Falta 1.' : 'Faltam ' + (a.total - a.cumpridos) + '.'))));
@@ -1469,6 +1543,7 @@
 
   function viewCtx() {
     return { h: h, btn: btn, copyBtn: copyBtn, copy: doCopy, codeBlock: codeBlock, pct: pct, go: go, award: award, toast: toast, confetti: confetti, sfx: sfx, save: save,
+      generation: store.generation, withProgressLock: withProgressLock, refreshSavedProgress: function () { absorbProgress({ key: Store.KEY_V2 }); },
       state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, pageTabs: pageTabs, AUTHOR: AUTHOR, VERSAO: VERSAO };
   }
   function extView(name) { return function () { var v = window.RR_VIEWS && window.RR_VIEWS[name]; return v ? v(viewCtx()) : h('div', { class: 'page' }, h('p', null, 'Esta seção não carregou. Recarregue a página.')); }; }

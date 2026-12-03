@@ -205,7 +205,7 @@ with sync_playwright() as p:
     ok("retransmissão detectada em arquivo", "Retransmiss" in pg.inner_text("#pc-result"))
     pg.set_input_files("#pc-file", PC + "scan.pcap"); pg.wait_for_selector("#pc-result h2:has-text('scan.pcap')")
     ok("segundo upload não repete XP", xp(pg) == x0)
-    for f, key in [("loop.pcap", "loop"), ("synflood.pcap", "SYN"), ("clean.pcapng", None), ("truncated.pcap", "truncad")]:
+    for f, key in [("loop.pcap", "loop"), ("synflood.pcap", "SYN"), ("clean.pcapng", None), ("truncated.pcap", "captura parcial não conta como atividade")]:
         pg.set_input_files("#pc-file", PC + f); pg.wait_for_selector(f"#pc-result h2:has-text('{f}')")
         ok("analisa " + f, pg.locator("[role=alert]").count() == 0 and (key is None or key.lower() in pg.inner_text("#pc-result").lower()), pg.inner_text("#pc-result")[:300])
     pg.set_input_files("#pc-file", PC + "garbage.pcap"); pg.wait_for_selector("[role=alert]")
@@ -225,6 +225,7 @@ with sync_playwright() as p:
     # reset (0.6: em Meu progresso)
     pg.goto(URL + "#progresso"); pg.wait_for_selector("#meu-progresso")
     pg.click("text=Apagar meu progresso"); pg.click("text=Clique de novo")
+    pg.wait_for_function("document.querySelector('#xp .xp-n').textContent.trim().startsWith('0 ')")
     ok("reset zera XP", xp(pg) == 0, pg.inner_text(".xp-in"))
     ok("sem erros desktop", not errors, errors)
 

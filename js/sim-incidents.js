@@ -77,7 +77,7 @@
       { dev: 'R3', ago: 13 * 3600 + 100, text: '%SYS-5-CONFIG_I: Configured from console by netops on vty0 (10.255.0.2)' }
     ],
     sondas: [{ id: 'p1', label: 'ERP (10.10.1.10) a partir da filial Recife', from: 'PC', to: '10.10.1.10' }, { id: 'p2', label: 'ERP a partir da matriz (R1)', from: 'R1', to: '10.10.1.10' }, { id: 'p3', label: 'Gateway da filial (10.30.1.1) a partir do caixa', from: 'PC', to: '10.30.1.1' }],
-    alvoTeste: { de: ['PC', 'R3'], para: ['10.10.1.10', '10.10.1.1', '10.255.0.1'], show: /^show ip (ospf neighbor|route)/ },
+    alvoTeste: { estadoDe: ['R2', 'R3'], de: ['PC', 'R3'], para: ['10.10.1.10', '10.10.1.1', '10.255.0.1'], show: /^show ip (ospf neighbor|route)/ },
     evidencias: [
       { id: 'e-adj', label: 'A vizinhança OSPF R2–R3 não chega a FULL (fica em EXSTART/EXCHANGE)', peso: 3, chave: true, devs: ['R2', 'R3'], cmd: /^show ip ospf neighbor/, out: /EXSTART|EXCHANGE/ },
       { id: 'e-rotas', label: 'R3 não tem rotas OSPF para a matriz (só conectadas)', peso: 2, chave: true, devs: ['R3'], cmd: /^show ip route/, fn: function (e) { return !/^O\s/m.test(e.out) && /10\.10\.23\.0/.test(e.out); } },
@@ -188,7 +188,7 @@
     ],
     preencherLogs: 900,
     sondas: [{ id: 'p1', label: 'Faturamento (10.20.30.10) a partir do Financeiro 2º andar', from: 'FIN2', to: '10.20.30.10' }, { id: 'p2', label: 'Faturamento a partir do Financeiro 1º andar', from: 'FIN1', to: '10.20.30.10' }, { id: 'p3', label: 'Faturamento a partir do Administrativo 2º andar', from: 'ADM2', to: '10.20.30.10' }],
-    alvoTeste: { de: ['FIN2'], para: ['10.20.20.1', '10.20.30.10', '10.20.20.11'], show: /^show (interfaces trunk|interfaces .*switchport|vlan|mac address-table|running-config)/ },
+    alvoTeste: { estadoDe: ['CORE'], de: ['FIN2'], para: ['10.20.20.1', '10.20.30.10', '10.20.20.11'], show: /^show (interfaces trunk|interfaces .*switchport|vlan|mac address-table|running-config)/ },
     evidencias: [
       { id: 'e-gw', label: 'PC-FIN-2A não alcança nem o próprio gateway (falha antes do roteamento)', peso: 3, chave: true, devs: ['FIN2'], act: function (a) { return a && a.kind === 'ping' && !a.ok && a.target === '10.20.20.1'; } },
       { id: 'e-escopo', label: 'Outros setores/andares funcionam (o problema é restrito)', peso: 2, chave: true, devs: ['FIN1', 'ADM2', 'ADM1'], act: function (a) { return a && (a.kind === 'ping' || a.kind === 'traceroute') && a.ok; } },
@@ -295,7 +295,7 @@
       { dev: 'R2', ago: 9 * 3600 + 1500, text: '%BGP-5-ADJCHANGE: neighbor 10.30.12.1 Up' }
     ],
     sondas: [{ id: 'p1', label: 'Portal do parceiro (203.0.113.10) a partir dos usuários', from: 'PC', to: '203.0.113.10' }, { id: 'p2', label: 'Portal do parceiro a partir da borda (R1)', from: 'R1', to: '203.0.113.10' }, { id: 'p3', label: 'Borda (10.255.0.1) a partir dos usuários', from: 'PC', to: '10.255.0.1' }],
-    alvoTeste: { de: ['PC', 'R2'], para: ['203.0.113.10'], show: /^show (ip bgp|ip route)/ },
+    alvoTeste: { estadoDe: ['R2'], de: ['PC', 'R2'], para: ['203.0.113.10'], show: /^show (ip bgp|ip route)/ },
     evidencias: [
       { id: 'e-sess', label: 'As sessões BGP (eBGP e iBGP) estão Established e trocando prefixos', peso: 2, chave: true, devs: ['R1', 'R2'], cmd: /^show ip bgp (summary|neighbors)/, out: /\s\d+\s*$|BGP state = Established/m },
       { id: 'e-borda', label: 'R1-BORDA tem o prefixo 203.0.113.0/24 válido e melhor (*>)', peso: 2, chave: true, devs: ['R1'], cmd: /^show ip (bgp|route)/, out: /\*>\s+203\.0\.113\.0|B\s+203\.0\.113\.0/ },

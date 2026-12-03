@@ -54,7 +54,7 @@ with sync_playwright() as p:
     for rid in ["rdr-nf", "rdr-np", "rdr-an", "rdr-nt"]:
         pg.goto(_rr.URL + "#conquistas/" + rid); pg.wait_for_selector(".rdr-crit")
         tt = pg.inner_text("#app")
-        ok("página pública de critérios " + rid, "critérios v1.0" in tt and pg.locator(".rdr-crit li").count() >= 3)
+        ok("página pública de critérios " + rid, "critérios v1.1" in tt and pg.locator(".rdr-crit li").count() >= 3)
         ok(rid + ": sem selo antes de cumprir os critérios", pg.locator("#rdr-nome").count() == 0 and "Faltam" in tt)
     pg.evaluate("""() => { const S = { gm: { xp: 999999, badges: {}, once: {} } }; localStorage.clear(); localStorage.setItem('rota-das-redes:v1', JSON.stringify(S)); }""")
     pg.goto(_rr.URL + "#conquistas"); pg.reload(); pg.wait_for_selector(".rdr-card")

@@ -1,4 +1,4 @@
-// Central 0.6: comentário técnico único, resultado declarado x estado real, rubrica 2 (25/20/30/15/10) e XP por diferença.
+// Central 0.6: comentário técnico único, resultado declarado x estado real, rubrica 3 (25/20/30/15/10) e XP por diferença.
 // Usa os roteiros de simulador (tools/roteiro-simulador.js) para montar um atendimento completo de TODOS os incidentes.
 const assert = require('assert');
 const I = require(__dirname + '/../../js/sim-incidents.js');
@@ -20,9 +20,9 @@ function completo(def, opts) {
     if (p.esperar) { s.wait(p.esperar); return; }
     const host = s.lab.devices[p.dev].kind === 'host';
     if (!host && !pronto[p.dev]) { s.run(p.dev, 'enable'); pronto[p.dev] = 1; }
-    if (p.cfg) ['configure terminal'].concat(p.cfg, ['end']).forEach(l => s.run(p.dev, l));
+    if (p.cfg) ['configure terminal'].concat(opts.correcao || p.cfg, ['end']).forEach(l => s.run(p.dev, l));
     else if (p.debug) { s.run(p.dev, p.cmd); for (let i = 0; i < p.debug; i++) s.tick(1); s.run(p.dev, 'undebug all'); }
-    else s.run(p.dev, p.cmd);
+    else if (p.fase !== 'Verificação' || opts.conferirEstado !== false) s.run(p.dev, p.cmd);
   });
   /* uma evidência registrada por regra, só com o que o próprio atendimento mostrou */
   (def.evidencias || []).forEach(rule => { const e = s.log.find(x => x.kind === 'cmd' && SS.evMatch(rule, x)); if (e && !s.pins.some(p => p.n === e.n && p.src === 'cmd')) s.pin(e.n); });
@@ -38,7 +38,7 @@ function completo(def, opts) {
     const dv = AT.de.find(d => s.lab.devices[d].kind !== 'host') || AT.de[0];
     if (s.lab.devices[dv].kind !== 'host' && !pronto[dv]) { s.run(dv, 'enable'); pronto[dv] = 1; }
     const show = ['show ip ospf neighbor', 'show ip route', 'show interfaces trunk', 'show vlan', 'show ip bgp'].find(c => AT.show.test(c) && s.lab.devices[dv].kind !== 'host');
-    if (show) s.run(dv, show);
+    if (show && opts.conferirEstado !== false) s.run(dv, show);
     s.run(AT.de[0], 'ping ' + AT.para[0]);
   }
   if (opts.salvar !== false) [...new Set(s.netDeltas().map(d => d.dev))].forEach(d => { if (!pronto[d]) s.run(d, 'enable'); s.run(d, 'write memory'); });
@@ -71,10 +71,10 @@ t('comentário: tamanho limitado, sem erro com tipos estranhos e reproduzido na 
   const r = SS.restore(JSON.parse(JSON.stringify(s.toRecord()))); assert.ok(!r.error, r.error); assert.strictEqual(r.sess.comment, s.comment); assert.strictEqual(r.sess.status, 'parcial');
 });
 
-/* ---------------- rubrica 2 ---------------- */
-t('rubrica 2: cinco critérios com máximos 25/20/30/15/10 e total até 100', () => {
+/* ---------------- rubrica 3 ---------------- */
+t('rubrica 3: cinco critérios com máximos 25/20/30/15/10 e total até 100', () => {
   const r = SS.create('inc-ospf-filial').report();
-  assert.strictEqual(r.rubrica, 2);
+  assert.strictEqual(r.rubrica, 3);
   assert.deepStrictEqual(r.dims.map(d => [d.id, d.max]), [['causa', 25], ['evidencias', 20], ['correcao', 30], ['validacao', 15], ['documentacao', 10]]);
   assert.strictEqual(r.dims.reduce((a, d) => a + d.max, 0), 100);
 });
@@ -151,6 +151,26 @@ t('XP: quem já ganhou no modelo antigo recebe só o que falta (ninguém perde, 
 t('XP: avaliação às cegas mantém o bônus de +30 com nota 70 ou mais', () => {
   const s = SS.create('inc-ospf-filial', { mode: 'avaliacao', blind: true }); const r = s.close();
   assert.ok(!SS.xpFor(r, {}).some(x => /:avaliacao$/.test(x[1])), 'nota baixa não ganha o bônus');
+});
+
+t('FUNC-04: fim a fim sem configuração salva dá apenas +5 XP', () => {
+  const r = completo(I.get('inc-ospf-filial'), { salvar: false }).close();
+  assert.ok(r.resolvido && r.raizCorrigida && r.compreendeu && r.validacaoAluno.fimAFim && r.validacaoAluno.estado);
+  assert.strictEqual(r.validacaoAluno.salvo, false);
+  assert.deepStrictEqual(SS.xpFor(r, {}).map(x => x[0]), [5]);
+});
+t('FUNC-04: fim a fim sem checar a adjacência ou tabela dá apenas +5 XP', () => {
+  const r = completo(I.get('inc-ospf-filial'), { conferirEstado: false }).close();
+  assert.ok(r.resolvido && r.raizCorrigida && r.compreendeu && r.validacaoAluno.fimAFim && r.validacaoAluno.salvo);
+  assert.strictEqual(r.validacaoAluno.estado, false);
+  assert.deepStrictEqual(SS.xpFor(r, {}).map(x => x[0]), [5]);
+});
+t('FUNC-05: contorno BGP sem passividade é parcial e não dá bônus completo', () => {
+  const r = completo(I.get('inc-bgp-parceiro'), { correcao: ['router ospf 1', 'network 198.51.100.0 0.0.0.3 area 0'], status: 'parcial' }).close();
+  assert.ok(r.validacao.servicoOk && r.validacao.raizOk && r.compreendeu);
+  assert.strictEqual(r.tipoCorrecao, 'contorno');
+  assert.deepStrictEqual(r.status, { declarado: 'parcial', real: 'parcial', coerente: true });
+  assert.deepStrictEqual(SS.xpFor(r, {}).map(x => x[0]), [5]);
 });
 
 console.log(n + '/' + (n + f));

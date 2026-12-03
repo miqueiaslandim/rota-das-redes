@@ -1,7 +1,7 @@
 /* Rota das Redes — reconhecimentos educacionais RDR (0.6).
    Quatro reconhecimentos locais: RDR-NF, RDR-NP, RDR-AN e RDR-NT. Cada um tem critérios públicos e versionados,
    calculados a partir do que a pessoa fez nesta plataforma (quiz, estações, treino, laboratórios, tickets,
-   Central de Operações, PCAP). XP sozinho nunca basta.
+   Central de Operações). XP sozinho nunca basta.
 
    O que isto NÃO é: certificação, credencial verificável, prova de identidade ou equivalência com qualquer
    certificação de fabricante. O cálculo roda no navegador, com dados que a própria pessoa controla e pode alterar.
@@ -14,7 +14,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSAO_CRITERIOS = '1.0', VIGENCIA = '2026-12-02';
+  var VERSAO_CRITERIOS = '1.1', VIGENCIA = '2026-12-03';
   var AVISO = 'Reconhecimento educacional local da Rota das Redes. Não é certificação, não tem verificação independente ' +
     'e não equivale a nenhuma certificação da Cisco ou de outro fabricante. O progresso fica só neste navegador.';
 
@@ -24,9 +24,8 @@
      treino      {min}             acertos no treino de subnetting
      labs        {linha, min}      laboratórios da linha concluídos (participação: a conclusão é por pergunta de verificação)
      tickets     {nivel?, min}     tickets de troubleshooting resolvidos (do nível, se indicado)
-     central     {ids?, min}       incidentes da Central resolvidos E compreendidos (estado real do simulador)
-     cegas       {nota, min}       avaliações às cegas na Central com nota ≥ nota
-     pcap        {min}             capturas analisadas no analisador PCAP */
+     central     {ids?, min}       correção, compreensão e validação na mesma tentativa da Central
+     cegas       {nota, min}       avaliações às cegas na Central com nota ≥ nota */
   var CATALOGO = [
     { id: 'rdr-nf', sigla: 'RDR-NF', nome: 'Network Foundations', cor: '#12875A', corEscura: '#3DD598', trilha: 'fundamentos', status: 'disponivel',
       resumo: 'Fundamentos de redes: modelo de camadas, endereçamento IPv4 e subnetting, switching e roteamento básicos.',
@@ -42,24 +41,28 @@
         { id: 'estacoes', tipo: 'estacoes', linha: 'L2', min: 8, texto: 'Dominar pelo menos 8 das 10 estações da trilha CCNA' },
         { id: 'labs', tipo: 'labs', linha: 'L2', min: 3, texto: 'Concluir pelo menos 3 laboratórios da trilha CCNA' },
         { id: 'tickets', tipo: 'tickets', nivel: 2, min: 2, texto: 'Resolver pelo menos 2 tickets de troubleshooting de nível CCNA' },
-        { id: 'central', tipo: 'central', min: 1, texto: 'Resolver e demonstrar a causa de pelo menos 1 incidente na Central de Operações' }] },
+        { id: 'central', tipo: 'central', min: 1, texto: 'Corrigir, demonstrar a causa e validar a solução de pelo menos 1 incidente na mesma tentativa na Central' }] },
     { id: 'rdr-an', sigla: 'RDR-AN', nome: 'Advanced Networking', cor: '#B45309', corEscura: '#FFB46B', trilha: 'ccnp', status: 'disponivel',
       resumo: 'Redes corporativas de nível profissional: OSPF e BGP em profundidade, arquitetura e operação. Cobertura parcial: não inclui o conteúdo de exames de concentração nem o nível especialista.',
       criterios: [
         { id: 'quiz', tipo: 'quiz', nivel: 3, pct: 70, texto: 'Acertar pelo menos 70% das perguntas do quiz de nível CCNP' },
         { id: 'estacoes', tipo: 'estacoes', linha: 'L3', min: 7, texto: 'Dominar pelo menos 7 das 10 estações da trilha CCNP Enterprise' },
-        { id: 'central', tipo: 'central', ids: ['inc-ospf-filial', 'inc-bgp-parceiro'], min: 2, texto: 'Resolver e demonstrar a causa dos incidentes de roteamento (OSPF e BGP) na Central' }] },
+        { id: 'central', tipo: 'central', ids: ['inc-ospf-filial', 'inc-bgp-parceiro'], min: 2, texto: 'Corrigir, demonstrar a causa e validar a solução dos incidentes OSPF e BGP, em uma tentativa completa por incidente' }] },
     { id: 'rdr-nt', sigla: 'RDR-NT', nome: 'Network Troubleshooting', cor: '#6D3FC0', corEscura: '#B79CFF', trilha: null, status: 'disponivel',
-      resumo: 'Método de troubleshooting: evidência, hipótese, correção mínima e validação, em incidentes simulados e capturas.',
+      resumo: 'Método de troubleshooting: evidência, hipótese, correção e validação em tickets e incidentes simulados.',
       criterios: [
-        { id: 'central', tipo: 'central', min: 'todos', texto: 'Resolver e demonstrar a causa de todos os incidentes da Central de Operações' },
+        { id: 'central', tipo: 'central', min: 'todos', texto: 'Corrigir, demonstrar a causa e validar a solução de todos os incidentes, em uma tentativa completa por incidente' },
         { id: 'cegas', tipo: 'cegas', nota: 70, min: 1, texto: 'Tirar 70 ou mais em pelo menos 1 avaliação às cegas na Central' },
-        { id: 'tickets', tipo: 'tickets', min: 8, texto: 'Resolver pelo menos 8 tickets de troubleshooting (qualquer nível)' },
-        { id: 'pcap', tipo: 'pcap', min: 1, texto: 'Analisar pelo menos 1 captura no analisador PCAP' }] }
+        { id: 'tickets', tipo: 'tickets', min: 8, texto: 'Resolver pelo menos 8 tickets de troubleshooting (qualquer nível)' }] }
   ];
 
   function get(id) { for (var i = 0; i < CATALOGO.length; i++) if (CATALOGO[i].id === id) return CATALOGO[i]; return null; }
   function num(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+
+  function hasAttempt(record, test) {
+    var attempts = (record && record.attempts) || {};
+    return Object.keys(attempts).some(function (id) { var a = attempts[id]; return a && test(a); });
+  }
 
   /* ctx: { S, QUIZ, LINES, TICKETS, INCIDENTES (ids), estacaoDominada(st) } */
   function medir(c, ctx) {
@@ -83,14 +86,20 @@
       return { atual: tk.filter(function (t) { return !!(S.tickets || {})[t.id]; }).length, meta: c.min, unidade: 'tickets', de: tk.length };
     }
     if (c.tipo === 'central') {
-      var alvo = c.ids || ctx.INCIDENTES || [], feito = alvo.filter(function (id) { var r = noc[id]; return !!(r && r.r && r.u); }).length;
+      var alvo = c.ids || ctx.INCIDENTES || [], feito = alvo.filter(function (id) {
+        return hasAttempt(noc[id], function (a) {
+          return a.outcome === 'resolvido' && a.restored === true && a.rootCorrected === true &&
+            a.understood === true && a.validated === true;
+        });
+      }).length;
       return { atual: feito, meta: c.min === 'todos' ? alvo.length : c.min, unidade: 'incidentes', de: alvo.length };
     }
     if (c.tipo === 'cegas') {
-      var ok = Object.keys(noc).filter(function (id) { return (ctx.INCIDENTES || []).indexOf(id) >= 0 && num(noc[id] && noc[id].a) >= c.nota; }).length;
+      var ok = (ctx.INCIDENTES || []).filter(function (id) {
+        return hasAttempt(noc[id], function (a) { return a.mode === 'avaliacao' && a.blind === true && num(a.score) >= c.nota; });
+      }).length;
       return { atual: ok, meta: c.min, unidade: 'avaliações' };
     }
-    if (c.tipo === 'pcap') return { atual: Math.max(num(S.pcapN), num(S.gm && S.gm.pcaps)), meta: c.min, unidade: 'capturas' };
     return { atual: 0, meta: 1, unidade: '' };
   }
 

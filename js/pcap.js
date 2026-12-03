@@ -1018,7 +1018,8 @@
         find('info', 'vlans', (A.vlanPairs.size ? 'Tráfego com dupla tag (QinQ): VLAN externa/interna ' + Array.from(A.vlanPairs).slice(0, 8).join(', ') : 'Tráfego com tag 802.1Q (VLANs ' + Array.from(A.vlans).sort(function (a, b) { return a - b; }).slice(0, 12).join(', ') + ')'), 'A captura veio de uma porta trunk ou de um SPAN com tags. Lembre disso ao filtrar: use vlan.id == N.', [], '', 'vlan');
       }
       if (meta.issue) {
-        find('info', meta.truncated ? 'filecut' : 'filepartial', 'Análise parcial do arquivo', meta.issue + ' Os registros anteriores foram analisados.', [], 'Copie o arquivo de novo ou faça outra captura.', '');
+        var issueTitle = meta.truncated ? 'Arquivo de captura truncado no final' : 'Análise parcial do arquivo';
+        find('info', meta.truncated ? 'filecut' : 'filepartial', issueTitle, meta.issue + ' Os registros anteriores foram analisados.', [], 'Copie o arquivo de novo ou faça outra captura.', '');
       }
       if (A.n === 0) find('info', 'empty', 'A captura não tem nenhum pacote', 'O arquivo foi lido, mas não contém pacotes.', [], '', '');
 

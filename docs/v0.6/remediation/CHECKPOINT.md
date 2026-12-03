@@ -10,3 +10,10 @@ Base autorizada: `a1370d17f0771e5f1fc7f457979a81f4371de4ba`. As referências ori
 | F · PCAP | `7a3f5db`, validação de contêiner e limites | 11 verificações de formatos e 19 grupos funcionais de PCAP executados em recorte defensivo. |
 
 A, B (XP e rubricas), C e F (workflows e runners) ainda requerem integração e validação. A cópia recuperada tem alterações de agente que serão incorporadas em commits depois dos retestes. O primeiro push preserva somente os commits acima e este checkpoint. A homologação permanece aberta.
+
+## Integração de persistência, XP e avaliação
+
+- Store e XP foram integrados com a Central porque o encerramento grava a tentativa e o prêmio sob o mesmo lock de progresso. Restauração e exclusão passam a confirmar a gravação antes de trocar a geração ativa.
+- Reproduções de origem preservadas nos logs da auditoria e em `ab-antes-store.log`, `ab-antes-xp.log`, `noc-history-ui-red.log` e `pcap-merit-red.log`. Reteste local: 16 verificações Store/XP, quatro cenários no Chromium com abas da mesma origem, sete de rubrica/privacidade e quatro de mérito PCAP. Testes específicos da Central e de Conquistas também passaram.
+- F · workflows: `ae8c784` preservado remotamente. O gate requer push de main no próprio repositório, SHA conferido e permissões separadas. Filtros vazios e falhas detectadas agora resultam em erro. Gate estático, actionlint e testes do runner passaram.
+- G · a candidata ainda é 0.6.0-rc.1 neste checkpoint. Próximo passo: preparar 0.6.0-rc.2 e exercitar os ZIPs extraídos, com o parecer condicionado ao resultado. O relatório vai distinguir os testes locais do CI.

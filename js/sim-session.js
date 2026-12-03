@@ -13,7 +13,7 @@
   'use strict';
 
   /* versão do comportamento simulado: mude quando o motor ou os incidentes mudarem de um jeito que altere a reprodução */
-  var ENGINE = 'central-1.1';
+  var ENGINE = 'central-1.1', RUBRICA = 3;
   var MAX_LINE = 300, MAX_ACTS = 20000, MAX_SPAN = 86400, EXACT_GAP = 3600;
 
   /* ---------- diferenças de configuração ---------- */
@@ -399,7 +399,7 @@
       /* validação feita pelo aluno após a última mudança */
       var after = s.log.filter(function (e) { return e.n > s.lastChangeN && e.kind === 'cmd'; }), AT = def.alvoTeste || {};
       var e2e = after.some(function (e) { return e.act && (e.act.kind === 'ping' || e.act.kind === 'traceroute') && e.act.ok && (AT.de || []).indexOf(e.dev) >= 0 && (AT.para || []).indexOf(e.act.target) >= 0; });
-      var stateChk = after.some(function (e) { return AT.show && AT.show.test(e.canon || '') && !e.error; });
+      var stateChk = after.some(function (e) { return AT.show && (AT.estadoDe || []).indexOf(e.dev) >= 0 && AT.show.test(e.canon || '') && !e.error; });
       var changedDevs = {}; deltas.forEach(function (d) { changedDevs[d.dev] = 1; });
       var saved = Object.keys(changedDevs).length > 0 && Object.keys(changedDevs).every(function (d) { return same(lab.devices[d].startup, lab.devices[d].cfg); });
       var ptsV = deltas.length ? (e2e ? 4 : 0) + (stateChk ? 3 : 0) + (saved ? 3 : 0) : 0, notesV = [];
@@ -414,14 +414,15 @@
       if (faltam.length) notesDoc.push('Partes vazias ou curtas demais (menos de 20 caracteres ou 4 palavras): ' + faltam.join(', ') + '.');
       if (reps.length) notesDoc.push('Partes com o mesmo texto de outra não contam: ' + reps.join(', ') + '.');
       notesDoc.push('O texto é avaliado só pela presença e completude. A correção técnica da causa vem do diagnóstico, das evidências e do estado da rede.');
-      var realSt = val.servicoOk && val.protecaoOk && val.raizOk ? 'resolvido' : val.servicoOk ? 'parcial' : 'nao-resolvido';
+      var realSt = val.servicoOk && val.protecaoOk && val.raizOk && tipo !== 'contorno'
+        ? 'resolvido' : val.servicoOk ? 'parcial' : 'nao-resolvido';
       var decl = s.status || '', coerente = !decl ? null : decl === 'inconclusivo' ? realSt !== 'resolvido' : decl === realSt;
       var ptsV2 = deltas.length ? (e2e ? 6 : 0) + (stateChk ? 5 : 0) + (saved ? 4 : 0) : 0;
       if (decl === 'resolvido' && realSt !== 'resolvido') { ptsV2 = Math.max(0, ptsV2 - 5); notesV.push('Você declarou "Resolvido", mas o estado real é "' + STATUS[realSt] + '" (−5): confirme antes de afirmar.'); }
       else if (!decl) notesV.push('O resultado do atendimento não foi declarado no fechamento.');
       else if (coerente === false) notesV.push('Resultado declarado: "' + STATUS[decl] + '"; estado real: "' + STATUS[realSt] + '".');
 
-      /* rubrica 2: causa raiz 25, evidências 20, correção 30, validação 15, documentação 10 */
+      /* rubrica 3: mantém os pesos da v2 e distingue correção de contorno no resultado. */
       var hintPen = aval ? 0 : [0, 2, 3, 5][Math.min(3, s.hintsUsed)];
       var ptsRaiz = Math.max(0, Math.min(25, Math.round(25 * (ptsH + ptsD) / 30) - hintPen));
       var notesRaiz = notesD.concat(notesH); if (hintPen) notesRaiz.push(s.hintsUsed + ' dica(s) usada(s) (−' + hintPen + ').');
@@ -439,16 +440,24 @@
       ];
       var total = dims.reduce(function (a, d) { return a + d.pts; }, 0);
       var resolvido = val.servicoOk && val.protecaoOk, compreendeu = diagCerto && !!corr && corr.state === 'confirmada' && corr.comEvidencia && keyPinned >= 2;
-      var quad = resolvido && compreendeu ? 'Resolveu e compreendeu' : resolvido ? 'Resolveu, mas sem demonstrar a compreensão da causa' : compreendeu ? 'Compreendeu a causa, mas não resolveu' : 'Ainda não resolveu nem demonstrou a causa';
-      var inv = s.log.filter(function (e) { return e.kind === 'cmd' && !e.changed && !e.error && !e.help; }).length;
-      return { rubrica: 2, componentes: componentes, comentario: { qualidade: cq, ok: cq.ok }, status: { declarado: decl, real: realSt, coerente: coerente },
+      var quad = realSt === 'resolvido'
+        ? (compreendeu ? 'Resolveu e compreendeu' : 'Resolveu, mas sem demonstrar a compreensão da causa')
+        : realSt === 'parcial' ? 'Restabeleceu o serviço com pendências'
+        : (compreendeu ? 'Compreendeu a causa, mas não resolveu' : 'Ainda não resolveu nem demonstrou a causa');
+      var investigacoes = new Set();
+      s.log.forEach(function (e) {
+        if (e.kind === 'cmd' && !e.changed && !e.error && !e.help &&
+            /^(show|ping|traceroute|ip addr|ip route|debug)( |$)/.test(e.canon)) investigacoes.add(e.dev + '\n' + e.canon);
+      });
+      var inv = investigacoes.size;
+      return { rubrica: RUBRICA, componentes: componentes, comentario: { qualidade: cq, ok: cq.ok }, status: { declarado: decl, real: realSt, coerente: coerente },
         validacaoAluno: { fimAFim: e2e, estado: stateChk, salvo: saved },
         incidente: def.id, modo: s.mode, asCegas: aval && s.blind, total: total, dims: dims, resolvido: resolvido, compreendeu: compreendeu, quadrante: quad, raizCorrigida: val.raizOk, tipoCorrecao: tipo, validacao: val,
         evidencias: evList, hipoteses: hypList, diagnostico: { escolhido: escolhido, certo: diagCerto, correto: certo.txt }, mudancas: cls, impactos: impactos,
         numeros: { comandos: s.log.filter(function (e) { return e.kind === 'cmd'; }).length, investigacao: inv, mudancas: s.changes.filter(function (c) { return c.kind === 'change'; }).length, desfeitas: s.discarded, validacoes: s.validations.length, dicas: s.hintsUsed, tempo: s.lab.clock - s.t0, evidenciasFixadas: s.pins.length },
         resolucao: def.resolucao };
     };
-    s.close = function () { s.finalReport = s.report(); s.closed = true; return s.finalReport; };
+    s.close = function () { if (!s.closed) { s.finalReport = s.report(); s.closed = true; } return s.finalReport; };
     s.summary = function () { var r = s.finalReport || s.report(); return { sc: r.total, r: r.resolvido, u: r.compreendeu }; };
 
     /* ---------- persistência ---------- */
@@ -508,20 +517,25 @@
      Cada concessão tem chave única (uma vez só): recarregar, repetir ou abrir em outra aba não gera XP de novo.
      "once" é o mapa de chaves já usadas (gm.once). O bônus de avaliação às cegas (+30) continua. */
   var XP_V1 = { atendido: 10, resolvido: 20, compreendeu: 20 };
+  function validated(r) {
+    var v = r.validacaoAluno;
+    return Boolean(v && v.fimAFim && v.estado && v.salvo);
+  }
   function xpFor(r, once) {
     once = once || {}; var pre = 'noc:' + r.incidente + ':', out = [], antigo = 0, v2 = 0;
     Object.keys(XP_V1).forEach(function (k) { if (once[pre + k]) antigo += XP_V1[k]; });
     [5, 55].forEach(function (t) { if (once[pre + 'v2:t' + t]) v2 = Math.max(v2, t); });
     var creditado = Math.max(antigo, v2), meta = 0;
-    var valido = r.numeros.investigacao >= 3 && r.numeros.evidenciasFixadas >= 1 && !!(r.comentario && r.comentario.ok >= 1);
+    var valido = r.numeros.investigacao >= 3 && r.evidencias.some(function (e) { return e.fixada; }) &&
+      !!(r.comentario && r.comentario.ok >= 1);
     if (valido) meta = 5;
-    if (valido && r.resolvido && r.raizCorrigida && r.compreendeu && r.validacaoAluno && r.validacaoAluno.fimAFim) meta = 55;
+    if (valido && r.status.real === 'resolvido' && r.compreendeu && validated(r)) meta = 55;
     if (meta > creditado) out.push([meta - creditado, pre + 'v2:t' + meta, meta === 55 ? 'resolução correta, compreendida e validada' : 'atendimento válido']);
     if (r.modo === 'avaliacao' && r.asCegas && r.total >= 70) out.push([30, pre + 'avaliacao', 'avaliação às cegas com nota 70 ou mais']);
     return out;
   }
 
-  return { create: create, restore: restore, checkRecord: checkRecord, xpFor: xpFor, ENGINE: ENGINE, docQuality: docQuality,
+  return { create: create, restore: restore, checkRecord: checkRecord, xpFor: xpFor, validated: validated, RUBRICA: RUBRICA, ENGINE: ENGINE, docQuality: docQuality,
     parseComment: parseComment, commentQuality: commentQuality, legacyComment: legacyComment, SECOES: SECOES, MODELO_COMENTARIO: MODELO_COMENTARIO, STATUS: STATUS,
     diffCfg: diffCfg, describeDelta: describeDelta, humanPath: humanPath, evMatch: evMatch, converge: converge, cloneLab: cloneLab, setPath: setPath };
 });

@@ -33,13 +33,26 @@ t('RDR-NF fica elegível só com quiz, estações, treino e laboratório', () =>
   S.qh[window.QUIZ.filter(q => q.lv === 1)[0].id] = 0; S.qh[window.QUIZ.filter(q => q.lv === 1)[1].id] = 0; S.qh[window.QUIZ.filter(q => q.lv === 1)[2].id] = 0; S.qh[window.QUIZ.filter(q => q.lv === 1)[3].id] = 0; S.qh[window.QUIZ.filter(q => q.lv === 1)[4].id] = 0;
   assert.ok(!R.avaliar('rdr-nf', ctx(S)).elegivel, 'errar de novo tira o critério: a elegibilidade é recalculada');
 });
-t('RDR-NT exige todos os incidentes resolvidos e compreendidos, avaliação às cegas, tickets e PCAP', () => {
-  const S = blank(); I.list.forEach(d => S.noc[d.id] = { sc: 90, r: 1, u: 1, n: 1 });
-  let a = R.avaliar('rdr-nt', ctx(S)); assert.strictEqual(a.criterios.find(c => c.id === 'central').ok, true); assert.ok(!a.elegivel);
-  S.noc[I.list[0].id].u = 0; assert.strictEqual(R.avaliar('rdr-nt', ctx(S)).criterios.find(c => c.id === 'central').ok, false, 'resolver sem compreender não conta');
-  S.noc[I.list[0].id].u = 1; S.noc[I.list[1].id].a = 70; window.TICKETS.slice(0, 8).forEach(x => S.tickets[x.id] = true); S.pcapN = 1;
-  assert.ok(R.avaliar('rdr-nt', ctx(S)).elegivel);
-  S.noc['inc-inexistente'] = { a: 100, r: 1, u: 1 }; S.noc[I.list[1].id].a = 69; assert.ok(!R.avaliar('rdr-nt', ctx(S)).elegivel, 'incidente desconhecido no armazenamento não conta');
+t('RDR-NT exige tentativa completa por incidente, avaliação às cegas e tickets', () => {
+  const S = blank();
+  const full = { outcome: 'resolvido', restored: true, rootCorrected: true, understood: true, validated: true };
+  I.list.forEach(d => S.noc[d.id] = { sc: 90, r: 1, u: 1, n: 1 });
+  const central = () => R.avaliar('rdr-nt', ctx(S)).criterios.find(c => c.id === 'central').ok;
+  assert.equal(central(), false, 'agregados antigos não provam a tentativa');
+  I.list.forEach(d => S.noc[d.id].attempts = { a: { ...full } });
+  assert.equal(central(), true);
+  assert.ok(!R.avaliar('rdr-nt', ctx(S)).elegivel);
+  const r = S.noc[I.list[0].id];
+  r.attempts.a.understood = false;
+  r.attempts.b = { ...full, outcome: 'parcial', restored: false };
+  assert.equal(central(), false, 'duas tentativas incompletas não contam');
+  r.attempts.a.understood = true;
+  Object.assign(S.noc[I.list[1].id].attempts.a, { mode: 'avaliacao', blind: true, score: 70 });
+  window.TICKETS.slice(0, 8).forEach(x => S.tickets[x.id] = true);
+  assert.ok(R.avaliar('rdr-nt', ctx(S)).elegivel, 'PCAP não é evidência de competência');
+  S.noc['inc-inexistente'] = { attempts: { a: { mode: 'avaliacao', blind: true, score: 100 } } };
+  S.noc[I.list[1].id].attempts.a.score = 69;
+  assert.ok(!R.avaliar('rdr-nt', ctx(S)).elegivel, 'incidente desconhecido não conta');
 });
 t('valores estranhos no armazenamento não quebram nem contam', () => {
   const S = blank(); S.trainer.correct = 'muitos'; S.pcapN = -5; S.noc = { 'inc-ospf-filial': null }; S.labs = { lab1: 0 };

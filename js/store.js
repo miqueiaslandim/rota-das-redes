@@ -17,18 +17,18 @@
                                       apagada junto com o progresso em "Apagar meu progresso"
      rota-das-redes:noc:prefs         preferências da Central (modo, tamanho da letra do terminal); não é progresso
 
-   Conflitos entre abas: antes de gravar, relê o armazenamento. Se outra aba gravou depois do nosso
-   último carregamento, o estado dela é mesclado ao nosso (união de itens, maior valor de contadores).
-   A mesclagem é idempotente e nunca soma XP, então repetir um evento não duplica pontos. */
+   Antes de gravar, relê o armazenamento. Revisões na mesma geração mesclam progresso.
+   Substituir ou apagar abre outra geração: a aba anterior passa a ler o novo estado. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.Store = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./gamify.js'));
+  else root.Store = factory(root.Game);
+})(typeof self !== 'undefined' ? self : this, function (Game) {
   'use strict';
 
   var APP = 'rota-das-redes';
   var SCHEMA = 2;
   var KEY_V1 = 'rota-das-redes:v1', KEY_V2 = 'rota-das-redes:v2', BACKUP_PREFIX = 'rota-das-redes:backup:', KEY_META = 'rota-das-redes:meta';
+  var EPOCH_V1 = 'rotaDasRedesGeracao';
   var MAX_BACKUPS = 3;
   var MAX_IMPORT_BYTES = 1024 * 1024;
   var MAX_KEYS = 5000, MAX_KEY_LEN = 80, MAX_NUM = 1e9;
@@ -74,8 +74,75 @@
   var asTrue = function (v) { return v ? true : undefined; };
   var asCount = function (v) { var n = num(v, undefined); return n === undefined ? undefined : n; };
   var asBit = function (v) { var n = num(v, undefined); return n === undefined ? undefined : (n ? 1 : 0); };
-  /* resultado de um incidente da Central de Operações: melhor nota, se já resolveu/compreendeu e nº de atendimentos encerrados */
-  var asNoc = function (v) { if (!isObj(v)) return undefined; return { sc: Math.min(100, num(v.sc, 0)), r: v.r ? 1 : 0, u: v.u ? 1 : 0, n: Math.min(9999, num(v.n, 0)), a: Math.min(100, num(v.a, 0)), an: Math.min(9999, num(v.an, 0)) }; };
+  function nocSummary(v) {
+    var out = { sc: Math.min(100, num(v.sc, 0)), r: v.r ? 1 : 0, u: v.u ? 1 : 0, n: num(v.n, 0),
+      a: Math.min(100, num(v.a, 0)), an: num(v.an, 0) };
+    if (Number.isInteger(v.rv) && v.rv >= 1 && v.rv <= 99) out.rv = v.rv;
+    return out;
+  }
+
+  function bestNocScore(out, score, rubric) {
+    if (score < out.sc || (score === out.sc && (out.rv || 0) >= (rubric || 0))) return;
+    out.sc = score;
+    if (rubric) out.rv = rubric; else delete out.rv;
+  }
+
+  function asAttempt(v) {
+    if (!isObj(v) || !Number.isInteger(v.score) || v.score < 0 || v.score > 100 ||
+        !Number.isInteger(v.rubric) || v.rubric < 1 || v.rubric > 99 ||
+        !Number.isSafeInteger(v.closedAt) || v.closedAt < 0 || v.closedAt > 8640000000000000 ||
+        (v.mode !== 'treino' && v.mode !== 'avaliacao') ||
+        ['resolvido', 'parcial', 'nao-resolvido'].indexOf(v.outcome) < 0) return undefined;
+    return { score: v.score, rubric: v.rubric, mode: v.mode, blind: v.mode === 'avaliacao' && v.blind === true,
+      restored: v.restored === true, rootCorrected: v.rootCorrected === true, understood: v.understood === true,
+      validated: v.validated === true, closedAt: v.closedAt, outcome: v.outcome };
+  }
+
+  function summarizeNoc(legacy, attempts) {
+    var out = nocSummary(legacy);
+    Object.keys(attempts).forEach(function (id) {
+      var a = attempts[id];
+      bestNocScore(out, a.score, a.rubric);
+      if (a.restored) out.r = 1;
+      if (a.understood) out.u = 1;
+      out.n++;
+      if (a.mode === 'avaliacao') out.an++;
+      if (a.blind) out.a = Math.max(out.a, a.score);
+    });
+    if (Object.keys(attempts).length) {
+      out.attempts = attempts;
+      if (legacy.n || legacy.an || legacy.sc || legacy.a || legacy.r || legacy.u || legacy.rv) out.legacy = legacy;
+    }
+    return out;
+  }
+
+  function asNoc(v, changes) {
+    if (!isObj(v)) return undefined;
+    var attempts = mapOf(v.attempts, asAttempt, 'noc.attempts', changes || []);
+    if (!Object.keys(attempts).length) return nocSummary(isObj(v.legacy) ? v.legacy : v);
+    return summarizeNoc(nocSummary(v.legacy || {}), attempts);
+  }
+
+  function mergeNoc(a, b) {
+    var la = nocSummary(a.legacy || (a.attempts ? {} : a));
+    var lb = nocSummary(b.legacy || (b.attempts ? {} : b));
+    bestNocScore(la, lb.sc, lb.rv);
+    ['r', 'u', 'n', 'a', 'an'].forEach(function (k) { la[k] = Math.max(la[k], lb[k]); });
+    var attempts = Object.assign({}, a.attempts);
+    Object.keys(b.attempts || {}).forEach(function (id) {
+      var first = attempts[id], next = b.attempts[id];
+      /* Duas cópias de uma tentativa mantêm um único resultado. Preserva o primeiro fechamento. */
+      if (!first || next.closedAt < first.closedAt ||
+          (next.closedAt === first.closedAt && JSON.stringify(next) < JSON.stringify(first))) attempts[id] = next;
+    });
+    return summarizeNoc(la, attempts);
+  }
+
+  function recordNocAttempt(summary, id, attempt) {
+    if (!okKey(id) || !asAttempt(attempt)) return summary;
+    return mergeNoc(asNoc(summary || {}), { attempts: { [id]: asAttempt(attempt) } });
+  }
+
   var asDay = function (v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; };
 
   function sanitize(raw, blank, aliases) {
@@ -84,13 +151,13 @@
     if (!isObj(raw)) return { data: base, changes: ['(raiz)'] };
     var d = {};
     // campos desconhecidos passam intactos (compatibilidade dentro do mesmo esquema)
-    Object.keys(raw).forEach(function (k) { if (okKey(k) && !(k in base)) d[k] = raw[k]; });
+    Object.keys(raw).forEach(function (k) { if (k !== EPOCH_V1 && okKey(k) && !(k in base)) d[k] = raw[k]; });
     d.labs = mapOf(raw.labs, asTrue, 'labs', changes);
     d.tickets = mapOf(raw.tickets, asTrue, 'tickets', changes);
     d.qh = mapOf(raw.qh, asBit, 'qh', changes);
     d.trlv = mapOf(raw.trlv, asCount, 'trlv', changes);
     d.pcapN = cnt(raw.pcapN, 'pcapN');
-    if ('noc' in base) d.noc = mapOf(raw.noc, asNoc, 'noc', changes);
+    if ('noc' in base) d.noc = mapOf(raw.noc, function (v) { return asNoc(v, changes); }, 'noc', changes);
     var t = isObj(raw.trainer) ? raw.trainer : (raw.trainer === undefined ? {} : (changes.push('trainer'), {}));
     d.trainer = {};
     ['answered', 'correct', 'streak', 'best'].forEach(function (k) { d.trainer[k] = cnt(t[k], 'trainer.' + k); });
@@ -107,11 +174,16 @@
       var def = gb[k], v = g[k];
       if (v === undefined) { d.gm[k] = def; return; }
       if (k === 'badges' || k === 'once') { d.gm[k] = mapOf(v, function (x) { return x ? (k === 'once' ? 1 : (typeof x === 'string' ? x.slice(0, 40) : true)) : undefined; }, 'gm.' + k, changes); }
+      else if (k === 'xpEvents') d.gm[k] = mapOf(v, function (x) { return Number.isInteger(x) && x > 0 && x <= MAX_NUM ? x : undefined; }, 'gm.xpEvents', changes);
       else if (k === 'lastDay') d.gm[k] = asDay(v) || (v === '' ? '' : (changes.push('gm.lastDay'), ''));
       else if (k === 'sound') d.gm[k] = v === true;
       else if (typeof def === 'number') d.gm[k] = cnt(v, 'gm.' + k);
       else d.gm[k] = def;
     });
+    if (d.gm.xpEvents && Game.xpEventTotal(d.gm.xpEvents) > d.gm.xp) {
+      changes.push('gm.xpEvents (subtotal acima do total)');
+      d.gm.xpEvents = {};
+    }
     if (aliases) applyAliases(d, aliases);
     return { data: d, changes: changes };
   }
@@ -135,16 +207,22 @@
     var mx = function (f) { if (skip[f]) return; Object.keys(s[f] || {}).forEach(function (k) { t[f][k] = Math.max(t[f][k] || 0, s[f][k] || 0); }); };
     u('labs'); u('tickets'); mx('qh'); mx('trlv');
     if (!skip.pcapN) t.pcapN = Math.max(t.pcapN || 0, s.pcapN || 0);
-    if (!skip.noc && isObj(s.noc)) { t.noc = isObj(t.noc) ? t.noc : {}; Object.keys(s.noc).forEach(function (k) { var a = t.noc[k] || {}, b = s.noc[k] || {}, m = {}; ['sc', 'r', 'u', 'n', 'a', 'an'].forEach(function (f) { m[f] = Math.max(a[f] || 0, b[f] || 0); }); t.noc[k] = m; }); }
+    if (!skip.noc && isObj(s.noc)) {
+      t.noc = isObj(t.noc) ? t.noc : {};
+      Object.keys(s.noc).forEach(function (id) {
+        if (okKey(id)) t.noc[id] = mergeNoc(asNoc(t.noc[id] || {}), asNoc(s.noc[id]) || {});
+      });
+    }
     if (!skip.trainer) ['answered', 'correct', 'streak', 'best'].forEach(function (k) { t.trainer[k] = Math.max(t.trainer[k] || 0, (s.trainer || {})[k] || 0); });
     if (!skip.quiz) { t.quiz = t.quiz || { best: {} }; Object.keys((s.quiz || {}).best || {}).forEach(function (k) { t.quiz.best[k] = Math.max(t.quiz.best[k] || 0, s.quiz.best[k] || 0); }); }
     if (!skip.placement && !t.placement && s.placement) t.placement = s.placement;
     if (!skip.gm && s.gm) {
       var a = t.gm, b = s.gm;
+      Game.mergeXp(a, b);
       Object.keys(b).forEach(function (k) {
         if (k === 'badges' || k === 'once') { Object.keys(b[k] || {}).forEach(function (x) { if (!a[k][x]) a[k][x] = b[k][x]; }); }
         else if (k === 'lastDay') { if ((b.lastDay || '') > (a.lastDay || '')) { a.lastDay = b.lastDay; a.dayStreak = b.dayStreak; } else if (b.lastDay === a.lastDay) a.dayStreak = Math.max(a.dayStreak || 0, b.dayStreak || 0); }
-        else if (k === 'dayStreak' || k === 'sound') { /* tratado com lastDay / preferência local */ }
+        else if (k === 'dayStreak' || k === 'sound' || k === 'xp' || k === 'xpEvents') { /* tratados separadamente */ }
         else if (typeof b[k] === 'number') a[k] = Math.max(a[k] || 0, b[k]);
       });
     }
@@ -200,24 +278,27 @@
     }
     function pruneBackups(keep) { var ks = backupKeys(); while (ks.length > keep) { try { del(ks.shift()); } catch (e) { break; } } }
     /* devolve a chave da cópia ou null se NÃO conseguiu guardar. Quem chama deve parar se for null. */
-    function backup(rawText, why) {
+    function backup(rawText, why, keepExisting) {
       var key = BACKUP_PREFIX + now().toISOString() + (why ? '|' + why : '');
       try { put(key, rawText); }
       catch (e1) {
-        if (errKind(e1) !== 'quota') return null;
+        if (keepExisting || errKind(e1) !== 'quota') return null;
         try { pruneBackups(1); put(key, rawText); } catch (e2) { return null; }
       }
-      try { pruneBackups(MAX_BACKUPS); } catch (e3) { /* não crítico */ }
+      if (!keepExisting) pruneBackups(MAX_BACKUPS);
       return key;
     }
     function setStatus(mode, reason) { L.mode = mode; L.reason = reason; L.persisted = mode === 'rw'; }
     function parseEnvelope(txt) {
       var o; try { o = JSON.parse(txt); } catch (e) { return { bad: true }; }
-      if (!isObj(o) || o.app !== APP || typeof o.schema !== 'number' || !isObj(o.data)) return { bad: true };
+      if (!isObj(o) || o.app !== APP || !Number.isInteger(o.schema) || o.schema < 1 || !isObj(o.data)) return { bad: true };
       return { env: o };
     }
     function v1Legacy(txt) { var o; try { o = JSON.parse(txt); } catch (e) { return null; } return isObj(o) ? o : null; }
-    function envelope(S, v1sig) { return { app: APP, schema: SCHEMA, rev: L.rev, epoch: L.epoch, savedAt: now().toISOString(), v1sig: v1sig || null, data: S }; }
+    function epochOf(env) { return typeof env.epoch === 'string' && env.epoch ? env.epoch : 'genesis'; }
+    function envelope(S, epoch, rev, v1sig) {
+      return { app: APP, schema: SCHEMA, rev: rev, epoch: epoch, savedAt: now().toISOString(), v1sig: v1sig || null, data: S };
+    }
 
     /* ---------- load ---------- */
     function load() {
@@ -225,7 +306,7 @@
       L.epoch = L.epoch || 'genesis'; L.loaded = true; // 'genesis': todas as abas de uma instalação nova compartilham a mesma época; só um "apagar" cria outra
       try { raw2 = get(KEY_V2); raw1 = get(KEY_V1); }
       catch (e) { setStatus('memory', 'blocked'); L.lastError = errKind(e); return { state: state, status: status() }; }
-      var env = null, fromV1 = null, v1Valid = null, mirrorKnown = false;
+      var env = null, fromV1 = null, v1Valid = null;
       if (raw1 !== null && raw1 !== undefined) { v1Valid = v1Legacy(raw1); }
 
       if (raw2 !== null && raw2 !== undefined) {
@@ -238,9 +319,9 @@
           L.mirrorOk = v1Valid !== null || raw1 === null || raw1 === undefined;
         } else if (pe.env.schema > SCHEMA) {
           setStatus('ro', 'future-schema'); state = sanitize(pe.env.data, blank, aliases).data;
-          L.rev = num(pe.env.rev, 0); L.epoch = pe.env.epoch || L.epoch; return { state: state, status: status() };
+          L.rev = num(pe.env.rev, 0); L.epoch = epochOf(pe.env); return { state: state, status: status() };
         } else {
-          env = pe.env; L.rev = num(env.rev, 0); L.epoch = typeof env.epoch === 'string' && env.epoch ? env.epoch : L.epoch;
+          env = pe.env; L.rev = num(env.rev, 0); L.epoch = epochOf(env);
           var sv = sanitize(env.data, blank, aliases); state = sv.data;
           if (sv.changes.length) {
             var bk2 = backup(raw2, 'corrigido');
@@ -248,8 +329,12 @@
             else { L.backupKey = bk2; setStatus('rw', 'sanitized'); L.lastError = sv.changes.slice(0, 8).join(', '); }
           }
           if (raw1 !== null && raw1 !== undefined && !v1Valid) { if (!backup(raw1, 'v1-ilegivel')) L.mirrorOk = false; }
-          // o espelho v1 foi alterado por outra versão do site (rollback)? mescla sem perder nada
-          if (mirror && v1Valid && env.v1sig && hash(raw1) !== env.v1sig) { mergeInto(state, sanitize(v1Valid, blank, aliases).data); }
+          // Só aceita escritas de rollback da mesma geração. Um espelho anterior não desfaz a substituição.
+          var compatibleMirror = !L.epoch.startsWith('rdr-') || (v1Valid && v1Valid[EPOCH_V1] === L.epoch);
+          if (mirror && v1Valid && env.v1sig && hash(raw1) !== env.v1sig && compatibleMirror) {
+            mergeInto(state, sanitize(v1Valid, blank, aliases).data);
+          }
+          L.mirrorFailed = !!(mirror && env.v1sig && (!raw1 || !compatibleMirror));
         }
       } else if (raw1 !== null && raw1 !== undefined) {
         // migração v1 -> v2. O v1 original fica intacto até a primeira gravação do espelho.
@@ -269,83 +354,113 @@
       return { state: state, status: status() };
     }
 
-    /* ---------- save ---------- */
+    /* A gravação do envelope é o ponto de confirmação. A cópia v1 pode falhar separadamente. */
+    function commit(S, epoch, rev, keepBackups) {
+      var v1text = null, envText;
+      try {
+        if (mirror && L.mirrorOk) {
+          v1text = JSON.stringify(epoch.startsWith('rdr-') ? Object.assign({}, S, { [EPOCH_V1]: epoch }) : S);
+        }
+        envText = JSON.stringify(envelope(S, epoch, rev, v1text && hash(v1text)));
+        try { put(KEY_V2, envText); }
+        catch (e1) {
+          if (keepBackups || errKind(e1) !== 'quota') throw e1;
+          pruneBackups(1);
+          put(KEY_V2, envText);
+        }
+      } catch (e2) { L.persisted = false; L.reason = L.lastError = errKind(e2); return false; }
+      L.epoch = epoch; L.rev = rev; L.persisted = true; L.lastError = null;
+      if (L.reason === 'blocked' || L.reason === 'quota' || L.reason === 'changed-elsewhere') L.reason = null;
+      L.mirrorFailed = !!(mirror && !L.mirrorOk);
+      if (v1text !== null) { try { put(KEY_V1, v1text); } catch (e3) { L.mirrorFailed = true; } }
+      return true;
+    }
+
+    function current() {
+      var raw = get(KEY_V2);
+      return raw == null ? {} : Object.assign({ raw: raw }, parseEnvelope(raw));
+    }
+    function generation() {
+      try {
+        var cur = current();
+        if (cur.env && cur.env.schema <= SCHEMA) return epochOf(cur.env);
+        if (!cur.raw && L.rev === 0 && L.mode === 'rw') return 'genesis';
+      } catch (e) { /* indisponível */ }
+      return null;
+    }
+
     function save(S, o) {
       o = o || {};
       if (L.mode !== 'rw') return status();
-      var changedByOthers = false;
-      if (!o.force) try {
-        var cur = get(KEY_V2);
-        if (cur !== null && cur !== undefined) {
-          var pe = parseEnvelope(cur);
-          if (pe.bad) { var b = backup(cur, 'v2-ilegivel-durante-uso'); if (!b) { setStatus('ro', 'corrupt-no-backup'); return status(); } L.backupKey = b; }
-          else if (pe.env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return status(); }
-          else if (pe.env.epoch !== L.epoch) {
-            // outra aba apagou o progresso (ou outro navegador restaurou): adota o estado dela
-            var adopted = sanitize(pe.env.data, blank, aliases).data; replaceContents(S, adopted);
-            L.epoch = pe.env.epoch; L.rev = num(pe.env.rev, 0); changedByOthers = true; L.reason = 'changed-elsewhere';
-            return status(true);
-          } else if (num(pe.env.rev, 0) !== L.rev) {
-            mergeInto(S, sanitize(pe.env.data, blank, aliases).data, o.authoritative); L.rev = num(pe.env.rev, 0); changedByOthers = true;
-          }
-        }
-      } catch (e) { setStatus('memory', errKind(e)); L.lastError = errKind(e); return status(); }
-
-      var data = JSON.stringify(S), v1sig = null, v1text = null;
-      if (mirror && L.mirrorOk) { v1text = data; v1sig = hash(v1text); }
-      var rev = L.rev + 1;
-      var envText = JSON.stringify({ app: APP, schema: SCHEMA, rev: rev, epoch: L.epoch, savedAt: now().toISOString(), v1sig: v1sig, data: JSON.parse(data) });
-      try { put(KEY_V2, envText); }
-      catch (e1) {
-        var kind = errKind(e1), done = false;
-        if (kind === 'quota') { try { pruneBackups(1); put(KEY_V2, envText); done = true; } catch (e2) { /* segue */ } }
-        if (!done) { L.persisted = false; L.reason = kind; L.lastError = kind; L.mode = 'rw'; return status(changedByOthers); } // tenta de novo no próximo save
+      var cur;
+      try { cur = current(); }
+      catch (e) { L.persisted = false; L.reason = L.lastError = errKind(e); return status(); }
+      if (!cur.raw && L.rev > 0) { setStatus('ro', 'storage-cleared'); return status(); }
+      if (cur.bad) {
+        var b = backup(cur.raw, 'v2-ilegivel-durante-uso');
+        if (!b) { setStatus('ro', 'corrupt-no-backup'); return status(); }
+        L.backupKey = b;
       }
-      L.rev = rev; L.persisted = true; if (L.reason === 'blocked' || L.reason === 'quota') L.reason = null;
-      if (v1text !== null) { try { put(KEY_V1, v1text); } catch (e3) { L.mirrorFailed = true; /* espelho é opcional */ } }
-      return status(changedByOthers);
+      var env = cur.env, rev = L.rev, changed = false;
+      if (env) {
+        if (env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return status(); }
+        if (epochOf(env) !== L.epoch) { absorb(S, env); return status(true); }
+        rev = num(env.rev, 0);
+        if (rev !== L.rev) { mergeInto(S, sanitize(env.data, blank, aliases).data, o.authoritative); changed = true; }
+      }
+      commit(S, L.epoch, rev + 1, false);
+      return status(changed);
     }
 
-    /* apagar tudo, por vontade explícita. Antes guarda uma cópia; se não conseguir, NÃO apaga. */
-    function reset(S) {
-      if (L.mode === 'memory') { replaceContents(S, blank()); return { ok: true, status: status() }; }
-      if (L.mode !== 'rw') return { ok: false, error: 'O progresso está em modo somente leitura; não foi apagado.', status: status() };
-      try {
-        var cur = get(KEY_V2);
-        var txt = cur !== null && cur !== undefined ? cur : get(KEY_V1);
-        if (txt !== null && txt !== undefined) {
-          var bk = backup(txt, 'antes-de-apagar');
-          if (!bk) return { ok: false, error: 'Não consegui guardar uma cópia de segurança, então não apaguei nada. Baixe seu progresso antes.', status: status() };
-          L.backupKey = bk;
-        }
-      } catch (e) { return { ok: false, error: 'O navegador bloqueou o armazenamento.', status: status() }; }
-      replaceContents(S, blank()); L.epoch = 'reset-' + rand(); L.rev = 0;
-      var st = save(S, { force: true });
-      return { ok: true, status: st };
+    function replaceProgress(S, data, mode, expectedEpoch) {
+      function failed(error) { return { ok: false, error: error, status: status() }; }
+      if (L.mode !== 'rw') return failed(message() || 'O progresso não pôde ser gravado.');
+      var cur, before = clone(S), rev = L.rev, epoch = L.epoch;
+      try { cur = current(); }
+      catch (e) { return failed('O navegador bloqueou o armazenamento. O progresso anterior foi mantido.'); }
+      if (!cur.raw && L.rev > 0) { setStatus('ro', 'storage-cleared'); return failed(message()); }
+      if (cur.env) {
+        if (cur.env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return failed(message()); }
+        if (absorbGeneration(cur.env, S)) return failed('O progresso mudou em outra aba. Revise os dados antes de confirmar novamente.');
+        rev = num(cur.env.rev, 0);
+        if (rev !== L.rev) mergeInto(before, sanitize(cur.env.data, blank, aliases).data);
+      }
+      if (expectedEpoch != null && expectedEpoch !== epoch) return failed('O progresso mudou em outra aba. Revise os dados antes de confirmar novamente.');
+      if (cur.bad && !backup(cur.raw, 'v2-ilegivel-durante-uso', true)) return failed('Não consegui guardar o original ilegível. O progresso anterior foi mantido.');
+      var key = backup(JSON.stringify(envelope(before, epoch, rev)), mode === 'reset' ? 'antes-de-apagar' : 'antes-de-importar', true);
+      if (!key) return failed('Não consegui guardar uma cópia do progresso atual. O progresso anterior foi mantido.');
+
+      var next = mode === 'merge' ? mergeInto(clone(before), data) : data;
+      var nextEpoch = mode === 'merge' ? epoch : 'rdr-' + rand();
+      if (!commit(next, nextEpoch, mode === 'merge' ? rev + 1 : 1, true)) {
+        return failed('Não consegui gravar a alteração. O progresso anterior foi mantido.');
+      }
+      replaceContents(S, next);
+      L.backupKey = key;
+      pruneBackups(MAX_BACKUPS);
+      return { ok: true, status: status() };
     }
 
-    /* aplica um progresso importado. mode: 'merge' (maior valor de cada item) ou 'replace' */
-    function applyImport(S, parsed, mode) {
-      if (!parsed || !parsed.ok) return { ok: false, error: 'Importação inválida.' };
-      if (L.mode === 'ro') return { ok: false, error: 'O progresso atual está protegido em modo somente leitura. Atualize a página.' };
-      var before = null; try { before = JSON.stringify(S); } catch (e) { /* ignora */ }
-      if (L.mode === 'rw' && before) { if (!backup(JSON.stringify(envelope(JSON.parse(before))), 'antes-de-importar')) return { ok: false, error: 'Não consegui guardar uma cópia do progresso atual, então não importei. Baixe-o antes.' }; }
-      if (mode === 'replace') replaceContents(S, parsed.data); else mergeInto(S, parsed.data);
-      var st = save(S, mode === 'replace' ? { authoritative: ['labs', 'tickets', 'qh', 'trlv', 'pcapN', 'noc', 'trainer', 'quiz', 'placement', 'gm'] } : undefined);
-      return { ok: true, status: st };
+    function reset(S, expectedEpoch) { return replaceProgress(S, blank(), 'reset', expectedEpoch); }
+
+    function applyImport(S, parsed, mode, expectedEpoch) {
+      if (!parsed || !parsed.ok || (mode !== 'merge' && mode !== 'replace')) return { ok: false, error: 'Importação inválida.', status: status() };
+      return replaceProgress(S, parsed.data, mode, expectedEpoch);
     }
 
     function status(changed) {
-      return { mode: L.mode, persisted: L.persisted && L.mode === 'rw', reason: L.reason, rev: L.rev, backupKey: L.backupKey, detail: L.lastError, changedByOthers: !!changed, message: message() };
+      return { mode: L.mode, persisted: L.persisted && L.mode === 'rw', reason: L.reason, rev: L.rev, epoch: L.epoch, mirrorFailed: !!L.mirrorFailed, backupKey: L.backupKey, detail: L.lastError, changedByOthers: !!changed, message: message() };
     }
     function message() {
       if (L.mode === 'memory') return 'Este navegador bloqueou o armazenamento. O progresso vale só enquanto a página estiver aberta. Baixe uma cópia do progresso antes de fechar.';
       if (L.mode === 'ro') {
         if (L.reason === 'future-schema') return 'Seu progresso foi salvo por uma versão mais nova do site. Para não danificá-lo, esta página abriu em modo somente leitura. Atualize a página (Ctrl+F5).';
+        if (L.reason === 'storage-cleared') return 'O armazenamento foi limpo em outra aba. Recarregue a página antes de salvar novamente.';
         return 'Encontrei dados de progresso inválidos ou ilegíveis e não consegui guardar uma cópia de segurança. Para não perder nada, não vou gravar por cima. Libere espaço no navegador e recarregue, ou baixe o que está na tela.';
       }
       if (!L.persisted && L.reason === 'quota') return 'O armazenamento do navegador está cheio. O progresso novo ainda não foi salvo. Libere espaço ou baixe uma cópia do progresso.';
       if (!L.persisted) return 'Não consegui salvar agora. Vou tentar de novo na próxima ação. Baixe uma cópia do progresso se isso continuar.';
+      if (L.mirrorFailed) return 'O progresso atual foi salvo. A cópia para versões antigas não foi atualizada. Baixe o progresso antes de voltar para uma versão anterior.';
       if (L.reason === 'corrupt-backed-up') return 'Os dados de progresso estavam ilegíveis. Guardei uma cópia do original e recomecei com o que deu para recuperar. A cópia está em Sobre, em Meu progresso.';
       if (L.reason === 'sanitized') return 'Alguns itens do progresso estavam inválidos e foram corrigidos. Guardei uma cópia do original em Sobre, em Meu progresso.';
       if (L.reason === 'changed-elsewhere') return 'O progresso foi alterado em outra aba. Esta página foi atualizada com ele.';
@@ -354,14 +469,26 @@
 
     /* eventos de outra aba */
     function onStorage(ev) {
-      if (!ev || ev.key !== KEY_V2 || L.mode === 'memory' || ev.newValue === null) return false;
-      var pe = parseEnvelope(ev.newValue);
-      if (pe.bad || pe.env.schema > SCHEMA) return false;
-      return { env: pe.env };
+      if (!ev || (ev.key !== KEY_V2 && ev.key !== null) || L.mode === 'memory') return false;
+      // Eventos já na fila podem descrever uma revisão antiga. Consulte a versão efetiva.
+      try {
+        var cur = current();
+        if (cur.env) return cur;
+        if (!cur.raw && L.rev > 0) { setStatus('ro', 'storage-cleared'); return {}; }
+      } catch (e) { /* progresso local permanece disponível */ }
+      return false;
+    }
+    function absorbGeneration(env, S) {
+      var epoch = epochOf(env);
+      if (epoch === L.epoch) return false;
+      replaceContents(S, sanitize(env.data, blank, aliases).data);
+      L.epoch = epoch; L.rev = num(env.rev, 0); L.persisted = true; L.lastError = null; L.reason = 'changed-elsewhere';
+      return true;
     }
     function absorb(S, env) { // chamado pela aplicação quando outra aba gravou
-      if (!env) return false;
-      if (env.epoch !== L.epoch) { replaceContents(S, sanitize(env.data, blank, aliases).data); L.epoch = env.epoch; L.rev = num(env.rev, 0); return true; }
+      if (!env) return true;
+      if (env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return true; }
+      if (absorbGeneration(env, S)) return true;
       if (num(env.rev, 0) <= L.rev) return false;
       mergeInto(S, sanitize(env.data, blank, aliases).data); L.rev = num(env.rev, 0); return true;
     }
@@ -373,11 +500,11 @@
     function meta() { try { var m = JSON.parse(get(KEY_META) || '{}'); return isObj(m) ? m : {}; } catch (e) { return {}; } }
     function setMeta(k, v) { try { var m = meta(); m[k] = v; put(KEY_META, JSON.stringify(m)); } catch (e) { /* opcional */ } }
 
-    return { load: load, save: save, reset: reset, applyImport: applyImport, status: status, exportText: function (S) { return exportText(S, now); },
+    return { load: load, save: save, reset: reset, applyImport: applyImport, status: status, generation: generation, exportText: function (S) { return exportText(S, now); },
       parseImport: function (t) { return parseImport(t, blank, aliases); }, onStorage: onStorage, absorb: absorb,
       listBackups: listBackups, readBackup: readBackup, meta: meta, setMeta: setMeta, summary: summary, _L: L };
   }
 
-  return { create: create, sanitize: sanitize, mergeInto: mergeInto, parseImport: parseImport, exportText: exportText, hash: hash, summary: summary,
+  return { create: create, sanitize: sanitize, mergeInto: mergeInto, recordNocAttempt: recordNocAttempt, parseImport: parseImport, exportText: exportText, hash: hash, summary: summary,
     KEY_V1: KEY_V1, KEY_V2: KEY_V2, BACKUP_PREFIX: BACKUP_PREFIX, SCHEMA: SCHEMA, MAX_IMPORT_BYTES: MAX_IMPORT_BYTES, MAX_BACKUPS: MAX_BACKUPS };
 });

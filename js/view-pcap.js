@@ -93,8 +93,9 @@
         if (isCancelled && isCancelled()) return resolve({ cancelled: true });
         var end = Date.now() + 12, rec;
         while (Date.now() < end) {
-          rec = r.next();
-          if (!rec) return resolve(A.finish({ format: r.format, link: r.link, truncated: r.truncated }));
+          rec = r.next(64);
+          if (rec === null) return resolve(r.finish(A));
+          if (rec === undefined) break;
           A.add(u8, rec); n++;
         }
         onProgress(n, t0);
@@ -128,29 +129,45 @@
     symSel.addEventListener('change', function () { PC.symptom = symSel.value; ctx.rerender(true); });
     page.append(h('div', null, h('label', { class: 'lbl', for: 'pc-sym' }, 'O que o usuário relata? (opcional, ajuda a priorizar)'), symSel));
 
-    function startWith(u8, name, isSample) {
+    function startWith(bytes, name, isSample) {
       PC.phase = 'run'; PC.name = name; PC.R = null; PC.err = ''; PC.id = (PC.id || 0) + 1;
-      var my = PC.id;
+      var my = PC.id, generation = ctx.generation();
       ctx.rerender(true);
-      analyzeAsync(u8, function (n) {
-        var el = document.getElementById('pc-prog');
-        if (el) el.textContent = fmtN(n) + ' pacotes lidos…';
-      }, function () { return PC.id !== my; }).then(function (R) {
+      Promise.resolve(bytes).then(function (u8) {
+        if (PC.id !== my) return { cancelled: true };
+        return analyzeAsync(u8, function (n) {
+          var el = document.getElementById('pc-prog');
+          if (el) el.textContent = fmtN(n) + ' pacotes lidos…';
+        }, function () { return PC.id !== my; });
+      }).then(function (R) {
         if (R.cancelled || PC.id !== my) return;
         if (R.error) { PC.phase = 'error'; PC.err = R.error; ctx.rerender(true); return; }
         PC.R = R; PC.phase = 'done'; PC.sample = !!isSample;
-        var S = ctx.state();
-        S.pcapN = (S.pcapN || 0) + 1;
-        if (!isSample) { S.gm.pcaps = (S.gm.pcaps || 0) + 1; ctx.save(); ctx.award(30, 'pcap'); } else ctx.save();
-        ctx.sync();
+        if (!R.partialFile && R.decodedPackets > 0 && generation !== null && generation === ctx.generation()) {
+          return ctx.withProgressLock(function () {
+            if (generation !== ctx.generation() || PC.id !== my) return;
+            var S = ctx.state();
+            S.pcapN = (S.pcapN || 0) + 1;
+            if (!isSample) {
+              S.gm.pcaps = (S.gm.pcaps || 0) + 1;
+              if (ctx.award(30, 'pcap') === null) ctx.save();
+            } else ctx.save();
+            ctx.sync();
+          }).then(function () { ctx.rerender(true); });
+        }
         ctx.rerender(true);
+      }).catch(function () {
+        if (PC.id !== my) return;
+        PC.phase = 'error'; PC.err = 'Não consegui ler ou processar o arquivo.'; ctx.rerender(true);
       });
     }
     function readFile(f) {
       if (!f) return;
-      if (f.size > MAX_BYTES) { PC.phase = 'error'; PC.err = 'O arquivo tem ' + fmtBytes(f.size) + '. O limite aqui é 100 MB. Divida com: editcap -c 500000 grande.pcap parte.pcap'; ctx.rerender(true); return; }
-      PC.phase = 'run'; PC.name = f.name; ctx.rerender(true);
-      f.arrayBuffer().then(function (buf) { startWith(new Uint8Array(buf), f.name, false); }, function () { PC.phase = 'error'; PC.err = 'Não consegui ler o arquivo.'; ctx.rerender(true); });
+      if (f.size > MAX_BYTES) {
+        PC.id = (PC.id || 0) + 1;
+        PC.phase = 'error'; PC.err = 'O arquivo tem ' + fmtBytes(f.size) + '. O limite aqui é 100 MB. Divida com: editcap -c 500000 grande.pcap parte.pcap'; ctx.rerender(true); return;
+      }
+      startWith(f.arrayBuffer().then(function (buf) { return new Uint8Array(buf); }), f.name, false);
     }
 
     /* ----- zona de envio ----- */
@@ -182,7 +199,13 @@
       box.append(h('div', { class: 'card' }, h('div', { class: 'kv' },
         kv(fmtN(R.packets), 'pacotes'), kv(fmtBytes(R.bytes), 'volume'), kv(fmtDur(R.duration), 'duração'),
         kv(fmtN(Math.round(R.pps)) + ' pps', 'média'), kv(fmtBps(R.bps), 'taxa média'), kv(R.formatLabel || (R.format + ' · ' + R.linkName), 'formato · enlace'))));
-      if (R.truncatedFile) box.append(h('p', { class: 'callout' }, 'O arquivo termina no meio de um pacote (captura interrompida ou truncada). Analisei o que foi possível.'));
+      if (R.partialFile) box.append(h('p', { class: 'callout' }, (R.fileIssue || 'Parte da captura não pôde ser lida.') + ' O resumo mostra os registros lidos. Esta captura parcial não conta como atividade.'));
+      if (!R.decodedPackets) {
+        box.append(h('p', { class: 'callout' }, R.packets
+          ? 'Nenhum pacote pôde ser decodificado para análise. Esta abertura não conta como atividade.'
+          : 'Nenhum pacote nesta captura válida. Esta abertura não conta como atividade.'));
+        return box;
+      }
 
       var c = R.counts;
       box.append(h('div', { class: 'chips', 'aria-label': 'Achados por severidade' },

@@ -9,7 +9,13 @@
   var NS = 'http://www.w3.org/2000/svg';
   var SKEY = 'rota-das-redes:noc:atendimentos', PKEY = 'rota-das-redes:noc:prefs', IDLE_MS = 30 * 60 * 1000, TW = 640, TH = 430;
   var REPO = 'https://github.com/miqueiaslandim/rota-das-redes';
-  var TAB = Math.random().toString(36).slice(2, 10);
+  var TAB = Math.random().toString(36).slice(2, 10), attemptSequence = 0;
+  function newAttemptId() { return Date.now() + '-' + TAB + '-' + (++attemptSequence); }
+  function savedAttemptId(rec) {
+    if (/^[a-zA-Z0-9-]{1,80}$/.test(rec.attemptId || '')) return rec.attemptId;
+    return /^[a-z0-9]{1,12}$/.test(rec.tab || '') && Number.isSafeInteger(rec.upd)
+      ? 'legado-' + rec.tab + '-' + rec.upd : newAttemptId();
+  }
 
   /* estado do módulo: sobrevive à troca de abas */
   var M = { mode: 'treino', sess: null, dev: null, panel: 'evid', layer: { addr: false, proto: false }, outs: {}, hist: {}, hevOpen: {}, timer: null, confirm: null, report: null, xp: [],
@@ -23,19 +29,37 @@
   M.mode = P.mode;
   function savePrefs() { writeJSON(PKEY, P); }
   function keyOf(mode, id) { return mode + ':' + id; }
-  function loadAll() { var o = readJSON(SKEY); return o && o.v === 1 && o.items && typeof o.items === 'object' ? o : { v: 1, items: {} }; }
-  function listSaved() { var all = loadAll().items, out = {}; Object.keys(all).forEach(function (k) { if (/^(treino|avaliacao):[a-z0-9-]{1,60}$/.test(k) && !SESS.checkRecord(all[k])) out[k] = all[k]; }); return out; }
-  function forget(mode, id) { var all = loadAll(); if (all.items[keyOf(mode, id)]) { delete all.items[keyOf(mode, id)]; writeJSON(SKEY, all); } }
+  function generation() { return M.generation ? M.generation() : null; }
+  function sameGeneration(record, epoch) {
+    return epoch !== null && (record.epoch === epoch || (!record.epoch && epoch.indexOf('rdr-') !== 0));
+  }
+  function loadAll(epoch) {
+    var o = readJSON(SKEY);
+    if (o && o.v === 1 && o.items && typeof o.items === 'object' && sameGeneration(o, epoch)) return o;
+    return { v: 1, epoch: epoch, items: {} };
+  }
+  function listSaved() { var all = loadAll(generation()).items, out = {}; Object.keys(all).forEach(function (k) { if (/^(treino|avaliacao):[a-z0-9-]{1,60}$/.test(k) && !SESS.checkRecord(all[k])) out[k] = all[k]; }); return out; }
+  function forget(mode, id, epoch, attemptId) {
+    var all = loadAll(epoch), k = keyOf(mode, id), candidate = all.items[k];
+    if (candidate && (!attemptId || attemptId === savedAttemptId(candidate))) {
+      delete all.items[k]; writeJSON(SKEY, all);
+    }
+  }
   function persist() {
-    var s = M.sess; if (!s || s.closed) return;
-    var all = loadAll(), k = keyOf(s.mode, s.def.id), cur = all.items[k];
-    /* o mesmo atendimento aberto em outra aba, salvo depois desta: não sobrescreve */
-    if (cur && cur.tab && cur.tab !== TAB && cur.upd > M.savedAt) { M.saveErr = 'outra-aba'; showSave(); return; }
-    var rec = s.toRecord(); rec.upd = Date.now(); rec.tab = TAB; rec.ui = { dev: M.dev, panel: M.panel };
-    all.items[k] = rec; M.saveErr = writeJSON(SKEY, all); if (!M.saveErr) M.savedAt = rec.upd; showSave();
+    var s = M.sess, epoch = M.epoch;
+    if (!s || s.closed) return;
+    M.withLock(function () {
+      if (M.sess !== s || s.closed) return;
+      if (epoch === null || generation() !== epoch) { M.saveErr = 'geracao'; showSave(); return; }
+      var all = loadAll(epoch), k = keyOf(s.mode, s.def.id), cur = all.items[k];
+      /* Preserva a tentativa gravada em outra aba depois de abrir esta. */
+      if (cur && cur.tab && cur.tab !== TAB && cur.upd > M.savedAt) { M.saveErr = 'outra-aba'; showSave(); return; }
+      var rec = s.toRecord(); rec.upd = Date.now(); rec.tab = TAB; rec.attemptId = M.attemptId; rec.ui = { dev: M.dev, panel: M.panel };
+      all.epoch = epoch; all.items[k] = rec; M.saveErr = writeJSON(SKEY, all); if (!M.saveErr) M.savedAt = rec.upd; showSave();
+    }).catch(function () { if (M.sess === s) { M.saveErr = 'falha'; showSave(); } });
   }
   function schedule() { clearTimeout(M.saveTimer); M.saveTimer = setTimeout(persist, 400); }
-  function showSave() { var el = document.getElementById('noc-save'); if (!el) return; el.textContent = !M.saveErr ? 'Salvo neste navegador' : M.saveErr === 'outra-aba' ? 'Não salvo: este atendimento está aberto em outra aba' : 'Não foi possível salvar neste navegador'; el.className = 'noc-save' + (M.saveErr ? ' bad' : ''); }
+  function showSave() { var el = document.getElementById('noc-save'); if (!el) return; el.textContent = !M.saveErr ? 'Salvo neste navegador' : M.saveErr === 'outra-aba' ? 'Não salvo: este atendimento está aberto em outra aba' : M.saveErr === 'geracao' ? 'Não salvo: o armazenamento mudou ou está indisponível' : 'Não foi possível salvar neste navegador'; el.className = 'noc-save' + (M.saveErr ? ' bad' : ''); }
   function flush() { if (M.sess && !M.sess.closed) { clearTimeout(M.saveTimer); persist(); } }
   W.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
@@ -52,6 +76,7 @@
 
   W.RR_VIEWS.noc = function (ctx) {
     var h = ctx.h, btn = ctx.btn, S = ctx.state();
+    M.generation = ctx.generation; M.withLock = ctx.withProgressLock;
     if (!Sim || !INC || !SESS) return h('div', { class: 'page' }, h('p', null, 'A Central de Operações não carregou. Recarregue a página.'));
     if (M.sess && M.sess.closed && M.report) return reportView();
     return M.sess ? workspace() : lobby();
@@ -68,8 +93,12 @@
       var rows = INC.list.map(function (d) {
         var r = noc[d.id], k = keyOf(M.mode, d.id), rec = saved[k], st;
         if (aval) st = r && r.an ? 'Avaliado ' + r.an + 'x' + (r.a ? ' · melhor nota às cegas ' + r.a : '') : 'Não avaliado';
-        else st = r ? (r.r && r.u ? 'Resolvido e compreendido' : r.r ? 'Resolvido' : 'Atendido, sem resolver') + ' · melhor nota ' + r.sc : rec ? 'Em andamento' : 'Novo';
-        var actions = rec ? [btn('Continuar', function () { resume(k); }, 'primary small'), confirmBtn('rec-' + k, 'Recomeçar', 'Confirmar: descartar e recomeçar', function () { forget(M.mode, d.id); open(d.id, M.mode); })]
+        else if (r) {
+          var attempts = Object.values(r.attempts || {});
+          var complete = attempts.some(function (a) { return a.outcome === 'resolvido' && a.understood && a.validated; });
+          st = (complete ? 'Resolvido e compreendido' : r.r ? 'Serviço restaurado em atendimento anterior' : 'Atendido, sem resolver') + ' · melhor nota ' + r.sc;
+        } else st = rec ? 'Em andamento' : 'Novo';
+        var actions = rec ? [btn('Continuar', function () { resume(k); }, 'primary small'), confirmBtn('rec-' + k, 'Recomeçar', 'Confirmar: descartar e recomeçar', function () { open(d.id, M.mode); })]
           : [btn(r ? 'Atender de novo' : 'Atender', function () { open(d.id, M.mode); }, 'primary small')];
         return h('li', { class: 'noc-q' },
           h('div', { class: 'noc-q-main' },
@@ -106,17 +135,20 @@
         h('ul', null, INC.SIM_LIMITES.map(function (x) { return h('li', null, x); })),
         h('p', { class: 'muted' }, 'Plataforma de referência: Cisco IOS 15.x (IOSv / vIOS-L2). Endereços públicos de documentação (RFC 5737) e ASNs privados (RFC 6996). Empresas e chamados são fictícios.'));
     }
-    function reset0() { stop(); M.dev = null; M.outs = {}; M.hist = {}; M.hevOpen = {}; M.panel = 'evid'; M.report = null; M.xp = []; M.confirm = null; M.logFilter = { dev: '', q: '' }; M.zoom = { k: 1, x: 0, y: 0 }; M.max = null; M.warn = []; M.saveErr = null; M.savedAt = 0; M.lastAct = Date.now(); M.layer = { addr: false, proto: false }; }
+    function reset0() { stop(); M.dev = null; M.outs = {}; M.hist = {}; M.hevOpen = {}; M.panel = 'evid'; M.report = null; M.xp = []; M.confirm = null; M.logFilter = { dev: '', q: '' }; M.zoom = { k: 1, x: 0, y: 0 }; M.max = null; M.warn = []; M.saveErr = null; M.closedAt = null; M.historySaved = false; M.historyError = null; M.savedAt = 0; M.lastAct = Date.now(); M.layer = { addr: false, proto: false }; }
     function attach(s) { s.onChange = function () { M.lastAct = Date.now(); schedule(); }; }
     function open(id, mode) {
       reset0(); var aval = mode === 'avaliacao';
-      M.sess = SESS.create(id, { mode: mode, blind: aval && isBlind(id) }); attach(M.sess); forget(mode, id);
-      ctx.rerender(false);
+      M.epoch = generation(); M.attemptId = newAttemptId();
+      M.sess = SESS.create(id, { mode: mode, blind: aval && isBlind(id) }); attach(M.sess);
+      M.savedAt = Date.now();
+      persist(); ctx.rerender(false);
     }
     function resume(k) {
-      var rec = loadAll().items[k], r = SESS.restore(rec), mode = k.split(':')[0], id = k.slice(mode.length + 1);
-      if (r.error) { forget(mode, id); ctx.toast('Não foi possível retomar o atendimento (' + r.error + '). Ele foi descartado; comece de novo.'); ctx.rerender(false); return; }
-      reset0(); M.sess = r.sess; attach(M.sess); M.warn = r.warn; M.savedAt = rec.upd || 0;
+      var epoch = generation(), rec = loadAll(epoch).items[k], r = SESS.restore(rec);
+      if (r.error) { ctx.toast('Não foi possível retomar o atendimento (' + r.error + '). Use Recomeçar para abrir outra tentativa.'); ctx.rerender(false); return; }
+      reset0(); M.epoch = epoch; M.attemptId = savedAttemptId(rec);
+      M.sess = r.sess; attach(M.sess); M.warn = r.warn; M.savedAt = rec.upd || 0;
       var ui = rec.ui || {}; if (ui.dev && M.sess.lab.devices[ui.dev]) M.dev = ui.dev; if (/^(evid|hip|logs|mud|dicas|fech)$/.test(ui.panel || '')) M.panel = ui.panel;
       if (M.sess.mode === 'avaliacao' && M.panel === 'dicas') M.panel = 'evid';
       ctx.rerender(false);
@@ -352,7 +384,7 @@
           btn('Aguardar 10 s', function () { s.wait(10); M.refresh(); input.focus(); }, 'small'),
           h('button', { type: 'button', class: 'btn small', disabled: canUndo ? null : true, onClick: function () { var u = s.undo(); if (u) { ctx.toast('Desfeito: ' + u.line + ' (' + s.devLabel(u.dev) + ')'); tools.replaceChildren.apply(tools, toolsButtons()); M.refresh(); } } }, 'Desfazer última alteração'),
           confirmBtn('revert', 'Reverter todas as alterações', 'Confirmar: reverter tudo', function () { s.revertAll(); ctx.toast('Configurações voltaram ao início do chamado. Suas anotações foram mantidas.'); tools.replaceChildren.apply(tools, toolsButtons()); M.refresh(); }),
-          confirmBtn('reset', 'Reiniciar cenário', 'Confirmar: reiniciar do zero', function () { M.sess.reset(); M.outs = {}; M.hist = {}; M.dev = null; M.warn = []; persist(); ctx.toast('Cenário reiniciado.'); ctx.rerender(false); })
+          confirmBtn('reset', 'Reiniciar cenário', 'Confirmar: reiniciar do zero', function () { M.sess.reset(); M.attemptId = newAttemptId(); M.outs = {}; M.hist = {}; M.dev = null; M.warn = []; persist(); ctx.toast('Cenário reiniciado.'); ctx.rerender(false); })
         ];
       }
       select(M.dev, false);
@@ -511,16 +543,46 @@
     }
 
     function closeIncident() {
-      var s = M.sess, id = s.def.id, r = s.close(); stop(); clearTimeout(M.saveTimer);
-      var noc = S.noc = S.noc || {}, prev = noc[id] || {};
-      /* rv: rubrica que gerou a melhor nota (resultados antigos, sem rv, são da rubrica 1) */
-      var nr = { sc: Math.max(prev.sc || 0, r.total), r: Math.max(prev.r || 0, r.resolvido ? 1 : 0), u: Math.max(prev.u || 0, r.compreendeu ? 1 : 0), n: (prev.n || 0) + 1, a: prev.a || 0, an: prev.an || 0, rv: r.total >= (prev.sc || 0) ? 2 : (prev.rv || 1) };
-      if (r.modo === 'avaliacao') { nr.an += 1; if (r.asCegas) nr.a = Math.max(nr.a, r.total); }
-      noc[id] = nr; ctx.save();
-      /* só a diferença do que já foi creditado (inclusive no modelo antigo), uma vez por chave */
-      M.xp = SESS.xpFor(r, (S.gm && S.gm.once) || {}).filter(function (x) { return ctx.award(x[0], x[1], true) !== null; });
-      forget(s.mode, id); M.report = r; M.max = null;
-      ctx.rerender(false);
+      var s = M.sess;
+      if (!s || M.closing || M.historySaved) return;
+      var id = s.def.id, r = s.close(), epoch = M.epoch, attemptId = M.attemptId;
+      stop(); clearTimeout(M.saveTimer);
+      if (!M.closedAt) M.closedAt = Date.now();
+      var closedAt = M.closedAt;
+      M.closing = true; M.report = r; M.max = null;
+      ctx.withProgressLock(function () {
+        if (M.sess !== s) return;
+        M.historyError = null;
+        ctx.refreshSavedProgress();
+        if (epoch === null || generation() !== epoch) { M.historyError = 'geracao'; return; }
+        var noc = S.noc = S.noc || {}, old = noc[id], oldGm = Sim.clone(S.gm);
+        var existing = old && old.attempts && old.attempts[attemptId];
+        if (existing) {
+          M.historySaved = true;
+          M.historyError = 'duplicado';
+          return;
+        }
+        noc[id] = W.Store.recordNocAttempt(old, attemptId, { score: r.total, rubric: r.rubrica, mode: r.modo,
+          blind: r.asCegas, restored: r.resolvido, rootCorrected: r.raizCorrigida, understood: r.compreendeu,
+          validated: SESS.validated(r), closedAt: closedAt, outcome: r.status.real });
+        var xp = SESS.xpFor(r, S.gm.once || {}).filter(function (x) { return ctx.award(x[0], x[1], true, true) !== null; });
+        var saved = ctx.save();
+        if (!saved || !saved.persisted || generation() !== epoch) {
+          if (generation() === epoch && S.noc === noc) {
+            if (old) noc[id] = old; else delete noc[id];
+            S.gm = oldGm;
+          }
+          M.historyError = 'falha';
+          return;
+        }
+        M.historySaved = true; M.xp = xp;
+        forget(s.mode, id, epoch, attemptId);
+      }).catch(function () {
+        if (M.sess === s) M.historyError = 'falha';
+      }).finally(function () {
+        M.closing = false;
+        if (M.sess === s) ctx.rerender(false);
+      });
     }
 
     /* resultado declarado x estado real, e partes do comentário */
@@ -546,6 +608,11 @@
           h('div', null, h('p', { class: 'h-sm' }, r.quadrante),
             h('p', { class: 'muted' }, (r.resolvido ? 'Serviço restaurado' : 'Serviço não restaurado') + ' · ' + (r.raizCorrigida ? 'causa raiz corrigida' : 'causa raiz ainda presente') + ' · ' + r.numeros.comandos + ' comandos (' + r.numeros.investigacao + ' de investigação) · ' + r.numeros.mudancas + ' mudanças · ' + (r.modo === 'avaliacao' ? '' : r.numeros.dicas + ' dicas · ') + Math.round(r.numeros.tempo / 60) + ' min simulados'),
             h('p', { class: 'muted noc-small' }, M.xp.length ? 'XP ganho: ' + M.xp.map(function (x) { return '+' + x[0] + ' (' + x[2] + ')'; }).join(', ') + '.' : 'Nenhum XP novo neste atendimento. Por chamado: +5 por atendimento válido (investigação, evidência registrada e comentário) e +50 pela resolução correta, compreendida e validada, uma vez só; você recebe apenas o que ainda não tinha ganhado.'))),
+        M.historyError ? h('div', { class: 'card', role: 'status' },
+          h('p', null, M.historyError === 'geracao' ? 'Esta avaliação ficou apenas nesta tela. O progresso disponível mudou desde que o atendimento foi aberto.'
+            : M.historyError === 'duplicado' ? 'Outra aba já registrou esta tentativa. O histórico mantém aquele resultado.'
+            : 'A avaliação e o XP ainda não foram salvos neste navegador.'),
+          M.historyError === 'falha' ? btn('Tentar salvar avaliação', closeIncident, 'small') : null) : null,
         resultadoBox(r),
         h('section', { class: 'card', 'aria-labelledby': 'rp-dims' }, h('h2', { id: 'rp-dims', class: 'h-sm' }, 'Por critério'),
           h('table', { class: 'noc-table' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Critério'), h('th', { scope: 'col' }, 'Pontos'), h('th', { scope: 'col' }, 'Observações'))),
@@ -571,10 +638,8 @@
       var tipo = M.sess ? 'tecnico' : 'sugestao';
       var desc = h('textarea', { class: 'field noc-doc', id: 'fb-desc', rows: '4', maxlength: '3000' });
       var cbCtx = h('input', { type: 'checkbox', id: 'fb-ctx' }), cbNav = h('input', { type: 'checkbox', id: 'fb-nav' });
-      if (M.sess) cbCtx.checked = true;
       var prev = h('textarea', { class: 'field noc-pre', id: 'fb-prev', rows: '9', readonly: true });
-      var link = h('a', { class: 'btn primary small', target: '_blank', rel: 'noopener noreferrer' }, 'Abrir no GitHub (nova aba)');
-      var note = h('p', { class: 'noc-small muted', 'aria-live': 'polite' });
+      var link = h('a', { class: 'btn primary small', href: REPO + '/issues/new', target: '_blank', rel: 'noopener noreferrer' }, 'Abrir nova issue no GitHub');
       var radios = h('fieldset', { class: 'noc-diag' }, h('legend', null, 'Tipo'), TIPOS.map(function (t) {
         var r = h('input', { type: 'radio', name: 'fb-tipo', id: 'fb-' + t[0], value: t[0], checked: t[0] === tipo ? true : null }); r.addEventListener('change', function () { tipo = t[0]; upd(); });
         return h('label', { class: 'check', for: 'fb-' + t[0] }, r, h('span', null, t[1]));
@@ -589,23 +654,16 @@
         if (cbNav.checked) L.push('- Navegador: ' + (navigator.userAgent || '?') + ' · tela ' + W.innerWidth + '×' + W.innerHeight);
         return L.join('\n');
       }
-      function upd() {
-        var t = text(), title = '[Central] ' + TIPOS.filter(function (x) { return x[0] === tipo; })[0][1].replace(/ \(.*\)$/, '') + (M.sess ? ' — ' + M.sess.def.chamado.id : ''), body = t, cut = false;
-        while (encodeURIComponent(body).length > 6500) { body = body.slice(0, Math.floor(body.length * 0.85)); cut = true; }
-        if (cut) body += '\n\n(texto cortado para caber no link; cole o texto completo copiado da Central)';
-        prev.value = t; link.setAttribute('href', REPO + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(body));
-        note.textContent = cut ? 'O texto é longo: o link leva uma versão cortada. Use "Copiar texto" e cole o restante na issue.' : '';
-      }
+      function upd() { prev.value = text(); }
       desc.addEventListener('input', upd); cbCtx.addEventListener('change', upd); cbNav.addEventListener('change', upd);
       var dlg = h('dialog', { class: 'noc-dialog', 'aria-labelledby': 'fb-title' },
         h('h2', { id: 'fb-title', class: 'h-sm' }, 'Reportar erro ou sugerir melhoria'),
-        h('p', { class: 'muted noc-small' }, 'Este site não envia nada. Você revisa o texto abaixo e decide: abrir uma issue no GitHub do projeto (precisa de conta) ou copiar o texto e mandar como preferir. Não inclua dados pessoais ou da sua empresa.'),
+        h('p', { class: 'muted noc-small' }, 'Revise e copie o rascunho. Cole apenas o que deseja compartilhar em uma nova issue no GitHub (é preciso ter conta) ou no canal de sua escolha. Evite dados pessoais ou da sua empresa.'),
         radios,
         h('div', null, h('label', { class: 'lbl', for: 'fb-desc' }, 'Descreva o que aconteceu (ou a sugestão). Para erro técnico: o que você esperava, segundo o equipamento real ou a documentação?'), desc),
         M.sess ? h('label', { class: 'check', for: 'fb-ctx' }, cbCtx, h('span', null, 'Incluir o chamado, o modo e os últimos 5 comandos (com saídas) do equipamento selecionado. Suas anotações e o registro do incidente não são incluídos.')) : null,
         h('label', { class: 'check', for: 'fb-nav' }, cbNav, h('span', null, 'Incluir navegador e tamanho da tela')),
         h('div', null, h('label', { class: 'lbl', for: 'fb-prev' }, 'Texto exato que será usado'), prev),
-        note,
         h('div', { class: 'row' }, link, btn('Copiar texto', function () {
           var t = prev.value, done = function () { ctx.toast('Texto copiado.'); };
           try { navigator.clipboard.writeText(t).then(done, function () { prev.select(); try { document.execCommand('copy'); done(); } catch (e) { ctx.toast('Selecione o texto e copie manualmente.'); } }); } catch (e) { prev.select(); }
@@ -618,7 +676,17 @@
   };
 
   /* apagar progresso (aba Trilha) também apaga atendimentos em andamento */
-  W.RR_VIEWS.noc.clearSaved = function () { try { var ls = store(); if (ls) ls.removeItem(SKEY); } catch (e) { /* nada */ } stop(); M.sess = null; M.report = null; };
+  W.RR_VIEWS.noc.clearSaved = function (epoch) {
+    stop(); clearTimeout(M.saveTimer); M.sess = null; M.report = null;
+    if (epoch === null) return false;
+    try {
+      var ls = store();
+      if (!ls) return false;
+      var old = readJSON(SKEY);
+      if (!old || !sameGeneration(old, epoch)) ls.removeItem(SKEY);
+      return true;
+    } catch (e) { return false; }
+  };
 
   /* ---------- relógio da página (1 s simulado por segundo real; pausa sem interação) ---------- */
   function start(fn) { stop(); M.timer = setInterval(function () { if (document.hidden) return; try { fn(); } catch (e) { stop(); if (W.console) console.error(e); } }, 1000); }
