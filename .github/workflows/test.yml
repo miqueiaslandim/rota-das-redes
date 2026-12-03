@@ -57,6 +57,12 @@ jobs:
       - run: node tests/ensure-fixtures.js
       - name: Servir o site
         run: nohup python -m http.server 8000 >/dev/null 2>&1 &
+      - name: Verificar o gate de persistência e concorrência
+        run: |
+          status=0
+          python tests/run-ui.py progress_storage_test || status=1
+          python tests/run-ui.py persist_test || status=1
+          exit "$status"
       - name: Testes de interface
         run: python tests/run-ui.py
       - name: Pacote beta servido com os cabeçalhos (CSP, noindex) e testes sobre ele

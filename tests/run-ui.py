@@ -23,7 +23,11 @@ for p in arqs:
         if os.environ.get("GITHUB_ACTIONS") == "true":
             # Os testes usam fixtures sintéticas. Anote o arquivo e as primeiras falhas
             # para tornar o resultado consultável mesmo quando o download de logs falha.
-            resumo = " | ".join(ruins[:3]) if ruins else "status " + str(r.returncode)
+            detalhes = [l.strip() for l in out.splitlines()
+                        if re.search(r"(?:Error:|_test\.py[\x22'], line \d+|waiting for locator)", l)]
+            resumo = " | ".join(detalhes[-5:] + [l for l in ruins if not l.startswith("Traceback")][:3])
+            if not resumo:
+                resumo = "status " + str(r.returncode)
             resumo = resumo.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
             print("::error title=" + p.name + "::" + resumo[:800])
         # todas as verificações que falharam (antes só as últimas 30 linhas apareciam, e a falha ficava fora delas)
