@@ -2,7 +2,15 @@
 
 Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua sendo o commit `d26cf7a` da `main` até aprovação do mantenedor.
 
-## Em desenvolvimento (branch `claude/beta-evolution`, não publicado)
+## Candidatas em desenvolvimento
+
+### 0.6.0-rc.2 — remediação (03/12/2026)
+Origem: `a1370d1`, com código auditado em `ad99981`.
+- Reset e restauração confirmam a gravação antes de mudar a geração ativa. Recompensas identificadas convergem entre abas sem somar a mesma chave novamente.
+- Histórico guarda notas por tentativa com suas rubricas. A régua de estações atual é exibida junto do domínio anteriormente registrado.
+- RDR avalia correção, compreensão e validação da mesma tentativa. Captura sem pacotes decodificáveis não recebe mérito. Análises parciais são sinalizadas.
+- Foco por teclado, fontes, licenças, reprodutibilidade e checagens dos pacotes aprimorados.
+- Procedimentos e cobertura de validação no [checkpoint](docs/v0.6/remediation/CHECKPOINT.md).
 
 ### 0.6.0-rc.1 — plano mestre de evolução (02–03/12/2026)
 Base: `aaac2e0` (0.5.0-rc.2). Revisão crítica, modelo de ameaças e decisões em `docs/v0.6/00-revisao-critica.md`.

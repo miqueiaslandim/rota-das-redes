@@ -4,7 +4,7 @@
    Valores desta cópia: DESENVOLVIMENTO (rodar localmente a partir do repositório). */
 window.RR_CONFIG = Object.freeze({
   nome: 'Rota das Redes',
-  versao: '0.6.0-rc.1',
+  versao: '0.6.0-rc.2',
   ambiente: 'desenvolvimento',      /* desenvolvimento | beta | producao */
   beta: true,                       /* selo "beta" no topo e seção "Versão beta" em Sobre */
   indexacao: false,                 /* só a produção pode ser indexada; a beta usa noindex */

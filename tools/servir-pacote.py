@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Serve um pacote de dist/ localmente aplicando o arquivo _headers, como o Cloudflare Pages faria.
-Uso: python3 tools/servir-pacote.py dist/rota-das-redes-beta-0.6.0-rc.1 [porta]
+Uso: python3 tools/servir-pacote.py dist/rota-das-redes-beta-0.6.0-rc.2 [porta]
 Só para testes locais. Entende o formato simples do _headers: linhas de caminho (ex.: /*) seguidas de
 cabeçalhos indentados. Também responde 308 em /index.html -> / como o Cloudflare Pages."""
 import sys, os, functools, http.server, fnmatch

@@ -116,3 +116,7 @@ técnico sem revisão humana especializada; RDR-NT baseado em só três incident
 A implementação parou depois de `ad99981` (CI verde) e da redação de `relatorio-final.md`. Nada estava pela metade
 no código. Próximo passo previsto: auditoria independente pelo Codex contra `MASTER_PLAN.md` usando
 `MATRIZ_REQUISITOS.md`; depois, decisão do mantenedor sobre publicar a beta 0.6 e sobre os itens do backlog.
+
+## Remediação após a auditoria independente
+
+A branch `codex/v0.6-remediation` parte de `a1370d1`. Consulte o [checkpoint](remediation/CHECKPOINT.md) para retestes, commits e ponto de retomada.
