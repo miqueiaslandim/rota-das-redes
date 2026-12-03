@@ -18,9 +18,6 @@
     /* 0.6: #recursos/<sub> abre direto uma subaba (ex.: #recursos/provas); depois, as abas mudam normalmente */
     var SUBS = [['cursos', 'Cursos gratuitos'], ['provas', 'Provas Cisco'], ['canais', 'Canais e podcasts'], ['ferramentas', 'Simuladores e ferramentas'], ['ccie', 'CCIE Enterprise (oficial Cisco)']];
     if (ui.arg !== R.argUsado) { R.argUsado = ui.arg; if (SUBS.some(function (x) { return x[0] === ui.arg; })) R.sub = ui.arg; }
-    page.append(h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Tipo de recurso' }, SUBS.map(function (s) {
-      return h('button', { type: 'button', role: 'tab', class: 'seg-btn' + (R.sub === s[0] ? ' on' : ''), 'aria-selected': String(R.sub === s[0]), onClick: function () { R.sub = s[0]; ctx.rerender(); } }, s[1]);
-    })));
 
     /* ---------------- cursos ---------------- */
     function viewCursos() {
@@ -130,7 +127,7 @@
         box.append(h('article', { class: 'card prova', 'aria-labelledby': 'pv-' + c.id },
           h('h3', { id: 'pv-' + c.id }, c.nome, ' ', h('span', { class: 'tagc' }, c.nivel)),
           h('p', null, h('b', null, 'Estrutura: '), c.estrutura),
-          h('div', { class: 'table-wrap' }, h('table', { class: 'pg-table' },
+          h('div', { class: 'table-wrap', 'data-scroll-label': 'Tabela de provas de ' + c.nome }, h('table', { class: 'pg-table' },
             h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Exame'), h('th', { scope: 'col' }, 'Papel'), h('th', { scope: 'col' }, 'Duração e idiomas'), h('th', { scope: 'col' }, 'Preço oficial'))),
             h('tbody', null, c.exames.map(function (e) {
               return h('tr', null, h('th', { scope: 'row' }, h('code', { class: 'inline' }, e.codigo), ' ', e.nome), h('td', null, e.papel), h('td', null, e.duracao + ' · ' + e.idiomas + (e.validade ? ' · ' + e.validade : '')), h('td', null, e.preco));
@@ -178,7 +175,8 @@
       return box;
     }
 
-    page.append(R.sub === 'ccie' ? viewCcie() : R.sub === 'provas' ? viewProvas() : R.sub === 'canais' ? viewCanais() : R.sub === 'ferramentas' ? viewFerramentas() : viewCursos());
+    var content = R.sub === 'ccie' ? viewCcie() : R.sub === 'provas' ? viewProvas() : R.sub === 'canais' ? viewCanais() : R.sub === 'ferramentas' ? viewFerramentas() : viewCursos();
+    page.append.apply(page, ctx.pageTabs('recursos', 'Tipo de recurso', SUBS, R.sub, function (k) { R.sub = k; }, content));
     return page;
   };
 })();

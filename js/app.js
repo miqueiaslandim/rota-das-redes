@@ -77,6 +77,40 @@
   function pct(a, b) { return b ? Math.round(100 * a / b) : 0; }
   function btn(label, onClick, cls) { return h('button', { type: 'button', class: 'btn ' + (cls || ''), onClick: onClick }, label); }
 
+  /* A ativação por setas é imediata: todos os painéis são montados localmente. */
+  function pageTabs(prefix, label, options, active, change, content, cls) {
+    var panelId = prefix + '-painel';
+    function select(option) {
+      if (option[0] !== active) {
+        change(option[0]);
+        render(true);
+        document.getElementById(prefix + '-aba-' + option[0]).focus();
+      }
+    }
+    return [
+      h('div', { class: 'seg' + (cls ? ' ' + cls : ''), role: 'tablist', 'aria-label': label }, options.map(function (option, i) {
+        var selected = option[0] === active;
+        return h('button', { type: 'button', id: prefix + '-aba-' + option[0], role: 'tab', class: 'seg-btn' + (selected ? ' on' : ''),
+          'aria-selected': String(selected), 'aria-controls': panelId, tabindex: selected ? '0' : '-1',
+          onClick: function () { select(option); },
+          onKeydown: function (event) {
+            var n = options.length, next;
+            switch (event.key) {
+              case 'ArrowRight': next = (i + 1) % n; break;
+              case 'ArrowLeft': next = (i + n - 1) % n; break;
+              case 'Home': next = 0; break;
+              case 'End': next = n - 1; break;
+              default: return;
+            }
+            event.preventDefault();
+            if (next === i) return;
+            select(options[next]);
+          } }, option[1]);
+      })),
+      h('div', { role: 'tabpanel', id: panelId, 'aria-labelledby': prefix + '-aba-' + active, tabindex: '0' }, content)
+    ];
+  }
+
   /* ---------- armazenamento do progresso (js/store.js) ----------
      Todo acesso passa pelo Store: valida o que lê, guarda cópia antes de corrigir dado ruim,
      nunca grava por cima de dado ilegível sem cópia e junta o que outras abas gravaram. */
@@ -185,7 +219,8 @@
         })),
         h('label', { class: 'check', for: 'ap-mov' }, mov, h('span', null, 'Reduzir animações')),
         h('p', { class: 'muted' }, 'Fica salvo só neste navegador. "Seguir o aparelho" usa o modo claro ou escuro do sistema.')));
-    det.addEventListener('keydown', function (e) { if (e.key === 'Escape' && det.open) { det.open = false; det.querySelector('summary').focus(); } });
+    det.addEventListener('keydown', function (e) { if (e.key === 'Escape' && det.open) { e.preventDefault(); det.open = false; det.querySelector('summary').focus(); } });
+    det.addEventListener('focusout', function (e) { if (det.open && e.relatedTarget && !det.contains(e.relatedTarget)) det.open = false; });
     document.addEventListener('click', function (e) { if (det.open && !det.contains(e.target)) det.open = false; });
     box.append(det);
   }
@@ -287,7 +322,12 @@
     if (ui.tab === 'inicio' || ui.tab === 'sobre') return;
     try { localStorage.setItem(LAST_KEY, JSON.stringify({ r: ui.tab + (ui.arg ? '/' + ui.arg : ''), t: Date.now() })); } catch (e) { /* sem armazenamento: o Início só não mostra Continuar */ }
   }
-  window.addEventListener('hashchange', function () { var r = parseRoute(); ui.tab = r.tab; ui.arg = r.arg; noteActivity(); render(false); });
+  window.addEventListener('hashchange', function () { var r = parseRoute(); ui.tab = r.tab; ui.arg = r.arg; noteActivity(); render(false, true); });
+  $('.skip').addEventListener('click', function (event) {
+    event.preventDefault();
+    $('#app').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  });
   /* a página é montada pelo script: ao recarregar, começa do topo (a rolagem antiga caía no meio de outro conteúdo) */
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* navegador antigo */ }
 
@@ -295,22 +335,58 @@
   function renderNav() {
     var nav = $('#tabs'), cg = groupOf(ui.tab);
     ui.lastIn[cg[0]] = ui.tab;
-    nav.replaceChildren.apply(nav, NAV.map(function (g) {
-      return h('button', { type: 'button', class: 'tab', 'aria-current': g === cg ? 'page' : null, onClick: function () { go(ui.lastIn[g[0]] || g[2][0]); } }, g[1]);
-    }));
+    if (!nav.firstChild) {
+      nav.append.apply(nav, NAV.map(function (g) {
+        return h('button', { type: 'button', class: 'tab', onClick: function () { go(ui.lastIn[g[0]] || g[2][0]); } }, g[1]);
+      }));
+      nav.addEventListener('focusin', function (event) { revealNav(nav, event.target); });
+      nav.addEventListener('scroll', function () { navEdges(nav); }, { passive: true });
+      window.addEventListener('resize', function () { navEdges(nav); });
+    }
+    NAV.forEach(function (g, i) {
+      var button = nav.children[i];
+      if (g === cg) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
     /* em telas estreitas a barra de abas rola na horizontal: mostra a aba atual e indica que há mais abas (borda esmaecida) */
-    var cur = nav.querySelector('[aria-current]');
-    if (cur && nav.scrollWidth > nav.clientWidth) {
-      var nr = nav.getBoundingClientRect(), cr = cur.getBoundingClientRect();
+    revealNav(nav, nav.contains(document.activeElement) ? document.activeElement : nav.querySelector('[aria-current]'));
+    navEdges(nav);
+  }
+  function revealNav(nav, button) {
+    if (button && nav.scrollWidth > nav.clientWidth) {
+      var nr = nav.getBoundingClientRect(), cr = button.getBoundingClientRect();
       var pad = 40; /* fora da borda esmaecida */
       if (cr.left < nr.left + pad && nav.scrollLeft > 0) nav.scrollLeft -= nr.left + pad - cr.left; else if (cr.right > nr.right - pad) nav.scrollLeft += cr.right - (nr.right - pad);
     }
-    if (!nav.__edges) { nav.__edges = true; nav.addEventListener('scroll', function () { navEdges(nav); }, { passive: true }); window.addEventListener('resize', function () { navEdges(nav); }); }
-    navEdges(nav);
   }
   function navEdges(nav) { var max = nav.scrollWidth - nav.clientWidth; nav.classList.toggle('more-l', max > 2 && nav.scrollLeft > 2); nav.classList.toggle('more-r', max > 2 && nav.scrollLeft < max - 2); }
-  function render(keepScroll) {
-    var y = window.scrollY;
+  function updateTableScroll(box) {
+    if (box.scrollWidth > box.clientWidth) {
+      box.setAttribute('role', 'region');
+      box.setAttribute('aria-label', box.dataset.scrollLabel);
+      box.tabIndex = 0;
+    } else {
+      box.removeAttribute('role');
+      box.removeAttribute('aria-label');
+      box.removeAttribute('tabindex');
+    }
+  }
+  var tableSizes = window.ResizeObserver ? new ResizeObserver(function (entries) {
+    entries.forEach(function (entry) { updateTableScroll(entry.target.closest('[data-scroll-label]')); });
+  }) : null;
+  function watchTableScroll() {
+    if (tableSizes) tableSizes.disconnect();
+    document.querySelectorAll('[data-scroll-label]').forEach(function (box) {
+      updateTableScroll(box);
+      if (tableSizes) { tableSizes.observe(box); tableSizes.observe(box.firstElementChild); }
+    });
+  }
+  if (!tableSizes) window.addEventListener('resize', watchTableScroll);
+
+  function render(keepScroll, routeChanged) {
+    var y = window.scrollY, app = $('#app'), focused = document.activeElement;
+    var subnavFocus = focused && focused.matches('.subnav .subtab') ? focused.id : '';
+    var contentFocus = routeChanged && app.contains(focused);
     var view;
     try { view = VIEWS[ui.tab](); }
     catch (err) { // uma tela com defeito não pode deixar o site em branco
@@ -321,11 +397,14 @@
     }
     var grp = groupOf(ui.tab);
     if (grp[2].length > 1) view.prepend(h('nav', { class: 'subnav', 'aria-label': grp[1] }, grp[2].map(function (t) {
-      return h('a', { href: '#' + t, class: 'subtab', 'aria-current': ui.tab === t ? 'page' : null }, SUBNAV[t]);
+      return h('a', { href: '#' + t, id: 'subnav-' + t, class: 'subtab', 'aria-current': ui.tab === t ? 'page' : null }, SUBNAV[t]);
     })));
-    $('#app').replaceChildren(view);
+    app.replaceChildren(view);
+    watchTableScroll();
     renderNav(); renderXp(); betaTag(); renderAparencia();
     if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
+    var nextFocus = subnavFocus && document.getElementById(subnavFocus);
+    if (nextFocus || contentFocus) (nextFocus || app).focus({ preventScroll: true });
     if (ui.scrollTo) { var tg = document.getElementById(ui.scrollTo); ui.scrollTo = null; if (tg) tg.scrollIntoView({ block: 'start' }); }
   }
 
@@ -610,12 +689,9 @@
       })));
     page.append(h('p', { class: 'muted lvinfo' }, LVINFO[ui.tl]));
     if (ui.tl === 4) page.append(groupCta('h2'));
-    page.append(h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Ferramentas de treino de ' + LVNAME[ui.tl] },
-      LVTOOLS[ui.tl].map(function (k) {
-        return h('button', { type: 'button', role: 'tab', class: 'seg-btn' + (ui.sub === k ? ' on' : ''), 'aria-selected': String(ui.sub === k), onClick: function () { ui.sub = k; render(true); } }, SUBNAME[k]);
-      })));
     var tool = { subnet: toolSubnet, calc: toolCalc, vlsm: toolVlsm, ipv6: toolIpv6, quiz: toolQuiz, tickets: toolTickets }[ui.sub] || toolSubnet;
-    page.append(tool());
+    var options = LVTOOLS[ui.tl].map(function (k) { return [k, SUBNAME[k]]; });
+    page.append.apply(page, pageTabs('treinar', 'Ferramentas de treino de ' + LVNAME[ui.tl], options, ui.sub, function (k) { ui.sub = k; }, tool()));
     return page;
   }
 
@@ -1273,7 +1349,7 @@
     var incs = incidentes(), noc = S.noc || {};
     var labsFeitos = LABS.filter(function (x) { return S.labs[x.id]; }).length, tkFeitos = TICKETS.filter(function (t) { return S.tickets[t.id]; }).length;
     page.append(h('section', { class: 'card', 'aria-labelledby': 'pg-ativ' }, h('h2', { id: 'pg-ativ', class: 'h-sm' }, 'Por atividade'),
-      h('div', { class: 'table-wrap' }, h('table', { class: 'pg-table' },
+      h('div', { class: 'table-wrap', 'data-scroll-label': 'Tabela de progresso por atividade' }, h('table', { class: 'pg-table' },
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Atividade'), h('th', { scope: 'col' }, 'Feito'), h('th', { scope: 'col' }, 'O que conta'))),
         h('tbody', null,
           lv.map(function (x) { return h('tr', null, h('th', { scope: 'row' }, 'Quiz · ' + x[0]), h('td', null, x[1] + ' de ' + x[2]), h('td', null, 'perguntas com a última resposta certa')); }),
@@ -1386,16 +1462,14 @@
     if (!tools.some(function (t) { return t[0] === ui.ftool; })) ui.ftool = 'calc';
     var page = h('div', { class: 'page' }, h('h1', { class: 'page-title' }, 'Ferramentas'),
       h('p', { class: 'lead small' }, 'Calculadoras que rodam no seu navegador. Comandos de referência e o analisador de capturas estão nas abas acima.'));
-    page.append(h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Calculadoras' }, tools.map(function (t) {
-      return h('button', { type: 'button', role: 'tab', class: 'seg-btn' + (ui.ftool === t[0] ? ' on' : ''), 'aria-selected': String(ui.ftool === t[0]), onClick: function () { ui.ftool = t[0]; render(true); } }, t[1]);
-    })));
-    page.append(tools.filter(function (t) { return t[0] === ui.ftool; })[0][2]());
+    var current = tools.find(function (t) { return t[0] === ui.ftool; });
+    page.append.apply(page, pageTabs('calc', 'Calculadoras', tools, ui.ftool, function (k) { ui.ftool = k; }, current[2]()));
     return page;
   }
 
   function viewCtx() {
     return { h: h, btn: btn, copyBtn: copyBtn, copy: doCopy, codeBlock: codeBlock, pct: pct, go: go, award: award, toast: toast, confetti: confetti, sfx: sfx, save: save,
-      state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, AUTHOR: AUTHOR, VERSAO: VERSAO };
+      state: function () { return S; }, sync: syncStations, ui: ui, rerender: function (k) { render(k === undefined ? true : k); }, pageTabs: pageTabs, AUTHOR: AUTHOR, VERSAO: VERSAO };
   }
   function extView(name) { return function () { var v = window.RR_VIEWS && window.RR_VIEWS[name]; return v ? v(viewCtx()) : h('div', { class: 'page' }, h('p', null, 'Esta seção não carregou. Recarregue a página.')); }; }
   var VIEWS = { inicio: viewInicio, trilha: viewTrilha, treinar: viewTreinar, labs: viewLabs, noc: extView('noc'), recursos: extView('recursos'), ferramentas: viewFerramentas,

@@ -271,13 +271,8 @@
   }
 
   window.RR_VIEWS.metodo = function (ctx) {
-    var h = ctx.h;
     var METODOS = [['bundinha', 'Bundinha na Cadeira'], ['fixacao', 'Fixação Ativa com IA']];
-    var abas = h('div', { class: 'seg metodo-abas', role: 'tablist', 'aria-label': 'Métodos de estudo' }, METODOS.map(function (m) {
-      return h('button', { type: 'button', role: 'tab', id: 'metodo-aba-' + m[0], class: 'seg-btn' + (ABA === m[0] ? ' on' : ''), 'aria-selected': String(ABA === m[0]), 'aria-controls': 'metodo-painel',
-        onClick: function () { if (ABA !== m[0]) { ABA = m[0]; ctx.rerender(true); } } }, m[1]);
-    }));
-    return h('div', { class: 'page' }, abas,
-      h('div', { role: 'tabpanel', id: 'metodo-painel', 'aria-labelledby': 'metodo-aba-' + ABA }, ABA === 'fixacao' ? fixacao(ctx) : bundinha(ctx)));
+    return ctx.h('div', { class: 'page' }, ctx.pageTabs('metodo', 'Métodos de estudo', METODOS, ABA,
+      function (k) { ABA = k; }, ABA === 'fixacao' ? fixacao(ctx) : bundinha(ctx), 'metodo-abas'));
   };
 })();
