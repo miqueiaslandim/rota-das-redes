@@ -35,13 +35,16 @@
   var TRLEVELS = { 1: [1, 2], 2: [2, 3] };
   var AUTHOR = window.AUTHOR || { name: 'Miqueias Landim', url: 'https://www.linkedin.com/in/miqueias-landim-507817291' };
   /* versão do site: aparece em Sobre e nos relatos de erro, para saber qual versão a pessoa usava */
-  var VERSAO = '0.5.0-rc.2';
-  /* canal: versão de teste (0.5.0-rc.1, 0.6.0-beta.2...) mostra o selo discreto "beta" no topo e a seção "Versão beta" em Sobre.
-     Ao promover para versão final (ex.: 0.5.0), selo e seção somem sozinhos: não há outra chave para lembrar */
-  var CANAL = /-(rc|beta)\b/.test(VERSAO) ? 'beta' : 'oficial';
+  /* 0.6: versão, canal, formulário e repositório vêm de js/config.js, gerado por ambiente no empacotamento.
+     O código não decide nada pelo endereço da página. Sem config (cópia antiga), vale o comportamento anterior. */
+  var CFG = window.RR_CONFIG || {};
+  var VERSAO_PADRAO = '0.6.0-rc.1';
+  var VERSAO = typeof CFG.versao === 'string' && /^\d+\.\d+\.\d+(-[a-z0-9.]+)?$/.test(CFG.versao) ? CFG.versao : VERSAO_PADRAO;
+  /* canal: "beta" mostra o selo discreto no topo e a seção "Versão beta" em Sobre; a produção não */
+  var CANAL = typeof CFG.beta === 'boolean' ? (CFG.beta ? 'beta' : 'oficial') : (/-(rc|beta)\b/.test(VERSAO) ? 'beta' : 'oficial');
   /* formulário oficial de opinião da beta (Google Forms, 8 perguntas). Vazio: o botão não aparece (nenhum link quebrado) */
-  var FORMULARIO_BETA = 'https://docs.google.com/forms/d/e/1FAIpQLSeo8rkZP3-FXoLO3NzOweFTBU8hu70VC8luq4tu-McniWsbXw/viewform';
-  var REPO = 'https://github.com/miqueiaslandim/rota-das-redes';
+  var FORMULARIO_BETA = typeof CFG.formulario === 'string' && /^https:\/\/[^\s'"<>]+$/.test(CFG.formulario) ? CFG.formulario : '';
+  var REPO = typeof CFG.repositorio === 'string' && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(CFG.repositorio) ? CFG.repositorio : 'https://github.com/miqueiaslandim/rota-das-redes';
   var LINES = window.LINES, RES = window.RES, QUIZ = window.QUIZ, TICKETS = window.TICKETS, LABS = window.LABS, CMDS = window.CMDS;
 
   /* ---------- utilidades ---------- */
@@ -1235,7 +1238,7 @@
         h('li', null, 'A Linha 4 é orientação geral de estudo. O blueprint oficial do laboratório CCIE é a fonte de verdade e muda com o tempo.')),
       h('h2', null, 'Encontrou um erro?'),
       h('p', null, 'Redes é uma área em que um detalhe errado vira incidente. Se achar uma imprecisão em pergunta, laboratório ou comando, avise pelo canal onde você encontrou este projeto ou abra uma ', h('a', { href: 'https://github.com/miqueiaslandim/rota-das-redes/issues', target: '_blank', rel: 'noopener noreferrer' }, 'issue no GitHub'), '. Na Central de Operações, o botão "Reportar problema" monta o texto com o contexto do chamado para você revisar; nada é enviado automaticamente. Correções são bem-vindas e entram na próxima revisão.'),
-      h('p', { class: 'muted', id: 'versao' }, 'Versão do site: ' + VERSAO + (CANAL === 'beta' ? ' (beta)' : '') + '. Última revisão do conteúdo: 01/12/2026.')));
+      h('p', { class: 'muted', id: 'versao' }, 'Versão do site: ' + VERSAO + (CANAL === 'beta' ? ' (beta)' : '') + '. Última revisão do conteúdo: 02/12/2026.')));
   }
 
   function resetProgressBtn() {

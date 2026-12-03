@@ -35,6 +35,8 @@
     var out = []; Object.keys(snapB).forEach(function (dev) { diffObj(dev, snapA[dev], snapB[dev], [], out); }); return out;
   }
   function setPath(obj, path, v) {
+    /* defesa em profundidade: os caminhos vêm de diferenças de configuração, mas nunca tocam no protótipo */
+    if (!Array.isArray(path) || !path.length || path.some(function (k) { return k === '__proto__' || k === 'constructor' || k === 'prototype'; })) return;
     var o = obj; for (var i = 0; i < path.length - 1; i++) { if (!isObj(o[path[i]])) o[path[i]] = {}; o = o[path[i]]; }
     if (v === null && isObj(o) && !(path[path.length - 1] in { ipMtu: 1, ip: 1, desc: 1, cost: 1, hello: 1, dead: 1, prio: 1, net: 1, pid: 1, area: 1, rid: 1, defaultGw: 1, ospf: 1, bgp: 1, mode: 1 })) delete o[path[path.length - 1]];
     else o[path[path.length - 1]] = S.clone(v);

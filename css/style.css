@@ -771,3 +771,4 @@ a.prog-line { color: inherit; text-decoration: none; }
 .pv-dl dt { font-weight: 700; }
 .pv-dl dd { margin: 0; }
 @media (max-width: 560px) { .pv-dl { grid-template-columns: 1fr; } .pv-dl dd { margin-bottom: 6px; } }
+.noscript { padding: 24px; }

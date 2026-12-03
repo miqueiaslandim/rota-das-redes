@@ -24,7 +24,15 @@ def launch(p):
         kw["executable_path"] = path
     if BROWSER == "chromium":
         kw["args"] = ["--no-sandbox"]
-    return getattr(p, BROWSER).launch(**kw)
+    b = getattr(p, BROWSER).launch(**kw)
+    # Os testes injetam o axe-core como script em linha. No pacote servido com a CSP estrita (script-src 'self'),
+    # isso seria bloqueado; por isso os contextos ignoram a CSP por padrão. O csp_test.py pede bypass_csp=False
+    # e é ele que verifica a CSP de verdade.
+    nc, np_ = b.new_context, b.new_page
+    def new_context(**k): k.setdefault("bypass_csp", True); return nc(**k)
+    def new_page(**k): k.setdefault("bypass_csp", True); return np_(**k)
+    b.new_context, b.new_page = new_context, new_page
+    return b
 
 
 def shot(name):

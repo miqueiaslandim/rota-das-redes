@@ -23,8 +23,9 @@ def ok(name, cond, extra=""):
 
 import re, pathlib
 APP = (_rr.ROOT / "js" / "app.js").read_text(encoding="utf-8")
-VERSAO = re.search(r"var VERSAO = '([^']+)'", APP).group(1)
-FORM = re.search(r"var FORMULARIO_BETA = '([^']*)'", APP).group(1)
+# 0.6: a versão vem de js/config.js (gerado por ambiente no empacotamento)
+VERSAO = re.search(r"versao: '([^']+)'", (_rr.ROOT / "js" / "config.js").read_text(encoding="utf-8")).group(1)
+FORM = re.search(r"formulario: '([^']*)'", (_rr.ROOT / "js" / "config.js").read_text(encoding="utf-8")).group(1)
 if not re.search(r"-(rc|beta)\b", VERSAO):
     # versão final: o selo e a seção beta não podem aparecer
     with sync_playwright() as p:

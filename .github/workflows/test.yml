@@ -55,6 +55,12 @@ jobs:
         run: nohup python -m http.server 8000 >/dev/null 2>&1 &
       - name: Testes de interface
         run: python tests/run-ui.py
+      - name: Pacote beta servido com os cabeçalhos (CSP, noindex) e testes sobre ele
+        run: |
+          node tools/empacotar.js beta --url https://rota-das-redes-beta.pages.dev
+          nohup python tools/servir-pacote.py dist/rota-das-redes-beta-$(node -p "require('./package.json').version") 8790 >/dev/null 2>&1 &
+          sleep 1
+          for f in csp_ ui_test noc_test conquistas; do RR_URL=http://127.0.0.1:8790/ python tests/run-ui.py "$f" || exit 1; done
       - name: Capturas de tela (se falhar)
         if: failure()
         uses: actions/upload-artifact@v4

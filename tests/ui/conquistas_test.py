@@ -76,7 +76,9 @@ with sync_playwright() as p:
     dl.save_as(str(_rr.shot("rdr-nf-selo.png")))
     pg.click("text=Ver o texto"); share = pg.inner_text("section:has(#rdr-gerar) details p")
     ok("texto de compartilhamento sem nome e com o aviso", NOME not in share and "sem verificação independente" in share and "não é certificação" in share)
-    ok("sem URL pública quando a configuração não tem endereço", "http" not in share)
+    url_pub = pg.evaluate("window.RR_CONFIG.urlPublica")
+    if url_pub: ok("com endereço público configurado, o texto cita a página de critérios", share.endswith(url_pub + "/#conquistas/rdr-nf"), share[-80:])
+    else: ok("sem URL pública quando a configuração não tem endereço", "http" not in share)
     pg.click("button:has-text('Copiar texto para compartilhar')"); pg.wait_for_timeout(200)
     # ---------- privacidade do nome ----------
     storage = pg.evaluate("JSON.stringify(Object.assign({}, localStorage)) + JSON.stringify(Object.assign({}, sessionStorage))")
