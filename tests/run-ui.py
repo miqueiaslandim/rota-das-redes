@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Executa os testes de interface (Playwright). Uso: python3 tests/run-ui.py [filtro]
 Variaveis: RR_URL, RR_BROWSER (chromium|firefox|webkit), RR_CHROME_PATH. Ver tests/ui/_rr.py."""
-import subprocess, sys, pathlib, re, time
+import os, subprocess, sys, pathlib, re, time
 d = pathlib.Path(__file__).parent / "ui"
 filtro = sys.argv[1] if len(sys.argv) > 1 else ""
 arqs = sorted(p for p in d.glob("*_test.py") if filtro in p.name)
@@ -20,6 +20,12 @@ for p in arqs:
         if l.startswith("SKIP"): print("  .. " + l)
     if not ok:
         falhas += 1
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            # Os testes usam fixtures sintéticas. Anote o arquivo e as primeiras falhas
+            # para tornar o resultado consultável mesmo quando o download de logs falha.
+            resumo = " | ".join(ruins[:3]) if ruins else "status " + str(r.returncode)
+            resumo = resumo.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print("::error title=" + p.name + "::" + resumo[:800])
         # todas as verificações que falharam (antes só as últimas 30 linhas apareciam, e a falha ficava fora delas)
         if ruins: print("\n".join("  >> " + l for l in ruins))
         print("\n".join(out.splitlines()[-30:]))

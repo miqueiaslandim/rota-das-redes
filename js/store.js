@@ -460,9 +460,10 @@
       }
       if (!L.persisted && L.reason === 'quota') return 'O armazenamento do navegador está cheio. O progresso novo ainda não foi salvo. Libere espaço ou baixe uma cópia do progresso.';
       if (!L.persisted) return 'Não consegui salvar agora. Vou tentar de novo na próxima ação. Baixe uma cópia do progresso se isso continuar.';
-      if (L.mirrorFailed) return 'O progresso atual foi salvo. A cópia para versões antigas não foi atualizada. Baixe o progresso antes de voltar para uma versão anterior.';
-      if (L.reason === 'corrupt-backed-up') return 'Os dados de progresso estavam ilegíveis. Guardei uma cópia do original e recomecei com o que deu para recuperar. A cópia está em Sobre, em Meu progresso.';
-      if (L.reason === 'sanitized') return 'Alguns itens do progresso estavam inválidos e foram corrigidos. Guardei uma cópia do original em Sobre, em Meu progresso.';
+      var mirrorWarning = L.mirrorFailed ? ' A cópia para versões antigas não foi atualizada. Baixe o progresso antes de voltar para uma versão anterior.' : '';
+      if (L.reason === 'corrupt-backed-up') return 'Os dados de progresso estavam ilegíveis. Guardei uma cópia do original e recomecei com o que deu para recuperar. A cópia está em Meu progresso.' + mirrorWarning;
+      if (L.reason === 'sanitized') return 'Alguns itens do progresso estavam inválidos e foram corrigidos. Guardei uma cópia do original em Meu progresso.' + mirrorWarning;
+      if (L.mirrorFailed) return 'O progresso atual foi salvo.' + mirrorWarning;
       if (L.reason === 'changed-elsewhere') return 'O progresso foi alterado em outra aba. Esta página foi atualizada com ele.';
       return '';
     }

@@ -69,3 +69,15 @@ Game.creditXp(upgraded.gm, 5, 'noc:inc-ospf-filial:v2:t55', 'a');
 assert.equal(upgraded.gm.xp, 345);
 assert.equal(Store.mergeInto(old, upgraded).gm.xp, 345, 'o degrau existente recebe apenas a diferença');
 console.log('16 verificações de persistência, restauração, limpeza, XP e compatibilidade');
+
+const damaged = new Storage();
+damaged.setItem(Store.KEY_V1, '{ "labs": ');
+const recovery = open(damaged);
+recovery.state.labs.lab1 = true;
+const status = recovery.store.save(recovery.state);
+assert.equal(status.persisted, true);
+assert.equal(status.mirrorFailed, true);
+assert.match(status.message, /ilegíveis/);
+assert.match(status.message, /cópia para versões antigas não foi atualizada/);
+assert.equal(damaged.getItem(Store.KEY_V1), '{ "labs": ');
+console.log('5 verificações · aviso de recuperação e estado do espelho');
