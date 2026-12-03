@@ -79,7 +79,10 @@ fs.writeFileSync(path.join(OUT, 'index.html'), html);
 
 /* 3. cabeçalhos (Cloudflare Pages / Netlify). Sem HSTS aqui: só depois de validar o HTTPS de todos os nomes do domínio. */
 const CSP = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data: blob:", "font-src 'self'", "connect-src 'none'",
-  "manifest-src 'self'", "worker-src 'none'", "frame-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", 'upgrade-insecure-requests'].join('; ');
+  "manifest-src 'self'", "worker-src 'none'", "frame-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join('; ');
+/* sem upgrade-insecure-requests: todos os recursos são do próprio site e relativos, então a diretiva não acrescenta
+   proteção; e o WebKit a aplica também a http://127.0.0.1, o que impedia testar o pacote localmente (CI, WebKit).
+   O HTTPS fica com o "Always Use HTTPS" do Cloudflare e, depois de validado, o HSTS. */
 const H = ['/*', '  Content-Security-Policy: ' + CSP, '  X-Content-Type-Options: nosniff', '  Referrer-Policy: no-referrer', '  X-Frame-Options: DENY',
   '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), browsing-topics=()',
   '  Cross-Origin-Opener-Policy: same-origin', '  Cross-Origin-Resource-Policy: same-origin'].concat(beta ? ['  X-Robots-Tag: noindex'] : []);
