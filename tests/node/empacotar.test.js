@@ -5,6 +5,9 @@ let n = 0, f = 0; const t = (name, fn) => { try { fn(); n++; console.log('PASS',
 const VER = require(path.join(ROOT, 'package.json')).version;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-pacote-'));
 const run = (dir, ...a) => cp.execFileSync('node', [TOOL, ...a], { cwd: ROOT, env: Object.assign({}, process.env, { RR_DIST: dir }), stdio: 'pipe' }).toString();
+const runComUmask = (dir, modo) => cp.execFileSync('bash',
+  ['-c', 'umask "$1"; shift; exec "$@"', 'rr-pacote', modo, 'node', TOOL, 'beta', '--url', 'https://rota-das-redes-beta.pages.dev'],
+  { cwd: ROOT, env: Object.assign({}, process.env, { RR_DIST: dir }), stdio: 'pipe' });
 const ler = (dir, amb, f) => fs.readFileSync(path.join(dir, 'rota-das-redes-' + amb + '-' + VER, f), 'utf8');
 const sha = p => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const A = path.join(tmp, 'a'), B = path.join(tmp, 'b');
@@ -25,6 +28,7 @@ t('produção com endereço: canonical, og:url, sitemap e Canonical do security.
   const h = ler(B, 'producao', 'index.html'); assert.ok(h.includes('<link rel="canonical" href="https://exemplo.invalid/">') && h.includes('og:url'));
   assert.ok(ler(B, 'producao', 'sitemap.xml').includes('<loc>https://exemplo.invalid/</loc>')); assert.ok(/Sitemap: https:\/\/exemplo\.invalid\/sitemap\.xml/.test(ler(B, 'producao', 'robots.txt')));
   assert.ok(/Canonical: https:\/\/exemplo\.invalid\/\.well-known\/security\.txt/.test(ler(B, 'producao', '.well-known/security.txt')));
+  assert.ok(/^Policy: https:\/\/exemplo\.invalid\/SECURITY\.md$/m.test(ler(B, 'producao', '.well-known/security.txt')));
 });
 t('cabeçalhos de segurança iguais nos dois ambientes; CSP estrita; sem HSTS', () => {
   ['beta', 'producao'].forEach(a => { const h = ler(A, a, '_headers');
@@ -35,13 +39,41 @@ t('security.txt com Contact, Policy, Expires futuro e no máximo um ano à frent
   assert.ok(/^Contact: https:\/\//m.test(s) && /^Policy: https:\/\//m.test(s)); assert.ok(e > new Date('2026-12-02') && e - new Date('2026-12-02') <= 366 * 864e5);
 });
 t('só o site vai no pacote (sem testes, docs, ferramentas, node_modules, .git)', () => {
-  const lista = cp.execSync('unzip -Z1 "' + path.join(A, 'rota-das-redes-beta-' + VER + '.zip') + '"').toString().trim().split('\n');
-  assert.ok(lista.includes('index.html') && lista.includes('js/app.js') && lista.includes('fonts/OFL-Archivo.txt'));
-  lista.forEach(x => assert.ok(/^(index\.html|_headers|\.well-known\/security\.txt|(css|js|fonts)\/[^/]+)$/.test(x), x));
+  for (const ambiente of ['beta', 'producao']) {
+    const nome = 'rota-das-redes-' + ambiente + '-' + VER;
+    const zip = path.join(A, nome + '.zip');
+    const lista = cp.execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split('\n');
+    for (const recurso of ['index.html', 'js/app.js', 'LICENSE', 'SECURITY.md', 'fonts/OFL-Archivo.txt', 'fonts/OFL-IBM-Plex-Mono.txt']) {
+      assert.ok(lista.includes(recurso), ambiente + ': ' + recurso);
+    }
+    lista.forEach(x => assert.ok(/^(index\.html|LICENSE|SECURITY\.md|\.nojekyll|_headers|robots\.txt|\.well-known\/security\.txt|(css|js|fonts)\/[^/]+)$/.test(x), x));
+    for (const licenca of ['LICENSE', 'fonts/OFL-Archivo.txt', 'fonts/OFL-IBM-Plex-Mono.txt']) {
+      assert.deepStrictEqual(cp.execFileSync('unzip', ['-p', zip, licenca]), fs.readFileSync(path.join(ROOT, licenca)));
+    }
+  }
 });
 t('mesmo código, mesma configuração: o .zip é idêntico (reprodutível)', () => {
   const C = path.join(tmp, 'c'); run(C, 'beta', '--url', 'https://rota-das-redes-beta.pages.dev');
   assert.strictEqual(sha(path.join(C, 'rota-das-redes-beta-' + VER + '.zip')), sha(path.join(A, 'rota-das-redes-beta-' + VER + '.zip')));
+});
+t('o .zip é idêntico com umasks diferentes', () => {
+  const permissivo = path.join(tmp, 'umask-022'), privado = path.join(tmp, 'umask-077');
+  runComUmask(permissivo, '022'); runComUmask(privado, '077');
+  const nome = 'rota-das-redes-beta-' + VER;
+  assert.strictEqual(sha(path.join(permissivo, nome + '.zip')), sha(path.join(privado, nome + '.zip')));
+  assert.strictEqual(sha(path.join(permissivo, nome + '.sha256')), sha(path.join(privado, nome + '.sha256')));
+});
+t('site de GitHub Pages inclui fontes referenciadas e os avisos de licença', () => {
+  const site = path.join(tmp, 'github-pages');
+  cp.execFileSync('node', [path.join(ROOT, 'tools/copiar-site.js'), site], { cwd: ROOT, stdio: 'pipe' });
+  const fontes = fs.readFileSync(path.join(site, 'css/fonts.css'), 'utf8');
+  const caminhos = [...fontes.matchAll(/url\(([^)]+)\)/g)].map(m => m[1]);
+  assert.strictEqual(caminhos.length, 6);
+  caminhos.forEach(f => assert.ok(fs.statSync(path.resolve(site, 'css', f)).isFile()));
+  for (const arquivo of ['LICENSE', 'SECURITY.md', '.nojekyll', 'fonts/OFL-Archivo.txt', 'fonts/OFL-IBM-Plex-Mono.txt']) {
+    assert.deepStrictEqual(fs.readFileSync(path.join(site, arquivo)), fs.readFileSync(path.join(ROOT, arquivo)));
+  }
+  for (const diretorio of ['.git', 'tests', 'docs', 'node_modules']) assert.ok(!fs.existsSync(path.join(site, diretorio)));
 });
 t('fora do pacote, o código é o mesmo nos dois ambientes (só js/config.js e index.html mudam)', () => {
   const da = path.join(A, 'rota-das-redes-beta-' + VER), db = path.join(A, 'rota-das-redes-producao-' + VER);

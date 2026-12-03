@@ -15,10 +15,13 @@
      .well-known/security.txt  nos dois (contato e política de segurança)
    Sem --url, nada que dependa do endereço é gerado (canonical, og:url, sitemap, Canonical do security.txt):
    o domínio oficial ainda não está validado e um endereço errado seria pior que nenhum.
-   O .zip é reprodutível: datas fixadas no último commit do site, ordem fixa, sem atributos extras. */
+   O .zip é reprodutível sob a mesma versão do compactador: ordem, datas e permissões normalizadas. */
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
+const { copiarSite, arquivos, diretorios } = require('./copiar-site.js');
 const ROOT = path.join(__dirname, '..');
+const lancamento = [...arquivos, ...diretorios, 'package.json', 'tools/copiar-site.js', 'tools/empacotar.js'];
+const git = (...a) => cp.execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
 const args = process.argv.slice(2), AMB = args[0];
 function opt(n) { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : ''; }
 function falha(m) { console.error('ERRO: ' + m); process.exit(1); }
@@ -37,15 +40,13 @@ const form = opt('formulario') || formPadrao;
 if (form && !/^https:\/\/[^\s'"<>\\]+$/.test(form)) falha('--formulario deve ser um endereço https:// sem aspas nem espaços');
 const beta = AMB === 'beta';
 if (!beta && /-(rc|beta)/.test(VER)) console.warn('AVISO: pacote de produção com versão de teste (' + VER + '). Use só para validação local; não publique como versão oficial.');
-const sujo = cp.execSync('git status --porcelain -- index.html css js fonts', { cwd: ROOT }).toString().trim();
+const sujo = git('status', '--porcelain', '--', ...lancamento);
 if (sujo) console.warn('AVISO: há mudanças não commitadas no site; o pacote não corresponderá a um commit.');
 
 const NOME = 'rota-das-redes-' + (beta ? 'beta' : 'producao') + '-' + VER;
 const DIST = process.env.RR_DIST ? path.resolve(process.env.RR_DIST) : path.join(ROOT, 'dist'), OUT = path.join(DIST, NOME), ZIP = path.join(DIST, NOME + '.zip');
 fs.mkdirSync(DIST, { recursive: true }); fs.rmSync(OUT, { recursive: true, force: true }); fs.rmSync(ZIP, { force: true });
-fs.mkdirSync(OUT, { recursive: true });
-fs.copyFileSync(path.join(ROOT, 'index.html'), path.join(OUT, 'index.html'));
-['css', 'js', 'fonts'].forEach(d => fs.cpSync(path.join(ROOT, d), path.join(OUT, d), { recursive: true }));
+copiarSite(OUT);
 
 /* 1. configuração do ambiente */
 const esc = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -95,11 +96,13 @@ if (!beta) {
 }
 fs.mkdirSync(path.join(OUT, '.well-known'));
 const expira = '2027-12-01T00:00:00.000Z';
+const politica = url ? url + '/SECURITY.md' :
+  'https://github.com/miqueiaslandim/rota-das-redes/blob/' + git('log', '-1', '--format=%H', '--', 'SECURITY.md') + '/SECURITY.md';
 fs.writeFileSync(path.join(OUT, '.well-known', 'security.txt'), [
   '# Rota das Redes: como relatar um problema de segurança (RFC 9116).',
   '# Não envie dados pessoais, capturas reais nem segredos no primeiro contato.',
   'Contact: https://github.com/miqueiaslandim/rota-das-redes/issues/new?title=%5BSeguran%C3%A7a%5D%20pedido%20de%20contato%20privado',
-  'Policy: https://github.com/miqueiaslandim/rota-das-redes/blob/main/SECURITY.md',
+  'Policy: ' + politica,
   'Preferred-Languages: pt, en',
   'Expires: ' + expira].concat(url ? ['Canonical: ' + url + '/.well-known/security.txt'] : []).join('\n') + '\n');
 
@@ -107,13 +110,19 @@ fs.writeFileSync(path.join(OUT, '.well-known', 'security.txt'), [
 const lista = [];
 (function walk(d) { fs.readdirSync(d).sort().forEach(n => { const p = path.join(d, n); if (fs.statSync(p).isDirectory()) walk(p); else lista.push(path.relative(OUT, p).split(path.sep).join('/')); }); })(OUT);
 lista.sort();
-const data = cp.execSync('git log -1 --format=%cI -- index.html css js fonts', { cwd: ROOT }).toString().trim();
-cp.execSync('find . -exec touch -h -d "' + data + '" {} +', { cwd: OUT });
-cp.execSync('TZ=UTC zip -X -D -q "' + ZIP + '" -@', { cwd: OUT, input: lista.join('\n') + '\n' });
+const data = new Date(git('log', '-1', '--format=%cI', '--', ...lancamento));
+for (const rel of lista) {
+  const arquivo = path.join(OUT, rel);
+  fs.chmodSync(arquivo, 0o644);
+  fs.utimesSync(arquivo, data, data);
+}
+cp.execFileSync('zip', ['-X', '-D', '-q', ZIP, '-@'], {
+  cwd: OUT, input: lista.join('\n') + '\n', env: { ...process.env, TZ: 'UTC' }
+});
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 fs.writeFileSync(path.join(DIST, NOME + '.sha256'), lista.map(f => sha(path.join(OUT, f)) + '  ./' + f).join('\n') + '\n');
 console.log('Ambiente: ' + (beta ? 'beta' : 'produção') + ' · versão ' + VER + ' · endereço público: ' + (url || '(nenhum)'));
 console.log('Pacote:   dist/' + NOME + '.zip (' + lista.length + ' arquivos, ' + Math.round(fs.statSync(ZIP).size / 1024) + ' KiB)');
 console.log('SHA-256:  ' + sha(ZIP));
-console.log('Commit:   ' + cp.execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim() + ' (último commit do site: ' + cp.execSync('git log -1 --format=%h -- index.html css js fonts', { cwd: ROOT }).toString().trim() + ')');
+console.log('Commit:   ' + git('rev-parse', '--short', 'HEAD') + ' (última alteração de empacotamento ou conteúdo: ' + git('log', '-1', '--format=%h', '--', ...lancamento) + ')');
 if (!url) console.log('Sem --url: canonical, og:url' + (beta ? '' : ', sitemap') + ' e Canonical do security.txt não foram gerados.');
