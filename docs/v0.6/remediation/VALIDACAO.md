@@ -1,6 +1,6 @@
 # Validação da remediação 0.6.0-rc.2
 
-Árvore de código e empacotamento exercitada em `dc5c743d57265f13fcdaf5acb890d646424b1309`. Comparação de origem com `a1370d17f0771e5f1fc7f457979a81f4371de4ba`. Autoteste e revisão técnica do implementador.
+Árvore de código e empacotamento exercitada em `b131bb4feb228fa0e18fb0d2b214dcf764829a81`. Comparação de origem com `a1370d17f0771e5f1fc7f457979a81f4371de4ba`. Autoteste e revisão técnica do implementador.
 
 | Achado | Estado observado na origem | Reteste |
 | --- | --- | --- |
@@ -34,11 +34,11 @@ Em outro terminal, com Playwright e navegador instalados, exercite `RR_URL=http:
 
 | Perfil | Arquivos | SHA-256 |
 | --- | ---: | --- |
-| Beta | 47 | `77d21960f8a23d271d234c144b3a60aad862085ba3fafb906fe71f0e25f2f5b0` |
-| Produção simulada, sem URL institucional | 48 | `2ca8670688c38ff5a252534f258623c0c2cefb9bc0ba37accc35d46eda076a7d` |
+| Beta | 47 | `6a4bee1185e3de416137e815d64cf3a2eda6af4226aadfab783079c9edc991c5` |
+| Produção simulada, sem URL institucional | 48 | `d3614edc343ac659dd050e64d88e77a853cba02b3f85c171f2a821c8130eba39` |
 
 Os manifestos e a integridade dos ZIPs passaram, sem arquivos de desenvolvimento no inventário. Verificação direcionada não encontrou assinaturas de chaves privadas e alguns padrões comuns de tokens. Teste sintético de rollback confirmou leitura dos dados comuns em origem separada com 0.5.0-rc.2 e recuperação do ledger a partir do backup moderno. Preservar ambos os backups.
 
 Na primeira rodada de integração, o aviso de recuperação de dados ilegíveis era substituído pelo aviso de falha do espelho v1. O commit `6ce0b34` preserva ambos os avisos e acrescenta cinco verificações. A suíte do GitHub também passou a anotar o nome do arquivo e as primeiras falhas de UI.
 
-O [CI de `dc5c743`, fonte dos arquivos distribuídos](https://github.com/miqueiaslandim/rota-das-redes/actions/runs/47185515607) é separado das verificações locais. As correções foram verificadas localmente no Chromium. Produção real, DNS, painel de hospedagem, aparelhos reais, leitores de tela e conformidade WCAG integral requerem evidências próprias. A triagem e os testes locais são defensivos. O recorte adicional de persistência em Chromium passou 70 verificações, e o de navegação passou 195. O npm audit retornou zero alertas para o lockfile consultado.
+O [CI de `b131bb4`, fonte dos arquivos distribuídos](https://github.com/miqueiaslandim/rota-das-redes/actions/runs/47187257018) é separado das verificações locais. As correções foram verificadas localmente no Chromium. Produção real, DNS, painel de hospedagem, aparelhos reais, leitores de tela e conformidade WCAG integral requerem evidências próprias. A triagem e os testes locais são defensivos. O recorte adicional de persistência em Chromium passou 70 verificações no marco anterior, e o de navegação passou 195. O npm audit retornou zero alertas para o lockfile consultado.
