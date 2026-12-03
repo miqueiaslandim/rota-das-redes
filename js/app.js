@@ -534,6 +534,7 @@
     var head = h('button', { type: 'button', class: 'st-head', id: 'sh-' + st.id, 'aria-expanded': String(open), 'aria-controls': 'p-' + st.id, onClick: function () { ui.open = open ? null : st.id; render(true); var e = document.getElementById('sh-' + st.id); if (e) e.focus(); } },
       h('span', { class: 'st-title' }, st.title), h('span', { class: 'st-blurb' }, st.blurb),
       h('span', { class: 'st-meta' }, pr.pct + '% · ' + (pr.done ? 'dominada' : 'em andamento') + ' · ~' + st.hours + ' h (estimativa)'),
+      pr.masteryRecorded && !pr.done ? h('span', { class: 'st-meta' }, 'Domínio registrado anteriormente') : null,
       h('span', { class: 'st-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + pr.pct + '%' })));
     return h('article', { class: 'station' }, h('div', { class: 'rail' }, dot), h('div', { class: 'st-body' }, head, open ? stationPanel(st, pr) : null));
   }
@@ -561,6 +562,9 @@
   function stationPanel(st, pr) {
     var pg = h('div', { class: 'sprog' },
       h('div', { class: 'sprog-top' }, h('b', null, 'Seu progresso: ' + pr.pct + '%'), h('span', { class: 'muted' }, pr.done ? 'Estação dominada (80% ou mais).' : 'Chega a 80% e a estação conta como dominada.')),
+      pr.priorPct !== null && pr.priorPct !== pr.pct
+        ? h('p', { class: 'muted small' }, 'Com as atividades registradas e a meta de quiz da beta 0.5.0-rc.2: ' + pr.priorPct + '%. As perguntas novas contam na meta atual.')
+        : null,
       h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Progresso da estação', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pr.pct) }, h('i', { style: 'width:' + pr.pct + '%' })),
       h('ul', { class: 'parts' }, pr.parts.map(function (p) {
         return h('li', { class: p.got >= p.need ? 'full' : '' }, h('span', { class: 'pn' }, p.label), h('span', { class: 'pv' }, p.got + '/' + p.need + ' ' + p.unit), p.got >= p.need ? null : h('span', { class: 'ph muted' }, PART_HINT[p.k]));
@@ -1258,7 +1262,10 @@
     page.append(h('section', { class: 'card', 'aria-labelledby': 'pg-trilhas' }, h('h2', { id: 'pg-trilhas', class: 'h-sm' }, 'Trilhas'),
       h('div', { class: 'pg-lines' }, TRACKS.map(function (t) {
         var l = LINES.filter(function (x) { return x.id === t.line; })[0], lp = Progress.line(S, l, QUIZ);
-        var row = h('a', { class: 'prog-line', href: '#trilha/' + t.slug }, h('span', null, t.nome), h('span', { class: 'n' }, lp.pct + '% · ' + lp.done + '/' + lp.total), h('div', { class: 'bar' }, h('i', { style: 'width:' + lp.pct + '%' })));
+        var row = h('a', { class: 'prog-line', href: '#trilha/' + t.slug }, h('span', null, t.nome),
+          h('span', { class: 'n' }, lp.pct + '% · ' + lp.done + '/' + lp.total), h('div', { class: 'bar' }, h('i', { style: 'width:' + lp.pct + '%' })),
+          lp.masteredEarlier ? h('span', { class: 'muted small' },
+            lp.masteredEarlier === 1 ? '1 estação com domínio registrado anteriormente' : lp.masteredEarlier + ' estações com domínio registrado anteriormente') : null);
         row.style.setProperty('--c', l.color); return row;
       }))));
     /* por atividade: o que foi feito e o que conta, sem inventar métricas */
