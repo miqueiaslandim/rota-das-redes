@@ -2,7 +2,7 @@ name: Testes
 
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main, "claude/**", codex/v0.6-remediation]
   pull_request:
 
 permissions:
@@ -17,16 +17,18 @@ jobs:
     name: Node (dados, logica, PCAP)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: Instalar scapy (so para gerar a captura grande)
-        run: pip install scapy
-      - run: npm ci
+        run: pip install scapy==2.6.1
+      - run: npm ci --ignore-scripts
       - run: npm run test:node
 
   ui:
@@ -40,15 +42,17 @@ jobs:
       RR_BROWSER: ${{ matrix.browser }}
       RR_URL: http://127.0.0.1:8000/index.html
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
-      - run: npm ci
-      - run: pip install playwright scapy
+      - run: npm ci --ignore-scripts
+      - run: pip install playwright==1.62.0 scapy==2.6.1
       - run: python -m playwright install --with-deps ${{ matrix.browser }}
       - run: node tests/ensure-fixtures.js
       - name: Servir o site
@@ -58,12 +62,17 @@ jobs:
       - name: Pacote beta servido com os cabeçalhos (CSP, noindex) e testes sobre ele
         run: |
           node tools/empacotar.js beta --url https://rota-das-redes-beta.pages.dev
-          nohup python tools/servir-pacote.py dist/rota-das-redes-beta-$(node -p "require('./package.json').version") 8790 >/dev/null 2>&1 &
+          pacote="dist/rota-das-redes-beta-$(node -p "require('./package.json').version")"
+          extraido="$(mktemp -d)"
+          unzip -q "$pacote.zip" -d "$extraido"
+          manifesto="$(realpath "$pacote.sha256")"
+          (cd "$extraido" && sha256sum -c "$manifesto")
+          nohup python tools/servir-pacote.py "$extraido" 8790 >/dev/null 2>&1 &
           sleep 1
-          for f in csp_ ui_test noc_test conquistas; do RR_URL=http://127.0.0.1:8790/ python tests/run-ui.py "$f" || exit 1; done
+          for f in csp_ ui_test noc_test conquistas; do RR_URL=http://127.0.0.1:8790/ RR_REQUIRE_HEADERS=1 python tests/run-ui.py "$f" || exit 1; done
       - name: Capturas de tela (se falhar)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: screenshots-${{ matrix.browser }}
           path: tests/.out

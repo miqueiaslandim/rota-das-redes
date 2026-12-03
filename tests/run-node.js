@@ -6,6 +6,10 @@ const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, 'node');
 const filtro = process.argv[2];
 const arquivos = fs.readdirSync(dir).filter(f => f.endsWith('.test.js') && (!filtro || f.includes(filtro))).sort();
+if (!arquivos.length) {
+  console.error('Nenhum teste Node encontrado para o filtro: ' + (filtro || '(todos)'));
+  process.exit(1);
+}
 let falhas = 0;
 for (const f of arquivos) {
   const t0 = Date.now();

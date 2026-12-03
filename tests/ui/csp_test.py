@@ -1,12 +1,12 @@
 """Cabeçalhos de segurança e CSP do pacote (0.6).
 Rode contra um pacote servido com os cabeçalhos aplicados:
   python3 tools/servir-pacote.py dist/rota-das-redes-beta-<versão> 8790 &
-  RR_URL=http://127.0.0.1:8790/ python3 tests/ui/csp_test.py
+  RR_URL=http://127.0.0.1:8790/ RR_REQUIRE_HEADERS=1 python3 tests/ui/csp_test.py
 Sem os cabeçalhos (servidor simples do repositório), as verificações de cabeçalho viram SKIP e o teste só
 confirma que a página não gera violações nem pedidos externos.
 Verifica: CSP sem 'unsafe-inline'/'unsafe-eval', nosniff, frame-ancestors, noindex só na beta; nenhuma violação de
 CSP ao usar as telas principais (Central, PCAP, selo, tema, cópia, backup); nenhum pedido a outro domínio."""
-import sys
+import os, sys
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 import _rr
@@ -40,7 +40,15 @@ with sync_playwright() as p:
         r2 = pg.request.get(_rr.URL.rstrip("/") + "/.well-known/security.txt")
         t = r2.text() if r2.ok else ""
         ok("security.txt com Contact, Policy e Expires", r2.ok and "Contact: " in t and "Policy: " in t and "Expires: " in t, r2.status)
+        policy = pg.request.get(_rr.URL.rstrip("/") + "/SECURITY.md")
+        ok("política de segurança acompanha o pacote", policy.ok and "Relatar uma vulnerabilidade" in policy.text(), policy.status)
+        license_response = pg.request.get(_rr.URL.rstrip("/") + "/LICENSE")
+        ok("licença MIT acompanha o pacote", license_response.ok and "MIT License" in license_response.text(), license_response.status)
+        if cfg["urlPublica"]:
+            ok("security.txt aponta para a política no domínio do pacote", "Policy: " + cfg["urlPublica"] + "/SECURITY.md\n" in t)
         ok("_headers não é servido como arquivo", pg.request.get(_rr.URL.rstrip("/") + "/_headers").status == 404)
+    elif os.environ.get("RR_REQUIRE_HEADERS") == "1":
+        ok("CSP obrigatória ao validar pacote", False, hd)
     else:
         print("SKIP cabeçalhos: servidor sem _headers (use tools/servir-pacote.py para testar o pacote)")
     # usar as telas principais

@@ -1,8 +1,12 @@
+const assert = require('node:assert/strict');
 global.window = global;
 const P = require(__dirname + '/../../js/pcap.js'); global.Pcap = P;
 require(__dirname + '/../../js/view-pcap.js');
 const u8 = window.RR_VIEWS.pcapSample();
 const R = P.analyze(u8);
-console.log(R.error || '', R.packets, R.linkName, R.counts);
-R.findings.forEach(f => console.log(f.sev, f.id, '|', f.title));
-console.log(R.tcp.retrans, R.dns);
+assert.ok(!R.error, R.error);
+assert.equal(R.packets, 271);
+assert.equal(R.linkName, 'Ethernet');
+assert.equal(R.tcp.retrans, 9);
+assert.ok(R.findings.some(f => f.id === 'retrans' && f.sev === 'alta'));
+console.log('PASS exemplo de PCAP embutido mantém contagem e diagnóstico esperados');

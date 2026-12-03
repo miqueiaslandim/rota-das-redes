@@ -30,14 +30,14 @@ Evidências de antes/depois ficam em `docs/evidencias/`.
 
 ## Pacote da beta e links
 
-- `node tools/empacotar.js beta|producao [--url https://...]` monta `dist/` com só o site, a configuração do ambiente, `_headers` (CSP e demais cabeçalhos; `noindex` só na beta), `security.txt` e, na produção, `robots.txt`/`sitemap.xml`; o `.zip` é reprodutível (`tests/node/empacotar.test.js`). Para testar como seria servido: `python3 tools/servir-pacote.py dist/<pacote> 8790 &` e `RR_URL=http://127.0.0.1:8790/ python3 tests/run-ui.py`. Os testes que injetam o axe ignoram a CSP; `csp_test.py` não ignora e verifica cabeçalhos, violações e pedidos externos.
+- `node tools/empacotar.js beta|producao [--url https://...]` monta `dist/` com o site, as licenças MIT e OFL, a política de segurança, a configuração do ambiente e os metadados. O ZIP usa ordem, data e modo dos arquivos fixos com a mesma versão do compactador. Para conferir o artefato, extraia o ZIP em diretório novo, rode `sha256sum -c` sobre o manifesto a partir do diretório extraído e sirva com `python3 tools/servir-pacote.py <diretório-extraído> 8790`. Em outro terminal, use `RR_URL=http://127.0.0.1:8790/ RR_REQUIRE_HEADERS=1 python3 tests/run-ui.py csp_`. O teste valida a CSP efetiva. Os testes que injetam axe usam bypass de CSP para a instrumentação.
 - `python3 tools/verificar-links.py --saida links.md` confere todos os links externos (precisa de internet; no GitHub, rode o workflow manual **Links**). Classifica em OK, REDIRECIONA, BLOQUEADO, INSTÁVEL e QUEBRADO; só QUEBRADO falha. Com `--navegador` (Playwright), os bloqueados e quebrados são abertos de novo num Chromium antes do veredito.
 
 ## CI
 
 `.github/workflows/test.yml` roda em todo push para `main` e `claude/**` e em pull requests: Node 22 e a interface em Chromium, Firefox e WebKit, primeiro sobre o repositório e depois sobre o pacote beta servido com os cabeçalhos (CSP). Teste com falha deixa o check vermelho.
 
-`.github/workflows/deploy.yml` só publica se os testes da `main` passaram **e** a variável `PAGES_VIA_ACTIONS` for `true`. Enquanto ela não existir, o workflow não faz nada e o GitHub Pages continua publicando direto da branch como antes.
+`.github/workflows/deploy.yml` prepara o site somente após testes bem-sucedidos de um push à `main` do próprio repositório, com `PAGES_VIA_ACTIONS=true`. A montagem verifica se a ponta atual da `main` corresponde ao SHA testado e usa o mesmo inventário de ativos e licenças dos ZIPs. A etapa de publicação usa o ambiente `github-pages` e recebe apenas o artefato montado, sem checkout ou execução de código do projeto. Enquanto a variável de opt-in estiver ausente, a publicação legada continua conforme as configurações do repositório.
 
 ### Configurações que dependem do mantenedor
 

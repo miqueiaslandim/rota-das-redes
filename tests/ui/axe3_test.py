@@ -15,6 +15,9 @@ with sync_playwright() as p:
     for theme in ['light','dark','contrast']:
         for vp in [(1280,900),(390,844)]:
             pg=b.new_page(color_scheme='dark' if theme=='contrast' else theme,viewport={'width':vp[0],'height':vp[1]})
+            # A preferência real elimina a transição de opacidade do toast durante
+            # a medição de contraste, sem deixar nós de fora da análise.
+            pg.add_init_script("try{localStorage.setItem('rota-das-redes:movimento','reduzir')}catch(e){}")
             if theme=='contrast': pg.add_init_script("try{localStorage.setItem('rota-das-redes:tema','contraste')}catch(e){}")
             errs=[]; pg.on('pageerror',lambda e: errs.append(str(e)))
             pg.goto(URL); pg.wait_for_selector('.hero h1'); pg.add_script_tag(content=axe)
@@ -42,3 +45,4 @@ with sync_playwright() as p:
             if errs: print('ERRS',tag,errs); bad+=1
             pg.close()
 print('violações:',bad)
+sys.exit(1 if bad else 0)

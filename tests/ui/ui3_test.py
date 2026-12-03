@@ -91,3 +91,4 @@ with sync_playwright() as p:
     ok("mobile: toast dentro da tela", all(l >= 0 and r <= 390 and h < 90 for l, r, h in sz) and len(sz) >= 1, sz)
     m.screenshot(path=_rr.shot("mob-toast.png"))
 print(f"\n{n-bad}/{n} checks ok")
+sys.exit(1 if bad else 0)
