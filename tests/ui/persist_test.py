@@ -12,6 +12,7 @@ def ok(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name + ((" :: " + str(extra)[:300]) if extra and not cond else ""))
 
 V1, V2, BK = "rota-das-redes:v1", "rota-das-redes:v2", "rota-das-redes:backup:"
+ESQUEMA = 3   # esquema de armazenamento atual (js/store.js, SCHEMA); o seguinte é tratado como futuro
 TABS = ["trilha", "treinar", "labs", "recursos", "comandos", "pcap", "metodo", "sobre"]
 
 def seed(pg, key, val):  # grava uma vez so (o init script roda de novo a cada navegacao)
@@ -74,7 +75,7 @@ with sync_playwright() as p:
         pg.evaluate("location.hash='#treinar'"); pg.wait_for_timeout(200)
         ok("corrompido (%s): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN" % name, not problemas and not errs, (problemas, errs[:2]))
         env = raw(pg, V2)
-        ok("corrompido (%s): o v2 gravado é um envelope válido" % name, env and json.loads(env)["schema"] == 2 and json.loads(env)["data"]["qh"] is not None)
+        ok("corrompido (%s): o v2 gravado é um envelope válido" % name, env and json.loads(env)["schema"] == ESQUEMA and json.loads(env)["data"]["qh"] is not None)
         if name == "proto": ok("sem poluição de protótipo no navegador", pg.evaluate("({}).polluted===undefined"))
         ctx.close()
 
@@ -103,7 +104,7 @@ with sync_playwright() as p:
     ctx.close()
 
     # ---------- 4. versão futura do esquema ----------
-    fut = json.dumps({"app": "rota-das-redes", "schema": 3, "rev": 7, "epoch": "x", "data": json.loads(prog())})
+    fut = json.dumps({"app": "rota-das-redes", "schema": ESQUEMA + 1, "rev": 7, "epoch": "x", "data": json.loads(prog())})
     ctx, pg, errs = new_page(b, v2=fut)
     try: quiz_acertar(pg)
     except Exception: pass
@@ -121,7 +122,7 @@ with sync_playwright() as p:
     pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("#meu-progresso")
     with pg.expect_download() as d: pg.click("text=Baixar meu progresso")
     dl = json.load(open(d.value.path()))
-    ok("bloqueado: ainda dá para baixar o progresso da memória", dl["schema"] == 2 and dl["data"]["gm"]["xp"] > 0)
+    ok("bloqueado: ainda dá para baixar o progresso da memória", dl["schema"] == ESQUEMA and dl["data"]["gm"]["xp"] > 0)
     ctx.close()
     cheio = "(function(){var o=Storage.prototype.setItem;Storage.prototype.setItem=function(){var e=new Error('The quota has been exceeded.');e.name='QuotaExceededError';throw e}})();"
     ctx, pg, errs = new_page(b, init=cheio)
@@ -135,7 +136,7 @@ with sync_playwright() as p:
     ok("Meu progresso mostra o resumo atual", "340 XP" in pg.inner_text("#meu-progresso") and "1 labs" in pg.inner_text("#meu-progresso"), pg.inner_text("#meu-progresso")[:120])
     with pg.expect_download() as d: pg.click("text=Baixar meu progresso")
     import shutil; arq = os.path.join(tempfile.mkdtemp(), 'progresso.json'); shutil.copy(d.value.path(), arq); dl = json.load(open(arq))
-    ok("exporta: arquivo com app, esquema 2, verificação e dados", dl["app"] == "rota-das-redes" and dl["schema"] == 2 and dl["check"] and dl["data"]["gm"]["xp"] == 340 and dl["data"]["labs"] == {"lab1": True})
+    ok("exporta: arquivo com app, esquema atual (3), verificação e dados", dl["app"] == "rota-das-redes" and dl["schema"] == ESQUEMA == 3 and dl["check"] and dl["data"]["gm"]["xp"] == 340 and dl["data"]["labs"] == {"lab1": True})
     ok("exporta: o nome do arquivo tem a data", d.value.suggested_filename.startswith("rota-das-redes-progresso-") and d.value.suggested_filename.endswith(".json"), d.value.suggested_filename)
     ctx.close()
     ctx, pg, errs = new_page(b)   # navegador novo e vazio
