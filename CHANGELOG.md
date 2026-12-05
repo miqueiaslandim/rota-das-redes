@@ -4,6 +4,11 @@ Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua
 
 ## Candidatas em desenvolvimento
 
+### 0.6.0-rc.4 — desafio final dos reconhecimentos RDR (05/12/2026)
+Base: 0.6.0-rc.3. Critérios RDR **v1.2**, por decisão do mantenedor ([critérios](docs/v0.6/remediation/rc4/CRITERIOS-RDR-v1.2.md), [matriz de competências](docs/v0.6/remediation/rc4/MATRIZ-COMPETENCIAS.md)).
+- Os critérios v1.1 viram pré-requisitos de preparação. O reconhecimento exige aprovação (≥ 80%) no desafio final, numa única tentativa: 20 questões no NF, 25 no NP e 30 no AN, com banco próprio; no NT, um atendimento na Central em modo avaliação.
+- Sem dicas, sem gabarito durante a prova, sem XP, sem cronômetro e com tentativas livres. Feedback por competência. Nenhuma aprovação foi fabricada para quem já tinha progresso.
+
 ### 0.6.0-rc.3 — remediação técnica pontual (05/12/2026)
 Origem: `ae05359` (código de `b131bb4`), auditado em 05/12/2026. Branch `claude/v0.6-rc3`.
 - **WebKit (QG-01/02):** causa demonstrada no CI. O WebKit do Playwright 1.62.0 não lê Blobs com a página offline, inclusive no código anterior. O CI volta ao Playwright 1.65.3, e o teste de privacidade ganha uma pré-condição de ambiente. Diagnóstico em [rc3/DIAGNOSTICO-WEBKIT.md](docs/v0.6/remediation/rc3/DIAGNOSTICO-WEBKIT.md).
