@@ -322,7 +322,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
 /* ---------- recompensa no quiz ---------- */
 .reward { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .xpgain { font-family: var(--font-mono); font-weight: 700; font-size: 1.05rem; background: var(--ok-bg); color: var(--ok-t); border: 1.5px solid var(--ok); border-radius: 999px; padding: 2px 12px; }
-.reward.no .xpgain { background: var(--surface2); color: var(--muted); border-color: var(--line); }
+.reward.no .xpgain, .xpgain.void { background: var(--surface2); color: var(--muted); border-color: var(--line); }
 .chip.streak { border-color: var(--l3); color: var(--l3t); }
 .fb .cons { margin-bottom: 8px; font-weight: 600; }
 .result { text-align: left; }

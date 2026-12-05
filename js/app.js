@@ -211,7 +211,7 @@
     allStations().forEach(function (st) {
       if (!stationDone(st) || S.gm.once['station:' + st.id]) return;
       var r = award(30, 'station:' + st.id, true);
-      if (r) { toast('Estação dominada: ' + st.title + ' (+30 XP)', 'badge'); sfx('win'); confetti(30); }
+      if (r) r.registered.then(function (kept) { if (kept) { toast('Estação dominada: ' + st.title + ' (+30 XP)', 'badge'); sfx('win'); confetti(30); } });
     });
   }
   function extra() {
@@ -220,18 +220,48 @@
   }
   var xpStream = 'sessao:' + (window.crypto && typeof window.crypto.randomUUID === 'function'
     ? window.crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  /* O XP só é anunciado depois da gravação na mesma geração do progresso (QG-07). Se outra aba apagou ou
+     substituiu o progresso antes desta gravação, a gravação absorve a outra geração e a atividade desta aba é
+     descartada; então a aba avisa em vez de anunciar um XP que não existe. Regras, valores e ledger não mudam. */
+  var avisoDescarte = null;
+  function avisarDescartado() {
+    var g = store.status().epoch; if (avisoDescarte === g) return; avisoDescarte = g;
+    toast('O progresso foi apagado ou substituído em outra aba. Esta atividade não foi registrada.');
+  }
+  function xpLabel(reg, n) { return reg === 'descartado' ? 'XP não registrado' : reg === 'pendente' ? 'registrando XP…' : '+' + n + ' XP'; }
+  /* atualiza só a etiqueta de XP já desenhada (sem recriar a tela, para não perder o foco) */
+  function xpConfirmado(res, alvo, id, quandoDescartado) {
+    alvo.reg = res && res.registered ? 'pendente' : 'ok';
+    if (!res || !res.registered) return;
+    res.registered.then(function (kept) {
+      alvo.reg = kept === false ? 'descartado' : 'ok';
+      if (kept === false && quandoDescartado) quandoDescartado();
+      var el = document.getElementById(id);
+      if (el && el.__alvo === alvo) { el.textContent = xpLabel(alvo.reg, alvo.xp); el.classList.toggle('void', kept === false); }
+    });
+  }
+  function xpPill(alvo, id) {
+    var el = h('span', { class: 'xpgain' + (alvo.reg === 'descartado' ? ' void' : ''), id: id }, xpLabel(alvo.reg, alvo.xp));
+    el.__alvo = alvo; return el;
+  }
   /* A chave identifica o crédito único. Eventos repetíveis acumulam no subtotal desta página. */
   function award(n, key, quiet, deferSave) {
-    var before = Game.rank(S.gm.xp).level;
+    var before = Game.rank(S.gm.xp).level, geracao = store.status().epoch; /* geração desta aba, não a do armazenamento */
     if (!Game.creditXp(S.gm, n, key, xpStream)) return null;
     Game.touchDay(S.gm, Game.dayKey());
     var rk = Game.rank(S.gm.xp), nb = Game.newBadges(S, extra());
     var res = { xp: n, badges: nb, levelUp: rk.level > before ? rk : null };
     if (deferSave) return res;
-    save(); renderXp(); askPersist();
-    if (!quiet && n > 0) toast('+' + n + ' XP', '');
-    if (res.levelUp) { toast('Novo nível: ' + rk.name + '!', 'level'); sfx('level'); confetti(44); }
-    nb.forEach(function (b) { toast('Medalha: ' + b.name, 'badge'); });
+    var gravado = save(); renderXp(); askPersist();
+    /* registered: true (gravado nesta geração), false (descartado por mudança de geração), null (sem confirmação; save() já avisou) */
+    res.registered = Promise.resolve(gravado).then(function (st) {
+      if (store.status().epoch !== geracao) { res.discarded = true; avisarDescartado(); return false; }
+      if (!st) return null;
+      if (!quiet && n > 0) toast('+' + n + ' XP', '');
+      if (res.levelUp) { toast('Novo nível: ' + rk.name + '!', 'level'); sfx('level'); confetti(44); }
+      nb.forEach(function (b) { toast('Medalha: ' + b.name, 'badge'); });
+      return true;
+    });
     return res;
   }
   /* Aparência: tema (sistema, claro, escuro, alto contraste) e animações. Montado uma vez; não depende da aba. */
@@ -741,7 +771,7 @@
     if (T.ok) { S.trainer.correct++; S.trainer.streak++; S.trainer.best = Math.max(S.trainer.best, S.trainer.streak); S.trlv[T.level] = (S.trlv[T.level] || 0) + 1; } else S.trainer.streak = 0;
     var gain = Game.xpFor(T.ok ? 'trainer-correct' : 'trainer-wrong', { streak: S.trainer.streak });
     T.gain = gain; T.msg = T.ok ? Game.praise(S.trainer.streak) : Game.consolation();
-    save(); award(gain, null, true); syncStations(); sfx(T.ok ? 'ok' : 'no'); render(true);
+    save(); var res = award(gain, null, true); T.xpInfo = { xp: gain }; xpConfirmado(res, T.xpInfo, 'trainer-xp'); syncStations(); sfx(T.ok ? 'ok' : 'no'); render(true);
     var nx = document.getElementById('next-q'); if (nx) nx.focus();
   }
   function toolSubnet() {
@@ -773,7 +803,7 @@
       card.append(h('div', { class: 'fb ' + (T.ok ? 'ok' : 'no'), role: 'status' },
         h('strong', null, T.ok ? 'Correto.' : 'Ainda não. A resposta é ' + q.answer + '.'),
         h('p', { class: 'cons' }, T.msg),
-        h('div', { class: 'reward' + (T.ok ? '' : ' no') }, h('span', { class: 'xpgain' }, '+' + T.gain + ' XP'), T.ok && S.trainer.streak >= 2 ? h('span', { class: 'chip streak' }, S.trainer.streak + ' seguidas') : null),
+        h('div', { class: 'reward' + (T.ok ? '' : ' no') }, xpPill(T.xpInfo || { xp: T.gain }, 'trainer-xp'), T.ok && S.trainer.streak >= 2 ? h('span', { class: 'chip streak' }, S.trainer.streak + ' seguidas') : null),
         h('pre', { class: 'explain' }, q.explain)));
       card.append(h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn primary', id: 'next-q' }, 'Próxima pergunta')));
     }
@@ -998,7 +1028,7 @@
       if (ok) card.classList.add('celebrate');
       card.append(h('div', { class: 'fb ' + (ok ? 'ok' : 'no'), role: 'status' }, h('strong', null, ok ? 'Correto.' : 'Resposta correta: ' + q.opts[0]),
         h('p', { class: 'cons' }, L.msg),
-        h('div', { class: 'reward' + (ok ? '' : ' no') }, h('span', { class: 'xpgain' }, '+' + L.xp + ' XP'),
+        h('div', { class: 'reward' + (ok ? '' : ' no') }, xpPill(L, 'quiz-xp'),
           ok && Q.streak >= 2 ? h('span', { class: 'chip streak' }, Q.streak + ' seguidas') : null,
           L.redeem ? h('span', { class: 'chip streak' }, 'Redenção! +10') : null),
         q.why));
@@ -1019,6 +1049,7 @@
     var xp = Game.xpFor(ok ? 'quiz-correct' : 'quiz-wrong', { streak: Q.streak, redeem: red });
     Q.xp += xp; Q.last = { ok: ok, xp: xp, redeem: red, msg: ok ? Game.praise(Q.streak) : Game.consolation() };
     var res = award(xp, null, true);
+    xpConfirmado(res, Q.last, 'quiz-xp', function () { Q.xp -= xp; });
     if (res) res.badges.forEach(function (b) { Q.badges.push(b.name); });
     syncStations();
     sfx(ok ? 'ok' : 'no');
@@ -1038,6 +1069,7 @@
       if (p === 100 && Q.count >= 5) S.gm.perfect++;
       save();
       var fr = award(Q.fin, null, true);
+      if (fr) fr.registered.then(function (kept) { if (kept === false) { Q.fin = 0; if (ui.quiz === Q && Q.phase === 'done') render(true); } });
       if (fr) fr.badges.forEach(function (b) { Q.badges.push(b.name); });
       if (p >= 70) { confetti(p === 100 ? 70 : 38); sfx('win'); }
     } else { Q.i++; Q.picked = null; }
