@@ -122,7 +122,14 @@
       return { getItem: fail, setItem: fail, removeItem: fail, key: fail, length: 0 };
     }
   }
-  var store = Store.create({ storage: safeStorage(), blank: blank, aliases: ID_ALIASES });
+  /* retenção do histórico de desafios: o limite nunca descarta a primeira tentativa que, recorrigida agora, está
+     aprovada (a evidência completa fica guardada; nenhuma marca de aprovação é aceita no lugar dela) */
+  function protegeTentativa(rec, t) {
+    var r = window.RDR && RDR.get(rec), cfg = window.RDR_DESAFIOS && RDR_DESAFIOS[rec];
+    if (!r || !cfg) return false;
+    var c = RDR.corrigir(r, t, cfg); return !!(c && c.aprovado);
+  }
+  var store = Store.create({ storage: safeStorage(), blank: blank, aliases: ID_ALIASES, protegeTentativa: protegeTentativa });
   var loaded = store.load(), S = loaded.state, pstatus = loaded.status;
   Game.ensure(S);
   var holdingProgressLock = false, progressMutationPending = false, progressRefreshTimer;
@@ -1649,7 +1656,10 @@
         if (D.busy) return; D.busy = true;
         gravarDesafio(function () {
           var tt = tentativaDe(rec.id, D.id); if (!tt || tt.fim !== undefined || tt.ids[i] !== q.id) return { erro: 'Esta tentativa foi encerrada ou mudou em outra aba.' };
-          var ant = tt.resp[i]; tt.resp[i] = oi; return { desfazer: function () { tt.resp[i] = ant; } };
+          /* at[i]: horário desta resposta; numa troca entre abas, vale a gravada por último (store.mergeTentativa) */
+          var ant = tt.resp[i], antAt = tt.at ? tt.at[i] : 0; if (!tt.at) tt.at = tt.ids.map(function () { return 0; });
+          tt.resp[i] = oi; tt.at[i] = Math.max(Date.now(), (antAt || 0) + 1);
+          return { desfazer: function () { tt.resp[i] = ant; tt.at[i] = antAt || 0; } };
         }, function () { D.busy = false; D.msg = ''; D.confirmar = false; D.focus = 'dq-o' + pos; }, function (m) { D.busy = false; D.msg = m; });
       } }, h('span', { class: 'k' }, 'ABCD'[pos]), h('span', null, q.opts[oi])));
     });

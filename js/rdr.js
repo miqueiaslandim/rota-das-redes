@@ -171,7 +171,7 @@
     if (typeof rec === 'string') rec = get(rec);
     var cfg = bancoDe(rec, ctx); if (!cfg || rec.desafio.tipo !== 'questoes') return null;
     var ids = embaralhar(cfg.banco.map(function (q) { return q.id; })).slice(0, cfg.perguntas);
-    return { v: VERSAO_CRITERIOS, ids: ids, resp: ids.map(function () { return -1; }), ini: agora };
+    return { v: VERSAO_CRITERIOS, ids: ids, resp: ids.map(function () { return -1; }), at: ids.map(function () { return 0; }), ini: agora };
   }
   /* ordem das alternativas: determinística por tentativa e questão (recarregar não muda a ordem) */
   function ordemOpcoes(tid, qid, n) {

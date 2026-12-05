@@ -26,6 +26,9 @@
   'use strict';
 
   var APP = 'rota-das-redes';
+  /* Esquema 3 (0.6.0-rc.5): mesmo envelope e chaves do 2, com desafios finais RDR e a marca final da Central.
+     Versões anteriores (beta 0.5, rc.2, rc.3, rc.4) conhecem só o 2 e, ao ver o 3, entram em modo somente leitura
+     em vez de gravar por cima e apagar o que não conhecem. A leitura de dados do esquema 2 continua igual. */
   var SCHEMA = 2;
   var KEY_V1 = 'rota-das-redes:v1', KEY_V2 = 'rota-das-redes:v2', BACKUP_PREFIX = 'rota-das-redes:backup:', KEY_META = 'rota-das-redes:meta';
   var EPOCH_V1 = 'rotaDasRedesGeracao';
@@ -66,7 +69,7 @@
     if (ks.length > MAX_KEYS) { changes.push(path + ' (excesso de itens)'); ks = ks.slice(0, MAX_KEYS); }
     ks.forEach(function (k) {
       if (!okKey(k)) { changes.push(path + '.' + String(k).slice(0, 20)); return; }
-      var r = valFn(v[k]);
+      var r = valFn(v[k], k);
       if (r === undefined) changes.push(path + '.' + k); else out[k] = r;
     });
     return out;
@@ -152,14 +155,18 @@
         !Number.isSafeInteger(v.ini) || v.ini < 0 || v.ini > 8640000000000000) return undefined;
     if (!v.ids.every(function (x) { return typeof x === 'string' && /^d[a-z]{2}\d{2}$/.test(x); })) return undefined;
     if (!v.resp.every(function (x) { return Number.isInteger(x) && x >= -1 && x <= 3; })) return undefined;
-    var t = { v: v.v, ids: v.ids.slice(), resp: v.resp.slice(), ini: v.ini };
+    /* at[i]: quando a resposta i foi gravada (ms; 0 = nunca). Resolve conflitos entre abas por questão.
+       Tentativas anteriores à rc.5 não têm o campo e ficam com zeros. */
+    var at = v.at === undefined ? v.ids.map(function () { return 0; }) : v.at;
+    if (!Array.isArray(at) || at.length !== v.ids.length || !at.every(function (x) { return Number.isSafeInteger(x) && x >= 0 && x <= 8640000000000000; })) return undefined;
+    var t = { v: v.v, ids: v.ids.slice(), resp: v.resp.slice(), at: at.slice(), ini: v.ini };
     if (v.fim !== undefined) {
       if (!Number.isSafeInteger(v.fim) || v.fim < v.ini || v.fim > 8640000000000000) return undefined;
       t.fim = v.fim;
     }
     return t;
   }
-  function asDesafio(v, changes) {
+  function asDesafio(v, changes, rec, protege) {
     if (!isObj(v)) { changes.push('desafios'); return undefined; }
     var out = {}, raw = isObj(v.tentativas) ? v.tentativas : {};
     Object.keys(raw).forEach(function (id) {
@@ -167,21 +174,43 @@
       var t = asTentativa(raw[id]); if (t) out[id] = t; else changes.push('desafios.tentativa');
     });
     var ids = Object.keys(out).sort(function (a, b) { return out[b].ini - out[a].ini || (a < b ? -1 : 1); });
-    if (ids.length > MAX_TENTATIVAS) { changes.push('desafios.limite'); ids.slice(MAX_TENTATIVAS).forEach(function (id) { delete out[id]; }); }
+    if (ids.length > MAX_TENTATIVAS) {
+      changes.push('desafios.limite');
+      var keep = ids.slice(0, MAX_TENTATIVAS);
+      /* O limite não apaga a aprovação que vale para o reconhecimento: a primeira tentativa encerrada que,
+         recorrigida pelas regras atuais (protege), está aprovada. Fica guardada inteira (questões e respostas),
+         nunca como uma marca de aprovação. No máximo uma por reconhecimento: MAX_TENTATIVAS + 1. */
+      if (typeof protege === 'function') {
+        var prim = ids.filter(function (id) { return out[id].fim !== undefined && protege(rec, out[id]); })
+          .sort(function (a, b) { return out[a].fim - out[b].fim || (a < b ? -1 : 1); })[0];
+        if (prim && keep.indexOf(prim) < 0) keep.push(prim);
+      }
+      ids.forEach(function (id) { if (keep.indexOf(id) < 0) delete out[id]; });
+    }
     return { tentativas: out };
   }
-  /* mesma tentativa em duas cópias: a encerrada vence a aberta; duas encerradas, o primeiro encerramento;
-     duas abertas, a com mais respostas. Nunca soma respostas de tentativas diferentes. */
+  /* Mesma tentativa em duas cópias (abas, backups):
+     - encerrada vence aberta: depois da entrega, nenhuma cópia antiga altera as respostas;
+     - duas encerradas: vale o primeiro encerramento (desempate determinístico pelo conteúdo);
+     - duas abertas com as mesmas questões: combina questão a questão; em cada uma vale a resposta gravada por
+       último (at); empate de horário: a de maior índice, só para ser determinístico;
+     - cópias inconsistentes (questões diferentes): não combina; escolhe uma de forma determinística.
+     Respostas de tentativas diferentes nunca se misturam. */
+  function mergeTentativa(x, y) {
+    var fx = x.fim !== undefined, fy = y.fim !== undefined, jx = JSON.stringify(x), jy = JSON.stringify(y);
+    if (fx !== fy) return fy ? y : x;
+    if (fx) return (y.fim < x.fim || (y.fim === x.fim && jy < jx)) ? y : x;
+    if (x.v !== y.v || x.ini !== y.ini || x.ids.join(',') !== y.ids.join(',')) return jy < jx ? y : x;
+    var r = { v: x.v, ids: x.ids.slice(), resp: [], at: [], ini: x.ini };
+    for (var i = 0; i < x.ids.length; i++) {
+      var ax = (x.at && x.at[i]) || 0, ay = (y.at && y.at[i]) || 0, usaY = ay > ax || (ay === ax && y.resp[i] > x.resp[i]);
+      r.resp.push(usaY ? y.resp[i] : x.resp[i]); r.at.push(usaY ? ay : ax);
+    }
+    return r;
+  }
   function mergeDesafio(a, b) {
     var t = Object.assign({}, (a && a.tentativas) || {});
-    Object.keys((b && b.tentativas) || {}).forEach(function (id) {
-      var x = t[id], y = b.tentativas[id];
-      if (!x) { t[id] = y; return; }
-      var fx = x.fim !== undefined, fy = y.fim !== undefined, ans = function (z) { return z.resp.filter(function (r) { return r >= 0; }).length; };
-      if (fx !== fy) { if (fy) t[id] = y; return; }
-      if (fx && fy) { if (y.fim < x.fim || (y.fim === x.fim && JSON.stringify(y) < JSON.stringify(x))) t[id] = y; return; }
-      if (ans(y) > ans(x) || (ans(y) === ans(x) && JSON.stringify(y) < JSON.stringify(x))) t[id] = y;
-    });
+    Object.keys((b && b.tentativas) || {}).forEach(function (id) { t[id] = t[id] ? mergeTentativa(t[id], b.tentativas[id]) : b.tentativas[id]; });
     return { tentativas: t };
   }
 
@@ -192,7 +221,7 @@
 
   var asDay = function (v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; };
 
-  function sanitize(raw, blank, aliases) {
+  function sanitize(raw, blank, aliases, opts) {
     var changes = [], base = blank();
     function cnt(v, path) { if (v === undefined) return 0; var n = num(v, undefined); if (n === undefined) { changes.push(path); return 0; } return n; }
     if (!isObj(raw)) return { data: base, changes: ['(raiz)'] };
@@ -205,7 +234,7 @@
     d.trlv = mapOf(raw.trlv, asCount, 'trlv', changes);
     d.pcapN = cnt(raw.pcapN, 'pcapN');
     if ('noc' in base) d.noc = mapOf(raw.noc, function (v) { return asNoc(v, changes); }, 'noc', changes);
-    if ('desafios' in base) d.desafios = mapOf(raw.desafios, function (v) { return asDesafio(v, changes); }, 'desafios', changes);
+    if ('desafios' in base) d.desafios = mapOf(raw.desafios, function (v, rec) { return asDesafio(v, changes, rec, opts && opts.protegeTentativa); }, 'desafios', changes);
     var t = isObj(raw.trainer) ? raw.trainer : (raw.trainer === undefined ? {} : (changes.push('trainer'), {}));
     d.trainer = {};
     ['answered', 'correct', 'streak', 'best'].forEach(function (k) { d.trainer[k] = cnt(t[k], 'trainer.' + k); });
@@ -300,7 +329,7 @@
     var body = JSON.stringify(data);
     return JSON.stringify({ app: APP, schema: SCHEMA, exportedAt: (now ? now() : new Date()).toISOString(), check: hash(body), data: data }, null, 1);
   }
-  function parseImport(text, blank, aliases) {
+  function parseImport(text, blank, aliases, opts) {
     if (typeof text !== 'string') return { ok: false, error: 'Arquivo vazio ou ilegível.' };
     if (text.length > MAX_IMPORT_BYTES) return { ok: false, error: 'Arquivo grande demais (limite de 1 MB). Este não parece um arquivo de progresso.' };
     var o;
@@ -310,13 +339,14 @@
     if (o.schema > SCHEMA) return { ok: false, error: 'Este arquivo foi gerado por uma versão mais nova do site (esquema ' + o.schema + '). Atualize a página e tente de novo.' };
     if (!isObj(o.data)) return { ok: false, error: 'O arquivo não traz dados de progresso.' };
     if (o.check !== undefined && o.check !== hash(JSON.stringify(o.data))) return { ok: false, error: 'O arquivo foi alterado ou está corrompido (verificação falhou).' };
-    var s = sanitize(o.data, blank, aliases);
+    var s = sanitize(o.data, blank, aliases, opts);
     return { ok: true, data: s.data, changes: s.changes, summary: summary(s.data), exportedAt: typeof o.exportedAt === 'string' ? o.exportedAt.slice(0, 30) : '' };
   }
 
   /* ---------- a loja ---------- */
   function create(opts) {
     var ls = opts.storage, blank = opts.blank, aliases = opts.aliases || null, mirror = opts.mirrorV1 !== false;
+    var sopts = { protegeTentativa: opts.protegeTentativa || null };
     var now = opts.now || function () { return new Date(); };
     var rand = opts.rand || function () { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); };
     var L = { rev: 0, epoch: 'genesis', mode: 'rw', reason: null, persisted: true, mirrorOk: true, lastError: null, backupKey: null, onExternal: null, loaded: false };
@@ -369,14 +399,14 @@
           var bk = backup(raw2, 'v2-ilegivel');
           if (!bk) { setStatus('ro', 'corrupt-no-backup'); fromV1 = v1Valid; }
           else { L.backupKey = bk; setStatus('rw', 'corrupt-backed-up'); fromV1 = v1Valid; /* recupera do espelho v1, se houver */ }
-          if (fromV1) { var rs = sanitize(fromV1, blank, aliases); state = rs.data; }
+          if (fromV1) { var rs = sanitize(fromV1, blank, aliases, sopts); state = rs.data; }
           L.mirrorOk = v1Valid !== null || raw1 === null || raw1 === undefined;
         } else if (pe.env.schema > SCHEMA) {
-          setStatus('ro', 'future-schema'); state = sanitize(pe.env.data, blank, aliases).data;
+          setStatus('ro', 'future-schema'); state = sanitize(pe.env.data, blank, aliases, sopts).data;
           L.rev = num(pe.env.rev, 0); L.epoch = epochOf(pe.env); return { state: state, status: status() };
         } else {
           env = pe.env; L.rev = num(env.rev, 0); L.epoch = epochOf(env);
-          var sv = sanitize(env.data, blank, aliases); state = sv.data;
+          var sv = sanitize(env.data, blank, aliases, sopts); state = sv.data;
           if (sv.changes.length) {
             var bk2 = backup(raw2, 'corrigido');
             if (!bk2) { setStatus('ro', 'sanitize-no-backup'); }
@@ -386,7 +416,7 @@
           // Só aceita escritas de rollback da mesma geração. Um espelho anterior não desfaz a substituição.
           var compatibleMirror = !L.epoch.startsWith('rdr-') || (v1Valid && v1Valid[EPOCH_V1] === L.epoch);
           if (mirror && v1Valid && env.v1sig && hash(raw1) !== env.v1sig && compatibleMirror) {
-            mergeInto(state, sanitize(v1Valid, blank, aliases).data);
+            mergeInto(state, sanitize(v1Valid, blank, aliases, sopts).data);
           }
           L.mirrorFailed = !!(mirror && env.v1sig && (!raw1 || !compatibleMirror));
         }
@@ -397,7 +427,7 @@
           if (!bk3) setStatus('ro', 'corrupt-no-backup'); else { L.backupKey = bk3; setStatus('rw', 'corrupt-backed-up'); }
           L.mirrorOk = false; // nunca escrever por cima do v1 ilegível
         } else {
-          var s1 = sanitize(v1Valid, blank, aliases); state = s1.data;
+          var s1 = sanitize(v1Valid, blank, aliases, sopts); state = s1.data;
           // o espelho vai reescrever o v1 já saneado: guarda o original se algo mudou
           if (s1.changes.length || canon(v1Valid) !== canon(s1.data)) {
             var bk4 = backup(raw1, 'v1-original');
@@ -460,7 +490,7 @@
         if (env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return status(); }
         if (epochOf(env) !== L.epoch) { absorb(S, env); return status(true); }
         rev = num(env.rev, 0);
-        if (rev !== L.rev) { mergeInto(S, sanitize(env.data, blank, aliases).data, o.authoritative); changed = true; }
+        if (rev !== L.rev) { mergeInto(S, sanitize(env.data, blank, aliases, sopts).data, o.authoritative); changed = true; }
       }
       commit(S, L.epoch, rev + 1, false);
       return status(changed);
@@ -477,7 +507,7 @@
         if (cur.env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return failed(message()); }
         if (absorbGeneration(cur.env, S)) return failed('O progresso mudou em outra aba. Revise os dados antes de confirmar novamente.');
         rev = num(cur.env.rev, 0);
-        if (rev !== L.rev) mergeInto(before, sanitize(cur.env.data, blank, aliases).data);
+        if (rev !== L.rev) mergeInto(before, sanitize(cur.env.data, blank, aliases, sopts).data);
       }
       if (expectedEpoch != null && expectedEpoch !== epoch) return failed('O progresso mudou em outra aba. Revise os dados antes de confirmar novamente.');
       if (cur.bad && !backup(cur.raw, 'v2-ilegivel-durante-uso', true)) return failed('Não consegui guardar o original ilegível. O progresso anterior foi mantido.');
@@ -536,7 +566,7 @@
     function absorbGeneration(env, S) {
       var epoch = epochOf(env);
       if (epoch === L.epoch) return false;
-      replaceContents(S, sanitize(env.data, blank, aliases).data);
+      replaceContents(S, sanitize(env.data, blank, aliases, sopts).data);
       L.epoch = epoch; L.rev = num(env.rev, 0); L.persisted = true; L.lastError = null; L.reason = 'changed-elsewhere';
       return true;
     }
@@ -545,7 +575,7 @@
       if (env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return true; }
       if (absorbGeneration(env, S)) return true;
       if (num(env.rev, 0) <= L.rev) return false;
-      mergeInto(S, sanitize(env.data, blank, aliases).data); L.rev = num(env.rev, 0); return true;
+      mergeInto(S, sanitize(env.data, blank, aliases, sopts).data); L.rev = num(env.rev, 0); return true;
     }
 
     function listBackups() {
@@ -556,7 +586,7 @@
     function setMeta(k, v) { try { var m = meta(); m[k] = v; put(KEY_META, JSON.stringify(m)); } catch (e) { /* opcional */ } }
 
     return { load: load, save: save, reset: reset, applyImport: applyImport, status: status, generation: generation, exportText: function (S) { return exportText(S, now); },
-      parseImport: function (t) { return parseImport(t, blank, aliases); }, onStorage: onStorage, absorb: absorb,
+      parseImport: function (t) { return parseImport(t, blank, aliases, sopts); }, onStorage: onStorage, absorb: absorb,
       listBackups: listBackups, readBackup: readBackup, meta: meta, setMeta: setMeta, summary: summary, _L: L };
   }
 
