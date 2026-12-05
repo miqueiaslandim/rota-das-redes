@@ -4,6 +4,12 @@ Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua
 
 ## Candidatas em desenvolvimento
 
+### 0.6.0-rc.5 — integridade das avaliações RDR (05/12/2026)
+Base: 0.6.0-rc.4 (`81e8830`). Remediação técnica de persistência; **os critérios RDR v1.2, o banco de questões, as rubricas e o XP não mudam.** Detalhes em [rc5/RESUMO-RC5.md](docs/v0.6/remediation/rc5/RESUMO-RC5.md).
+- **Retenção:** o limite de 50 tentativas por reconhecimento não apaga mais a primeira tentativa aprovada (antes ela sumia na 51ª tentativa).
+- **Duas abas:** cada resposta tem horário, e a combinação entre abas é feita questão a questão. Trocar uma resposta numa aba não é mais desfeito pela outra.
+- **Versões antigas na mesma origem:** o esquema de armazenamento passa a ser o 3. Beta 0.5, rc.2, rc.3 e rc.4 abrem em somente leitura e não apagam mais desafios, a marca final do RDR-NT nem o progresso. Na beta 0.5, uma única exceção: o "apagar" voluntário numa aba aberta antes da atualização ainda grava, e a cópia de segurança permite recuperar.
+
 ### 0.6.0-rc.4 — desafio final dos reconhecimentos RDR (05/12/2026)
 Base: 0.6.0-rc.3. Critérios RDR **v1.2**, por decisão do mantenedor ([critérios](docs/v0.6/remediation/rc4/CRITERIOS-RDR-v1.2.md), [matriz de competências](docs/v0.6/remediation/rc4/MATRIZ-COMPETENCIAS.md)).
 - Os critérios v1.1 viram pré-requisitos de preparação. O reconhecimento exige aprovação (≥ 80%) no desafio final, numa única tentativa: 20 questões no NF, 25 no NP e 30 no AN, com banco próprio; no NT, um atendimento na Central em modo avaliação.
