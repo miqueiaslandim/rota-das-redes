@@ -38,6 +38,51 @@ t('security.txt com Contact, Policy, Expires futuro e no máximo um ano à frent
   const s = ler(A, 'beta', '.well-known/security.txt'), e = new Date(s.match(/Expires: (.+)/)[1]);
   assert.ok(/^Contact: https:\/\//m.test(s) && /^Policy: https:\/\//m.test(s)); assert.ok(e > new Date('2026-12-02') && e - new Date('2026-12-02') <= 366 * 864e5);
 });
+const runAgora = (dir, agora, ...a) => cp.execFileSync('node', [TOOL, ...a], { cwd: ROOT, env: Object.assign({}, process.env, { RR_DIST: dir, RR_AGORA: agora }), stdio: 'pipe' }).toString();
+const lancamentoISO = () => {
+  const lista = require(path.join(ROOT, 'tools', 'copiar-site.js'));
+  const alvo = [...lista.arquivos, ...lista.diretorios, 'package.json', 'tools/copiar-site.js', 'tools/empacotar.js'];
+  return cp.execFileSync('git', ['log', '-1', '--format=%cI', '--', ...alvo], { cwd: ROOT, encoding: 'utf8' }).trim();
+};
+t('security.txt: Expires derivado do commit de lançamento (meia-noite UTC + 330 dias), formato RFC 3339, menos de um ano', () => {
+  const s = ler(A, 'beta', '.well-known/security.txt'), v = s.match(/^Expires: (.+)$/m)[1];
+  assert.ok(/^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/.test(v), v);
+  const d = new Date(lancamentoISO()), base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  assert.strictEqual(new Date(v).getTime(), base + 330 * 864e5);
+  assert.ok(new Date(v) - d < 365 * 864e5 && new Date(v) > d);
+});
+t('security.txt: campos, local, UTF-8 e Canonical coerente com o endereço', () => {
+  for (const [dir, amb] of [[A, 'beta'], [B, 'producao']]) {
+    const bruto = fs.readFileSync(path.join(dir, 'rota-das-redes-' + amb + '-' + VER, '.well-known', 'security.txt'));
+    const s = bruto.toString('utf8'); assert.ok(Buffer.from(s, 'utf8').equals(bruto), 'UTF-8 válido'); assert.ok(s.endsWith('\n'));
+    s.split('\n').filter(l => l && !l.startsWith('#')).forEach(l => assert.ok(/^[A-Za-z-]+: \S.*$/.test(l), l));
+    ['Contact', 'Policy', 'Expires', 'Preferred-Languages'].forEach(k => assert.strictEqual(s.split('\n').filter(l => l.startsWith(k + ': ')).length, 1, k));
+    assert.ok(/^Contact: https:\/\//m.test(s) && /^Policy: https:\/\//m.test(s));
+  }
+  assert.ok(/^Canonical: https:\/\/rota-das-redes-beta\.pages\.dev\/\.well-known\/security\.txt$/m.test(ler(A, 'beta', '.well-known/security.txt')));
+  assert.ok(/^Canonical: https:\/\/exemplo\.invalid\/\.well-known\/security\.txt$/m.test(ler(B, 'producao', '.well-known/security.txt')));
+  assert.ok(!/^Canonical:/m.test(ler(A, 'producao', '.well-known/security.txt')), 'sem endereço, sem Canonical');
+  assert.ok(/não publique detalhes/.test(ler(A, 'beta', '.well-known/security.txt')));
+});
+t('security.txt: a data corrente não muda o pacote (mesmo hash em datas diferentes)', () => {
+  const v = ler(A, 'beta', '.well-known/security.txt').match(/^Expires: (.+)$/m)[1];
+  const antes = new Date(new Date(v) - 200 * 864e5).toISOString(), perto = new Date(new Date(v) - 10 * 864e5).toISOString();
+  const D1 = path.join(tmp, 'agora1'), D2 = path.join(tmp, 'agora2');
+  runAgora(D1, antes, 'beta', '--url', 'https://rota-das-redes-beta.pages.dev'); runAgora(D2, perto, 'beta', '--url', 'https://rota-das-redes-beta.pages.dev');
+  const z = d => sha(path.join(d, 'rota-das-redes-beta-' + VER + '.zip'));
+  assert.strictEqual(z(D1), z(D2)); assert.strictEqual(z(D1), sha(path.join(A, 'rota-das-redes-beta-' + VER + '.zip')));
+});
+t('security.txt: expirado bloqueia nova publicação; --reconstrucao reproduz o mesmo pacote com aviso', () => {
+  const v = ler(A, 'beta', '.well-known/security.txt').match(/^Expires: (.+)$/m)[1];
+  const depois = new Date(new Date(v).getTime() + 864e5).toISOString(), D3 = path.join(tmp, 'expirado');
+  assert.throws(() => runAgora(D3, depois, 'beta', '--url', 'https://rota-das-redes-beta.pages.dev'), /expirou/);
+  const r = cp.spawnSync('node', [TOOL, 'beta', '--url', 'https://rota-das-redes-beta.pages.dev', '--reconstrucao'], { cwd: ROOT, env: Object.assign({}, process.env, { RR_DIST: D3, RR_AGORA: depois }), encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.stderr); assert.ok(/reconstrução histórica/.test(r.stderr));
+  assert.strictEqual(sha(path.join(D3, 'rota-das-redes-beta-' + VER + '.zip')), sha(path.join(A, 'rota-das-redes-beta-' + VER + '.zip')));
+  const perto = cp.spawnSync('node', [TOOL, 'beta'], { cwd: ROOT, env: Object.assign({}, process.env, { RR_DIST: D3, RR_AGORA: new Date(new Date(v) - 30 * 864e5).toISOString() }), encoding: 'utf8' });
+  assert.strictEqual(perto.status, 0); assert.ok(/expira em \d+ dias/.test(perto.stderr));
+  assert.throws(() => runAgora(D3, 'ontem', 'beta'), /Command failed/);
+});
 t('só o site vai no pacote (sem testes, docs, ferramentas, node_modules, .git)', () => {
   for (const ambiente of ['beta', 'producao']) {
     const nome = 'rota-das-redes-' + ambiente + '-' + VER;
