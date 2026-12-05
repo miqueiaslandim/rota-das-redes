@@ -1346,8 +1346,11 @@
   function betaTag() {
     if (CANAL !== 'beta' || document.querySelector('.beta-tag')) return;
     var brand = document.querySelector('.topbar .brand'); if (!brand) return;
-    brand.after(h('a', { class: 'beta-tag', href: '#sobre', title: 'Versão beta ' + VERSAO + ': dar opinião ou relatar um erro', 'aria-label': 'Versão beta ' + VERSAO + '. Dar opinião ou relatar um erro',
-      onClick: function (e) { e.preventDefault(); ui.scrollTo = 'beta'; go('sobre'); } }, 'beta'));
+    /* o selo identifica o ambiente pela configuração (nunca pelo endereço): DEV no repositório, BETA na beta.
+       A produção não tem selo. A propriedade beta continua controlando a seção de opinião e o formulário. */
+    var dev = CFG.ambiente === 'desenvolvimento', nomeAmb = dev ? 'Ambiente de desenvolvimento' : 'Versão beta';
+    brand.after(h('a', { class: 'beta-tag', href: '#sobre', title: nomeAmb + ' ' + VERSAO + ': dar opinião ou relatar um erro', 'aria-label': nomeAmb + ' ' + VERSAO + '. Dar opinião ou relatar um erro',
+      onClick: function (e) { e.preventDefault(); ui.scrollTo = 'beta'; go('sobre'); } }, dev ? 'dev' : 'beta'));
   }
   function dadosTecnicos() {
     return 'Rota das Redes ' + VERSAO + ' (' + CANAL + ') · aba: ' + ui.tab + ' · tela: ' + window.innerWidth + 'x' + window.innerHeight + ' · navegador: ' + navigator.userAgent;

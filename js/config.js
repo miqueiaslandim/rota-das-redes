@@ -6,7 +6,7 @@ window.RR_CONFIG = Object.freeze({
   nome: 'Rota das Redes',
   versao: '0.6.0-rc.2',
   ambiente: 'desenvolvimento',      /* desenvolvimento | beta | producao */
-  beta: true,                       /* selo "beta" no topo e seção "Versão beta" em Sobre */
+  beta: true,                       /* seção "Versão beta" em Sobre e selo no topo (DEV aqui, BETA no pacote beta) */
   indexacao: false,                 /* só a produção pode ser indexada; a beta usa noindex */
   urlPublica: '',                   /* endereço público do site (sem barra final); vazio = não citar endereço */
   formulario: 'https://docs.google.com/forms/d/e/1FAIpQLSeo8rkZP3-FXoLO3NzOweFTBU8hu70VC8luq4tu-McniWsbXw/viewform',

@@ -48,11 +48,15 @@ with sync_playwright() as p:
         pg.goto(_rr.URL + "#trilha")
         pg.wait_for_selector(".beta-tag")
         pg.wait_for_timeout(300)
+        # o rótulo segue o ambiente configurado na página servida: DEV no repositório, BETA no pacote beta
+        amb = pg.evaluate("window.RR_CONFIG.ambiente")
+        ROTULO = {"desenvolvimento": "dev", "beta": "beta"}.get(amb)
+        ok(tag + ": ambiente com selo conhecido (" + str(amb) + ")", ROTULO is not None, amb)
         reqs = []
         ctx.on("request", lambda r: reqs.append(r.method + " " + r.url))
 
         ok(tag + ": um único selo beta", pg.locator(".beta-tag").count() == 1)
-        ok(tag + ": selo visível com o texto beta", pg.locator(".beta-tag").is_visible() and pg.inner_text(".beta-tag").strip().lower() == "beta")
+        ok(tag + ": selo visível com o texto do ambiente (" + str(ROTULO) + ")", pg.locator(".beta-tag").is_visible() and pg.inner_text(".beta-tag").strip().lower() == ROTULO, pg.inner_text(".beta-tag"))
         ok(tag + ": selo logo depois da marca", pg.evaluate("document.querySelector('.topbar .brand').nextElementSibling === document.querySelector('.beta-tag')"))
         ok(tag + ": rótulo acessível com a versão", VERSAO in (pg.get_attribute(".beta-tag", "aria-label") or ""))
         ok(tag + ": sem rolagem lateral", pg.evaluate("document.documentElement.scrollWidth <= innerWidth"),
