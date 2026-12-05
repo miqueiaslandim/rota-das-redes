@@ -776,3 +776,7 @@ a.prog-line { color: inherit; text-decoration: none; }
 /* desafio final RDR: alternativa escolhida (sem revelar correção) */
 .opt.sel { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
 .opt.sel .k { background: var(--focus); border-color: var(--focus); color: var(--surface); }
+/* desafio final: cada questão começa logo abaixo do topo fixo (o foco não fica encoberto) */
+#rdr-run, #rdr-resultado { scroll-margin-top: 110px; }
+#rdr-run, #rdr-run .card { min-width: 0; max-width: 100%; }
+#rdr-run .qprompt, #rdr-run .opt span { overflow-wrap: anywhere; }

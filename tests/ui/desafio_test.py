@@ -105,9 +105,16 @@ with sync_playwright() as p:
         q.get_by_role("button", name="Iniciar o desafio final").focus(); q.keyboard.press("Enter"); q.wait_for_selector("#rdr-run")
         q.wait_for_function("document.activeElement && document.activeElement.id === 'dq'")
         ok(tema + " 390: ao iniciar, o foco vai para o enunciado", True)
-        q.keyboard.press("Tab"); q.keyboard.press("Enter")   # foco começa no enunciado; Tab vai para a 1ª alternativa
+        for _ in range(3):   # do enunciado, Tab passa pelo bloco de código (se houver) e chega à 1ª alternativa
+            q.keyboard.press("Tab")
+            if q.evaluate("document.activeElement.classList.contains('opt')"): break
+        q.keyboard.press("Enter")
         expect(q.locator("#rdr-run .opt.sel")).to_have_count(1)
         ok(tema + " 390: responder pelo teclado", q.locator("#rdr-run .opt.sel").count() == 1)
+        q.wait_for_function("document.activeElement && document.activeElement.classList.contains('sel')")   # o foco volta à alternativa logo após a gravação
+        livre = q.evaluate("""() => { const e = document.activeElement, r = e.getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect();
+          return r.top >= t.bottom - 1 && document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(10, r.height / 2)) !== null && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(10, r.height / 2))); }""")
+        ok(tema + " 390: alternativa em foco não fica sob o topo fixo (WCAG 2.4.11)", livre)
         ok(tema + " 390: sem rolagem horizontal", q.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
         axe_run(q, "prova " + tema + " 390")
         q.click("#dq-entregar"); expect(q.locator("#rdr-run [role=alert]")).to_contain_text("sem resposta")
@@ -117,6 +124,20 @@ with sync_playwright() as p:
         ok(tema + ": pode tentar de novo", q.get_by_role("button", name="Fazer uma nova tentativa").count() == 1)
         axe_run(q, "resultado " + tema + " 390")
         c.close()
+
+    # ---------- todas as questões dos três bancos cabem em 320 px (sem rolagem lateral da página) ----------
+    c = b.new_context(viewport={"width": 320, "height": 800}); q = c.new_page()
+    for rec in ["rdr-nf", "rdr-np", "rdr-an"]:
+        q.goto(_rr.URL + "#conquistas/" + rec); q.wait_for_selector("#rdr-desafio")
+        q.evaluate("""(rec) => { const ids = window.RDR_DESAFIOS[rec].banco.map(x => x.id); const S = { labs: {}, tickets: {}, qh: {}, trlv: {}, pcapN: 0, noc: {}, trainer: { answered: 0, correct: 0, streak: 0, best: 0 }, quiz: { best: {} }, placement: null, gm: { xp: 0, badges: {}, once: {} },
+          desafios: { [rec]: { tentativas: { 'tentativa-larg-1': { v: '1.2', ids, resp: ids.map(() => -1), ini: 1 } } } } }; localStorage.clear(); localStorage.setItem('rota-das-redes:v1', JSON.stringify(S)); }""", rec)
+        q.reload(); q.wait_for_selector("#rdr-desafio"); q.get_by_role("button", name="Continuar a tentativa").click(); q.wait_for_selector("#rdr-run")
+        largas = []
+        for i in range(q.evaluate("r => window.RDR_DESAFIOS[r].perguntas", rec)):
+            if q.evaluate("document.documentElement.scrollWidth > window.innerWidth"): largas.append(q.inner_text("#dq")[:40])
+            if q.locator("#dq-next").count(): q.click("#dq-next")
+        ok(rec + ": todas as questões cabem em 320 px", not largas, largas)
+    c.close()
 
     # ---------- reset em outra aba e falha de gravação ----------
     c = b.new_context(); a1, a2 = c.new_page(), c.new_page()

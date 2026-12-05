@@ -1604,14 +1604,14 @@
     if (d.aberta) {
       var resp = d.aberta.t.resp.filter(function (x) { return x >= 0; }).length;
       var prox = d.aberta.t.resp.indexOf(-1);
-      row.append(btn('Continuar a tentativa (' + resp + ' de ' + d.aberta.t.ids.length + ' respondidas)', function () { ui.desafio = { rec: rec.id, id: d.aberta.id, i: prox < 0 ? d.aberta.t.ids.length - 1 : prox, msg: '', focus: 'dq' }; render(true); }, 'primary'));
+      row.append(btn('Continuar a tentativa (' + resp + ' de ' + d.aberta.t.ids.length + ' respondidas)', function () { ui.desafio = { rec: rec.id, id: d.aberta.id, i: prox < 0 ? d.aberta.t.ids.length - 1 : prox, msg: '', focus: 'dq' }; ui.scrollTo = 'rdr-run'; render(true); }, 'primary'));
     } else if (a.preRequisitos) {
       row.append(btn(d.tentativas.length ? 'Fazer uma nova tentativa' : 'Iniciar o desafio final', function () {
         var nt = RDR.novaTentativa(rec, rdrCtx(), shuffle, Date.now()), id = novoIdTentativa();
         gravarDesafio(function () {
           S.desafios = S.desafios || {}; var box = S.desafios[rec.id] = S.desafios[rec.id] || { tentativas: {} }; box.tentativas = box.tentativas || {};
           box.tentativas[id] = nt; return { desfazer: function () { delete box.tentativas[id]; } };
-        }, function () { ui.desafio = { rec: rec.id, id: id, i: 0, msg: '', focus: 'dq' }; }, function (m) { toast(m); });
+        }, function () { ui.desafio = { rec: rec.id, id: id, i: 0, msg: '', focus: 'dq' }; ui.scrollTo = 'rdr-run'; }, function (m) { toast(m); });
       }, 'primary'));
     }
     if (row.childNodes.length) sec.append(row);
@@ -1637,13 +1637,13 @@
     cfg.banco.forEach(function (q) { itens[q.id] = q; });
     var i = Math.max(0, Math.min(D.i, t.ids.length - 1)), q = itens[t.ids[i]], ordem = RDR.ordemOpcoes(D.id, q.id, q.opts.length), atual = t.resp[i];
     var respondidas = t.resp.filter(function (x) { return x >= 0; }).length, ultima = i === t.ids.length - 1;
-    var wrap = h('div', { class: 'page stack', id: 'rdr-run' });
+    var wrap = h('div', { class: 'stack', id: 'rdr-run' });
     wrap.append(h('p', { class: 'eyebrow' }, rec.sigla + ' · desafio final · critérios v' + RDR.VERSAO_CRITERIOS),
       h('div', { class: 'row' }, h('strong', null, 'Questão ' + (i + 1) + ' de ' + t.ids.length), h('span', { class: 'muted' }, respondidas + ' respondidas')),
       h('div', { class: 'qbar', role: 'progressbar', 'aria-label': 'Progresso no desafio', 'aria-valuemin': '0', 'aria-valuemax': String(t.ids.length), 'aria-valuenow': String(respondidas) }, h('i', { style: 'width:' + Math.round(respondidas * 100 / t.ids.length) + '%' })));
     var card = h('div', { class: 'card stack' }, h('p', { class: 'qprompt', id: 'dq', tabindex: '-1' }, q.q), q.code ? h('pre', { class: 'code', tabindex: '0' }, q.code) : null);
     var opts = h('div', { class: 'opts', role: 'group', 'aria-labelledby': 'dq' });
-    if (D.focus) { var alvo = D.focus; D.focus = null; setTimeout(function () { var el = document.getElementById(alvo); if (el) el.focus(); }, 0); }
+    if (D.focus) { var alvo = D.focus; D.focus = null; setTimeout(function () { var el = document.getElementById(alvo); if (el) el.focus({ preventScroll: true }); }, 0); }
     ordem.forEach(function (oi, pos) {
       opts.append(h('button', { type: 'button', id: 'dq-o' + pos, class: 'opt' + (atual === oi ? ' sel' : ''), 'aria-pressed': String(atual === oi), disabled: !!D.busy, onClick: function () {
         if (D.busy) return; D.busy = true;
@@ -1656,8 +1656,8 @@
     card.append(opts);
     if (D.msg) card.append(h('p', { class: 'fb no', role: 'alert' }, D.msg));
     var nav = h('div', { class: 'row' });
-    if (i > 0) nav.append(btn('Anterior', function () { D.i = i - 1; D.msg = ''; D.focus = 'dq'; render(true); }, 'small'));
-    if (!ultima) nav.append(h('button', { type: 'button', id: 'dq-next', class: 'btn primary', onClick: function () { D.i = i + 1; D.msg = ''; D.focus = 'dq'; render(true); } }, 'Próxima'));
+    if (i > 0) nav.append(btn('Anterior', function () { D.i = i - 1; D.msg = ''; D.focus = 'dq'; ui.scrollTo = 'rdr-run'; render(true); }, 'small'));
+    if (!ultima) nav.append(h('button', { type: 'button', id: 'dq-next', class: 'btn primary', onClick: function () { D.i = i + 1; D.msg = ''; D.focus = 'dq'; ui.scrollTo = 'rdr-run'; render(true); } }, 'Próxima'));
     var faltam = t.ids.length - respondidas;
     nav.append(h('button', { type: 'button', id: 'dq-entregar', class: 'btn' + (ultima ? ' primary' : ''), disabled: !!D.busy, onClick: function () {
       if (D.busy || t.fim !== undefined) return;
