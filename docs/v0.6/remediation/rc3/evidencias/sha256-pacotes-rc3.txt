@@ -1,0 +1,8 @@
+5bd36092f0dd54dfdcc3fb6ff64ab90d0069ba327805402bda60fdf3d24942f0  dist-022/rota-das-redes-beta-0.6.0-rc.3.zip
+e47b6b2eaefcd81f4bd7556e8757a14ad51742fa092215587700485275ce7ba8  dist-022/rota-das-redes-producao-0.6.0-rc.3.zip
+5bd36092f0dd54dfdcc3fb6ff64ab90d0069ba327805402bda60fdf3d24942f0  dist-077/rota-das-redes-beta-0.6.0-rc.3.zip
+e47b6b2eaefcd81f4bd7556e8757a14ad51742fa092215587700485275ce7ba8  dist-077/rota-das-redes-producao-0.6.0-rc.3.zip
+44681164bc3ac7daaa678f02031a295e2b6418dfc1963399e9b949ff7505c389  dist-022/rota-das-redes-beta-0.6.0-rc.3.sha256
+c6716fff45cd5a49c618d142204f91f0f1f393a25e2a7bad80e07258a3c17daa  dist-022/rota-das-redes-producao-0.6.0-rc.3.sha256
+44681164bc3ac7daaa678f02031a295e2b6418dfc1963399e9b949ff7505c389  dist-077/rota-das-redes-beta-0.6.0-rc.3.sha256
+c6716fff45cd5a49c618d142204f91f0f1f393a25e2a7bad80e07258a3c17daa  dist-077/rota-das-redes-producao-0.6.0-rc.3.sha256

@@ -42,3 +42,27 @@ Os manifestos e a integridade dos ZIPs passaram, sem arquivos de desenvolvimento
 Na primeira rodada de integração, o aviso de recuperação de dados ilegíveis era substituído pelo aviso de falha do espelho v1. O commit `6ce0b34` preserva ambos os avisos e acrescenta cinco verificações. A suíte do GitHub também passou a anotar o nome do arquivo e as primeiras falhas de UI.
 
 O [CI de `b131bb4`, fonte dos arquivos distribuídos](https://github.com/miqueiaslandim/rota-das-redes/actions/runs/47187257018) é separado das verificações locais. As correções foram verificadas localmente no Chromium. Produção real, DNS, painel de hospedagem, aparelhos reais, leitores de tela e conformidade WCAG integral requerem evidências próprias. A triagem e os testes locais são defensivos. O recorte adicional de persistência em Chromium passou 70 verificações no marco anterior, e o de navegação passou 195. O npm audit retornou zero alertas para o lockfile consultado.
+
+## 0.6.0-rc.3 — remediação técnica pontual (05/12/2026)
+
+SHA testado: `62595e34919de7279ed715f7f768916b4b834b57` (conteúdo empacotado de `11aa444`). Autorrevisão (Claude). Detalhes em [rc3/CHECKPOINT-RC3.md](rc3/CHECKPOINT-RC3.md) e [rc3/DIAGNOSTICO-WEBKIT.md](rc3/DIAGNOSTICO-WEBKIT.md).
+
+**CI do SHA testado:** [run 47533085866](https://github.com/miqueiaslandim/rota-das-redes/actions/runs/47533085866), com Node, Chromium, Firefox e WebKit verdes. O job inclui o pacote beta extraído e servido com `_headers` (csp, ui, noc, conquistas, pcap_merito, privacy e beta_test).
+
+| Achado | Antes | Depois |
+|---|---|---|
+| QG-01/02 WebKit | `privacy_test` falhava com Playwright 1.62.0, inclusive em `a1370d1` (run 47530716891) | Causa: leitura de Blob offline no WebKit 26.5. Com 1.65.3, análise PCAP e PCAPNG concluída offline, sem requisições. Pré-condição de ambiente no teste |
+| QG-05 security.txt | `Expires` fixo | Derivado do commit de lançamento (+330 dias). Bloqueio de pacote expirado; `--reconstrucao`. 4 testes novos, red/green 12/15 → 15/15 |
+| QG-06 privacidade | "Nada sai do navegador" | Hospedagem, telemetria, voluntariedade e limites dos testes distinguidos. Relato privado **pendente** (`enabled:false`) |
+| QG-07 XP | "+12 XP" para atividade descartada | XP só depois da gravação. Aviso de descarte. `xp_feedback_test` 11/11 (2 falhas antes) |
+| QG-04 ambientes | Selo "beta" no dev | DEV, BETA e nenhum selo, verificados nos três perfis |
+| QG-08 sem Web Locks | Garantia condicional | Recorte: 20/20 rodadas convergiram no Chromium local. Continua condicional |
+| QG-09 critérios | v1.1 | Preservados sem mudança na Etapa A |
+
+**Parecer Quality Gate da Etapa A (R3): PRONTO COM RESSALVAS.** Não há falha Crítica ou Alta aberta, e as verificações obrigatórias do marco passaram no SHA testado. Ressalvas:
+
+- relato privado ainda desativado (Média, depende do mantenedor);
+- Safari real fora deste marco;
+- sem Web Locks, a garantia continua condicional.
+
+Não autoriza publicação nem merge.

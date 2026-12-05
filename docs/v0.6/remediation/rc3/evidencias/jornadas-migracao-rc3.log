@@ -1,0 +1,22 @@
+PASS dev: ambiente identificado
+beta {"tag": 1, "tagTxt": "beta", "logo": "Rota das Redes", "robots": "noindex", "canon": "https://rota-das-redes-beta.pages.dev/", "cfg": {"nome": "Rota das Redes", "versao": "0.6.0-rc.3", "ambiente": "beta", "beta": true, "indexacao": false, "urlPublica": "https://rota-das-redes-beta.pages.dev", "formulario": "https://docs.google.com/forms/d/e/1FAIpQLSeo8rkZP3-FXoLO3NzOweFTBU8hu70VC8luq4tu-McniWsbXw/viewform", "repositorio": "https://github.com/miqueiaslandim/rota-das-redes", "pdf": false}, "versao": "Versão do site: 0.6.0-rc.3 (beta). Última revisão do conteúdo: 02/12/2026.", "secBeta": true, "f
+PASS beta: selo BETA visível, versão rc.2, formulário configurado, noindex
+prod {"tag": 0, "tagTxt": "", "logo": "Rota das Redes", "robots": "index, follow", "canon": "https://rotadasredes.com.br/", "cfg": {"nome": "Rota das Redes", "versao": "0.6.0-rc.3", "ambiente": "producao", "beta": false, "indexacao": true, "urlPublica": "https://rotadasredes.com.br", "formulario": "", "repositorio": "https://github.com/miqueiaslandim/rota-das-redes", "pdf": false}, "versao": "Versão do site: 0.6.0-rc.3. Última revisão do conteúdo: 02/12/2026.", "secBeta": false, "form": 0}
+PASS prod: sem selo BETA, logo preservada, versão rc.2 identificada, sem seção beta nem formulário
+PASS prod: index,follow e canonical institucional
+PASS beta anterior aceita o backup sintético (XP 250)
+PASS backup inválido recusado sem alterar o progresso: {"app":"rota-das-redes","schem
+PASS backup inválido recusado sem alterar o progresso: {"app":"outro","schema":2,"dat
+PASS backup inválido recusado sem alterar o progresso: {"app":"rota-das-redes","schem
+PASS candidata importa: XP, labs, quiz, tickets, treino, Central, PCAP
+PASS dados importados persistem após recarregar
+PASS f4: régua atual e domínio registrado anterior visíveis (sem criar acerto)
+PASS migração não gera XP novo ao abrir as telas
+PASS reexportação da candidata contém os dados
+PASS arquivo original da beta preservado (não alterado pelo teste)
+chaves após importação: ['rota-das-redes:backup:2026-12-05T14:49:12.194Z|antes-de-importar', 'rota-das-redes:meta', 'rota-das-redes:v1', 'rota-das-redes:ultima', 'rota-das-redes:v2']
+PASS celular: escolher R3 na topologia abre o terminal de R3
+PASS celular: na topologia, R3 continua selecionado
+PASS celular: voltar ao terminal preserva o histórico de R3
+
+17 verificações, 0 falhas

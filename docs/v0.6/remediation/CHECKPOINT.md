@@ -41,3 +41,7 @@ Os dois ZIPs foram reconstruídos com `dc5c743`, extraídos em diretórios limpo
 O CI de `dc5c743` passou em Node e no Chromium, incluindo o ZIP. No Firefox, o teste de duas abas expirou aguardando o feedback do quiz. O cenário controlado reproduziu localmente a perda do clique. Ao gravar em outra aba entre pressionar e soltar o botão do quiz, a página substituía o botão. `b131bb4` atualiza o XP no quiz em curso sem desmontar a pergunta. No reteste, a mesma interação registrou a resposta e somou os 40 XP do laboratório aos 10 do quiz. As cinco verificações de integração de progresso passaram no Chromium. O WebKit da rodada anterior estava na instalação quando o novo push o substituiu. [CI de `b131bb4`](https://github.com/miqueiaslandim/rota-das-redes/actions/runs/47187257018)
 
 Os ZIPs de `b131bb4` foram reconstruídos, extraídos e verificados pelos manifestos. Os hashes vigentes estão em [Validação](VALIDACAO.md). O ponto de retomada é o reteste do CI, com atenção ao PCAP offline no WebKit e ao quiz em duas abas no Firefox. O parecer depende dos resultados.
+
+## 0.6.0-rc.3 (05/12/2026)
+
+Remediação técnica pontual na branch `claude/v0.6-rc3`, a partir de `ae05359`. SHA testado `62595e3`, CI verde nos três motores. Ver [rc3/CHECKPOINT-RC3.md](rc3/CHECKPOINT-RC3.md).
