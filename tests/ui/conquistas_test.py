@@ -25,12 +25,15 @@ SPY = """(() => { window.__rede = []; const reg = (k, u) => window.__rede.push(k
   if (navigator.sendBeacon) { const b = navigator.sendBeacon.bind(navigator); navigator.sendBeacon = function (u) { reg('beacon', u); return b.apply(null, arguments); }; }
   window.__console = []; ['log', 'info', 'warn', 'error', 'debug'].forEach(k => { const c = console[k].bind(console); console[k] = function () { window.__console.push([].slice.call(arguments).join(' ')); return c.apply(null, arguments); }; }); })();"""
 
-def estado_nf(pg):
-    """estado sintético que cumpre o RDR-NF: quiz de Fundamentos, treino, labs e tickets do nível 1"""
-    return pg.evaluate("""() => { const S = { labs: { lab1: true, lab2: true }, tickets: {}, qh: {}, trlv: { 1: 30, 2: 30 }, pcapN: 1, noc: {},
+def estado_nf(pg, desafio=True):
+    """estado sintético do RDR-NF: pré-requisitos (quiz de Fundamentos, treino, labs e tickets do nível 1) e,
+    com desafio=True, uma tentativa encerrada e aprovada no desafio final (critérios v1.2)"""
+    return pg.evaluate("""(desafio) => { const S = { labs: { lab1: true, lab2: true }, tickets: {}, qh: {}, trlv: { 1: 30, 2: 30 }, pcapN: 1, noc: {}, desafios: {},
         trainer: { answered: 40, correct: 40, streak: 0, best: 0 }, quiz: { best: {} }, placement: null, gm: { xp: 500, badges: {}, once: {}, pcaps: 1 } };
       window.QUIZ.filter(q => q.lv === 1).forEach(q => S.qh[q.id] = 1); window.TICKETS.filter(t => t.lv === 1).forEach(t => S.tickets[t.id] = true);
-      localStorage.clear(); localStorage.setItem('rota-das-redes:v1', JSON.stringify(S)); return true; }""")
+      if (desafio) { const ids = window.RDR_DESAFIOS['rdr-nf'].banco.map(q => q.id);
+        S.desafios['rdr-nf'] = { tentativas: { 'tentativa-teste-1': { v: '1.2', ids, resp: ids.map(() => 0), ini: 1700000000000, fim: 1700000600000 } } }; }
+      localStorage.clear(); localStorage.setItem('rota-das-redes:v1', JSON.stringify(S)); return true; }""", desafio)
 
 def axe_run(pg, label):
     if not pg.evaluate("typeof axe !== 'undefined'"): pg.add_script_tag(content=axe)
@@ -54,14 +57,19 @@ with sync_playwright() as p:
     for rid in ["rdr-nf", "rdr-np", "rdr-an", "rdr-nt"]:
         pg.goto(_rr.URL + "#conquistas/" + rid); pg.wait_for_selector(".rdr-crit")
         tt = pg.inner_text("#app")
-        ok("página pública de critérios " + rid, "critérios v1.1" in tt and pg.locator(".rdr-crit li").count() >= 3)
+        ok("página pública de critérios " + rid, "critérios v1.2" in tt and pg.locator(".rdr-crit li").count() >= 3 and pg.locator("#rdr-desafio").count() == 1)
         ok(rid + ": sem selo antes de cumprir os critérios", pg.locator("#rdr-nome").count() == 0 and "Faltam" in tt)
     pg.evaluate("""() => { const S = { gm: { xp: 999999, badges: {}, once: {} } }; localStorage.clear(); localStorage.setItem('rota-das-redes:v1', JSON.stringify(S)); }""")
     pg.goto(_rr.URL + "#conquistas"); pg.reload(); pg.wait_for_selector(".rdr-card")
     ok("muito XP sem atividades não cumpre nenhum RDR", pg.locator(".rdr-card .tagc.good").count() == 0)
 
-    # ---------- estado que cumpre o RDR-NF ----------
+    # ---------- pré-requisitos sem desafio final: sem selo (v1.2) ----------
+    estado_nf(pg, False); pg.goto(_rr.URL + "#conquistas/rdr-nf"); pg.reload(); pg.wait_for_selector("#rdr-desafio")
+    ok("RDR-NF: pré-requisitos cumpridos sem desafio não liberam o selo", pg.locator("#rdr-nome").count() == 0 and "Desafio final disponível" in pg.inner_text("#rdr-desafio"), pg.inner_text("#rdr-desafio")[:200])
+
+    # ---------- estado que cumpre o RDR-NF (pré-requisitos e desafio final aprovado) ----------
     estado_nf(pg); pg.goto(_rr.URL + "#conquistas/rdr-nf"); pg.reload(); pg.wait_for_selector("#rdr-nome")
+    ok("RDR-NF: estado reconhecimento obtido", "Reconhecimento obtido" in pg.inner_text("#rdr-desafio"))
     ok("RDR-NF: todos os critérios cumpridos", pg.locator(".rdr-crit li.ok").count() == 4)
     ok("PDF desligado pela configuração", pg.locator("button:has-text('PDF')").count() == 0 and pg.evaluate("window.RR_CONFIG.pdf") is False)
     ok("campo de nome sem autocompletar e sem atributo name", pg.get_attribute("#rdr-nome", "autocomplete") == "off" and pg.get_attribute("#rdr-nome", "name") is None)
@@ -96,7 +104,7 @@ with sync_playwright() as p:
     pg.goto(_rr.URL + "#progresso"); pg.wait_for_selector("#meu-progresso")
     with pg.expect_download() as d2: pg.click("button:has-text('Baixar meu progresso')")
     ok("backup sem o nome", NOME not in open(d2.value.path(), encoding="utf-8").read())
-    ok("Meu progresso mostra a contagem de RDR", "reconhecimentos RDR com critérios cumpridos: 1 de 4" in pg.inner_text("#app"), pg.inner_text("#pg-conq") if pg.locator("#pg-conq").count() else "")
+    ok("Meu progresso mostra a contagem de RDR", "reconhecimentos RDR obtidos (critérios v1.2): 1 de 4" in pg.inner_text("#app"), pg.inner_text("#pg-conq") if pg.locator("#pg-conq").count() else "")
     ok("sem erros de script", not errs, errs)
     ctx.close()
 

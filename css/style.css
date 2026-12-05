@@ -773,3 +773,6 @@ a.prog-line { color: inherit; text-decoration: none; }
 .pv-dl dd { margin: 0; }
 @media (max-width: 560px) { .pv-dl { grid-template-columns: 1fr; } .pv-dl dd { margin-bottom: 6px; } }
 .noscript { padding: 24px; }
+/* desafio final RDR: alternativa escolhida (sem revelar correção) */
+.opt.sel { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
+.opt.sel .k { background: var(--focus); border-color: var(--focus); color: var(--surface); }

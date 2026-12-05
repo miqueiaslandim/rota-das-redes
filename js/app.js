@@ -114,7 +114,7 @@
   /* ---------- armazenamento do progresso (js/store.js) ----------
      Todo acesso passa pelo Store: valida o que lê, guarda cópia antes de corrigir dado ruim,
      nunca grava por cima de dado ilegível sem cópia e junta o que outras abas gravaram. */
-  function blank() { return { labs: {}, tickets: {}, qh: {}, trlv: {}, pcapN: 0, noc: {}, trainer: { answered: 0, correct: 0, streak: 0, best: 0 }, quiz: { best: {} }, placement: null, gm: Game.blankGm() }; }
+  function blank() { return { labs: {}, tickets: {}, qh: {}, trlv: {}, pcapN: 0, noc: {}, desafios: {}, trainer: { answered: 0, correct: 0, streak: 0, best: 0 }, quiz: { best: {} }, placement: null, gm: Game.blankGm() }; }
   var ID_ALIASES = {}; // { 'id-antigo': 'id-novo' } quando um lab, ticket ou pergunta for renomeado
   function safeStorage() {
     try { return window.localStorage; } catch (e) {
@@ -1473,7 +1473,7 @@
       })));
     var rdr = window.RDR ? RDR.CATALOGO.map(function (r) { return RDR.avaliar(r, rdrCtx()); }) : [];
     page.append(h('section', { class: 'card', 'aria-labelledby': 'pg-conq' }, h('h2', { id: 'pg-conq', class: 'h-sm' }, 'Conquistas'),
-      h('p', null, 'Nível ' + Game.rank(S.gm.xp).level + ' · ' + S.gm.xp + ' XP · ' + Game.BADGES.filter(function (b) { return S.gm.badges[b.id]; }).length + ' de ' + Game.BADGES.length + ' medalhas · reconhecimentos RDR com critérios cumpridos: ' + rdr.filter(function (x) { return x.elegivel; }).length + ' de ' + rdr.length + '.'),
+      h('p', null, 'Nível ' + Game.rank(S.gm.xp).level + ' · ' + S.gm.xp + ' XP · ' + Game.BADGES.filter(function (b) { return S.gm.badges[b.id]; }).length + ' de ' + Game.BADGES.length + ' medalhas · reconhecimentos RDR obtidos (critérios v' + (window.RDR ? RDR.VERSAO_CRITERIOS : '') + '): ' + rdr.filter(function (x) { return x.elegivel; }).length + ' de ' + rdr.length + '.'),
       h('a', { class: 'btn small', href: '#conquistas' }, 'Abrir conquistas')));
     page.append(h('section', { 'aria-labelledby': 'pg-backup' }, h('h2', { id: 'pg-backup', class: 'h-sm' }, 'Backup e restauração'), meuProgresso(), resetProgressBtn()));
     return page;
@@ -1485,7 +1485,7 @@
   function incidentes() { return (window.RR && RR.SimIncidents && RR.SimIncidents.list) || []; }
   function rdrCtx() {
     return { S: S, QUIZ: QUIZ, LINES: LINES, TICKETS: TICKETS, INCIDENTES: incidentes().map(function (d) { return d.id; }),
-      estacaoDominada: function (st) { return stationDone(st); } };
+      DESAFIOS: window.RDR_DESAFIOS || null, estacaoDominada: function (st) { return stationDone(st); } };
   }
   function cfg() { return window.RR_CONFIG || {}; }
   function urlCriterios(id) { var u = cfg().urlPublica; return /^https:\/\/[^\s]+$/.test(u || '') ? u.replace(/\/+$/, '') + '/#conquistas/' + id : ''; }
@@ -1504,8 +1504,8 @@
           var card = h('a', { class: 'rdr-card', href: '#conquistas/' + rec.id },
             rdrEmblema(rec, true),
             h('span', { class: 'rdr-txt' }, h('b', null, rec.sigla + ' · ' + rec.nome), h('span', { class: 'muted' }, rec.resumo),
-              h('span', { class: 'rdr-st' }, a.elegivel ? h('span', { class: 'tagc good' }, 'Critérios cumpridos') : h('span', { class: 'tagc' }, a.cumpridos + ' de ' + a.total + ' critérios'),
-                h('span', { class: 'bar', role: 'progressbar', 'aria-label': 'Progresso no ' + rec.sigla, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(a.pct) }, h('i', { style: 'width:' + a.pct + '%' })))));
+              h('span', { class: 'rdr-st' }, h('span', { class: 'tagc' + (a.elegivel ? ' good' : '') }, rdrEstadoCurto(a)),
+                h('span', { class: 'bar', role: 'progressbar', 'aria-label': 'Preparação para o ' + rec.sigla + ' (pré-requisitos)', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(a.pct) }, h('i', { style: 'width:' + a.pct + '%' })))));
           card.style.setProperty('--c', rec.cor); return card;
         })),
         h('p', { class: 'muted small' }, RDR.AVISO)));
@@ -1520,21 +1520,159 @@
       h('div', null, h('a', { class: 'muted small', href: '#conquistas' }, '← Todas as conquistas'),
         h('p', { class: 'eyebrow' }, 'Reconhecimento educacional · critérios v' + RDR.VERSAO_CRITERIOS + ', vigentes desde ' + RDR.VIGENCIA.split('-').reverse().join('/')),
         h('h1', { class: 'page-title' }, rec.sigla + ' · ' + rec.nome), h('p', { class: 'lead small' }, rec.resumo))));
-    page.append(h('section', { class: 'card', 'aria-labelledby': 'rdr-crit' }, h('h2', { id: 'rdr-crit', class: 'h-sm' }, 'Critérios'),
+    if (ui.desafio && ui.desafio.rec === rec.id && a.desafio.aberta && a.desafio.aberta.id === ui.desafio.id) { page.append(desafioRun(rec, a)); return page; }
+    /* a tentativa sumiu (apagada ou substituída em outra aba) ou foi encerrada: mostra o aviso pendente na página */
+    var aviso = ui.desafio && ui.desafio.rec === rec.id ? ui.desafio.msg : ''; if (ui.desafio && ui.desafio.rec === rec.id) ui.desafio = null;
+    if (aviso) page.append(h('p', { class: 'fb no', role: 'alert' }, aviso));
+    page.append(desafioBox(rec, a));
+    page.append(h('section', { class: 'card', 'aria-labelledby': 'rdr-crit' }, h('h2', { id: 'rdr-crit', class: 'h-sm' }, 'Pré-requisitos de preparação'),
+      h('p', { class: 'muted small' }, 'São os critérios da versão 1.1. Cumpri-los libera o desafio final; sozinhos, não dão o reconhecimento.'),
       h('ul', { class: 'rdr-crit' }, a.criterios.map(function (c) {
         return h('li', { class: c.ok ? 'ok' : '' }, h('span', { class: 'tagc ' + (c.ok ? 'good' : '') }, c.ok ? 'Cumprido' : 'Pendente'), ' ', c.texto,
           h('span', { class: 'muted' }, ' · neste navegador: ' + c.atual + ' de ' + c.meta + (c.unidade ? ' ' + c.unidade : '')));
       })),
       tr ? h('p', null, 'Onde praticar: ', h('a', { href: '#trilha/' + tr.slug }, 'trilha ' + tr.nome), usaCentral ? [' e ', h('a', { href: '#noc' }, 'Central de Operações')] : null, '.')
         : h('p', null, 'Onde praticar: ', h('a', { href: '#noc' }, 'Central de Operações'), ', ', h('a', { href: '#treinar' }, 'tickets'), ' e ', h('a', { href: '#pcap' }, 'analisador PCAP'), '.'),
-      h('p', { class: 'muted small' }, 'Os critérios são públicos e podem mudar em versões futuras; a versão fica registrada. XP sozinho nunca basta.')));
+      h('p', { class: 'muted small' }, 'Os critérios são públicos e podem mudar em versões futuras; a versão fica registrada. XP sozinho nunca basta.'),
+      h('p', { class: 'muted small' }, 'Histórico: ' + RDR.HISTORICO.map(function (x) { return 'v' + x.versao + ' (desde ' + x.vigencia.split('-').reverse().join('/') + '): ' + x.resumo; }).join(' '))));
     page.append(h('section', { class: 'card rdr-aviso', 'aria-labelledby': 'rdr-av' }, h('h2', { id: 'rdr-av', class: 'h-sm' }, 'O que este reconhecimento é, e o que não é'),
       h('p', null, RDR.AVISO),
       h('p', { class: 'muted small' }, 'Os critérios atuais da Central exigem evidência de uma única tentativa. Totais anteriores continuam no histórico, mas não informam o que aconteceu em cada tentativa. Selos já baixados mantêm a versão indicada no arquivo.'),
-      h('p', { class: 'muted small' }, 'Quem tem acesso ao navegador pode alterar o progresso guardado nele. Por isso o selo é um registro pessoal de estudo, não um comprovante para terceiros.')));
+      h('p', { class: 'muted small' }, 'Quem tem acesso ao navegador pode alterar o progresso guardado nele, inclusive ler as respostas no código ou editar um backup. Por isso o selo é um registro pessoal de estudo, não um comprovante para terceiros. Não há supervisão nem verificação de identidade.'),
+      h('p', { class: 'muted small' }, 'Selos baixados antes de 05/12/2026 indicam a versão 1.1 e continuam como estão; este site não altera arquivos que você já baixou. O progresso antigo não registrava a data de obtenção, então ela não é exibida.')));
     page.append(a.elegivel ? rdrGerar(rec) : h('section', { class: 'card', 'aria-labelledby': 'rdr-pend' }, h('h2', { id: 'rdr-pend', class: 'h-sm' }, 'Selo'),
-      h('p', null, 'O selo fica disponível quando todos os critérios estiverem cumpridos neste navegador. ' + (a.total - a.cumpridos === 1 ? 'Falta 1.' : 'Faltam ' + (a.total - a.cumpridos) + '.'))));
+      h('p', null, 'O selo fica disponível quando os pré-requisitos estiverem cumpridos e o desafio final aprovado, neste navegador. ' +
+        (a.preRequisitos ? 'Pré-requisitos cumpridos.' : (a.total - a.cumpridos === 1 ? 'Falta 1 pré-requisito.' : 'Faltam ' + (a.total - a.cumpridos) + ' pré-requisitos.')) + (a.desafio.aprovada ? ' Desafio final aprovado.' : ' Desafio final ainda não aprovado.'))));
     return page;
+  }
+
+  /* ---------- desafio final RDR (critérios v1.2) ----------
+     Questões: as do banco do reconhecimento (js/data-desafios.js), sem dicas nem gabarito durante a tentativa, sem XP.
+     Cada resposta é gravada na tentativa (recarregar retoma a mesma prova); a correção é recalculada por rdr.js.
+     RDR-NT: atendimento na Central iniciado como desafio final, em modo avaliação. */
+  var ESTADOS = { preparacao: 'Em preparação', disponivel: 'Desafio final disponível', iniciado: 'Desafio final iniciado',
+    'nao-aprovado': 'Desafio final não aprovado', aprovado: 'Desafio final aprovado', obtido: 'Reconhecimento obtido' };
+  function rdrEstadoCurto(a) { return a.estado === 'preparacao' ? 'Preparação: ' + a.cumpridos + ' de ' + a.total + ' pré-requisitos' : ESTADOS[a.estado]; }
+  function novoIdTentativa() {
+    return 'dsf-' + (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+  }
+  function stTitulo(id) { var t = ''; LINES.forEach(function (l) { l.stations.forEach(function (s) { if (s.id === id) t = s.title; }); }); return t || id; }
+  /* grava uma mudança no desafio dentro da trava, sobre o estado já absorvido das outras abas, e só confirma
+     se a gravação ficou na mesma geração. mudar() devolve { desfazer } ou { erro }. */
+  function tentativaDe(recId, id) { var b = (S.desafios || {})[recId]; return (b && b.tentativas && b.tentativas[id]) || null; }
+  function gravarDesafio(mudar, ok, falhou) {
+    var geracao = store.status().epoch;
+    withProgressLock(function () {
+      absorbProgress({ key: Store.KEY_V2 });
+      if (store.status().epoch !== geracao) return { erro: 'O progresso foi apagado ou substituído em outra aba. Esta ação não foi registrada.' };
+      var m = mudar(); if (!m || m.erro) return { erro: (m && m.erro) || 'A tentativa não está mais disponível.' };
+      var st = save();
+      if (!st || !st.persisted || store.status().epoch !== geracao) { if (m.desfazer) m.desfazer(); return { erro: 'Não consegui gravar no navegador. Nada foi registrado; tente de novo.' }; }
+      return { ok: true };
+    }).then(function (r) { r = r || { erro: 'Não consegui confirmar a gravação.' }; if (r.ok) ok(); else falhou(r.erro); render(true); },
+      function () { falhou('Não consegui confirmar a gravação.'); render(true); });
+  }
+  function desafioBox(rec, a) {
+    var d = a.desafio, sec = h('section', { class: 'card', id: 'rdr-desafio', 'aria-labelledby': 'rdr-df' }, h('h2', { id: 'rdr-df', class: 'h-sm' }, 'Desafio final'));
+    sec.append(h('p', null, h('span', { class: 'tagc' + (a.estado === 'obtido' ? ' good' : '') }, ESTADOS[a.estado]), ' ',
+      a.estado === 'preparacao' ? 'Cumpra os pré-requisitos abaixo para liberar o desafio. Você pode estudar e praticar tudo normalmente.' :
+      a.estado === 'aprovado' ? 'Os pré-requisitos atuais não estão todos cumpridos neste navegador; o reconhecimento volta a valer quando estiverem.' : ''));
+    if (rec.desafio.tipo === 'central') {
+      sec.append(h('ul', null,
+        h('li', null, 'Formato: um atendimento na Central de Operações iniciado por aqui como desafio final, em modo avaliação (sem dicas nem guia), com um dos incidentes existentes.'),
+        h('li', null, 'Aprovação na mesma tentativa: nota 80 ou mais, serviço restaurado, causa raiz corrigida, compreensão demonstrada e validação concluída. Nota alta sem correção ou sem validação não aprova.'),
+        h('li', null, 'Avaliações feitas antes não contam como desafio final. Tentativas: livres e gratuitas, sem cronômetro, sem perda de XP.'),
+        h('li', null, 'Limitação: os três incidentes são os mesmos da prática. Quem já os atendeu não faz a avaliação às cegas, então o desafio mede a execução do método completo, não a resolução de um problema inédito.')));
+      if (a.preRequisitos || d.aprovada) sec.append(h('div', { class: 'row' }, btn('Iniciar o desafio final na Central', function () { ui.nocFinal = 'rdr-nt'; go('noc'); }, 'primary')));
+      if (d.tentativas.length) sec.append(h('p', { class: 'lbl' }, 'Tentativas registradas'), h('ul', { class: 'rdr-hist' }, d.tentativas.map(function (x) {
+        return h('li', null, new Date(x.a.closedAt).toLocaleString('pt-BR') + ' · ' + x.a.score + '/100 · ' + (x.aprovado ? 'aprovada' : 'não aprovada'));
+      })));
+      return sec;
+    }
+    if (!d.disponivel) { sec.append(h('p', null, 'O banco de questões deste desafio não carregou. Recarregue a página.')); return sec; }
+    var cfg = window.RDR_DESAFIOS[rec.id];
+    sec.append(h('ul', null,
+      h('li', null, 'Formato: ' + d.perguntas + ' questões objetivas, contextualizadas, do conteúdo das trilhas. Sem dicas e sem gabarito durante a tentativa.'),
+      h('li', null, 'Aprovação: ' + d.minimo + '% ou mais (' + Math.ceil(d.perguntas * d.minimo / 100) + ' de ' + d.perguntas + ') numa única tentativa. Acertos de tentativas diferentes não se somam.'),
+      h('li', null, 'Tentativas livres e gratuitas, sem cronômetro e sem XP. Sair ou recarregar a página mantém a mesma prova; encerrar antes do fim corrige o que foi respondido.'),
+      h('li', null, 'Depois da entrega você vê a nota, o resultado por competência e o que revisar. As respostas de cada questão não são mostradas, para que uma nova tentativa continue medindo o que você sabe.'),
+      h('li', null, 'Limitação: as questões são fixas e ficam no próprio site; o resultado vale como registro pessoal de estudo.')));
+    sec.append(h('p', { class: 'lbl' }, 'Conteúdos avaliados'), h('ul', null, Object.keys(cfg.competencias).map(function (k) {
+      var c = cfg.competencias[k]; return h('li', null, c.nome + ' · ', h('a', { href: '#' + trackRouteOfStation(c.ref) }, stTitulo(c.ref)));
+    })));
+    var row = h('div', { class: 'row' });
+    if (d.aberta) {
+      var resp = d.aberta.t.resp.filter(function (x) { return x >= 0; }).length;
+      var prox = d.aberta.t.resp.indexOf(-1);
+      row.append(btn('Continuar a tentativa (' + resp + ' de ' + d.aberta.t.ids.length + ' respondidas)', function () { ui.desafio = { rec: rec.id, id: d.aberta.id, i: prox < 0 ? d.aberta.t.ids.length - 1 : prox, msg: '', focus: 'dq' }; render(true); }, 'primary'));
+    } else if (a.preRequisitos) {
+      row.append(btn(d.tentativas.length ? 'Fazer uma nova tentativa' : 'Iniciar o desafio final', function () {
+        var nt = RDR.novaTentativa(rec, rdrCtx(), shuffle, Date.now()), id = novoIdTentativa();
+        gravarDesafio(function () {
+          S.desafios = S.desafios || {}; var box = S.desafios[rec.id] = S.desafios[rec.id] || { tentativas: {} }; box.tentativas = box.tentativas || {};
+          box.tentativas[id] = nt; return { desfazer: function () { delete box.tentativas[id]; } };
+        }, function () { ui.desafio = { rec: rec.id, id: id, i: 0, msg: '', focus: 'dq' }; }, function (m) { toast(m); });
+      }, 'primary'));
+    }
+    if (row.childNodes.length) sec.append(row);
+    if (d.ultima) sec.append(desafioResultado(rec, d.ultima, cfg));
+    if (ui.focoResultado) { ui.focoResultado = false; setTimeout(function () { var el = document.getElementById('rdr-resultado'); if (el) el.focus(); }, 0); }
+    if (d.tentativas.length) sec.append(h('p', { class: 'lbl' }, 'Tentativas encerradas'), h('ul', { class: 'rdr-hist' }, d.tentativas.map(function (x) {
+      return h('li', null, new Date(x.t.fim).toLocaleString('pt-BR') + ' · ' + x.r.acertos + ' de ' + x.r.total + ' (' + x.r.nota + '%) · ' + (x.r.aprovado ? 'aprovada' : 'não aprovada'));
+    })));
+    return sec;
+  }
+  function desafioResultado(rec, x, cfg) {
+    var r = x.r, fortes = [], revisar = [];
+    Object.keys(r.porCompetencia).forEach(function (k) { var c = r.porCompetencia[k]; (c.acertos * 100 >= 80 * c.total ? fortes : revisar).push(c); });
+    var item = function (c) { return h('li', null, c.nome + ': ' + c.acertos + ' de ' + c.total, c.ref ? ' · ' : null, c.ref ? h('a', { href: '#' + trackRouteOfStation(c.ref) }, 'revisar ' + stTitulo(c.ref)) : null); };
+    return h('div', { class: 'stack rdr-res', id: 'rdr-resultado', tabindex: '-1' },
+      h('p', null, h('b', null, 'Última tentativa: ' + r.acertos + ' de ' + r.total + ' (' + r.nota + '%) · ' + (r.aprovado ? 'aprovada' : 'não aprovada')),
+        r.aprovado ? ' Você demonstrou o conhecimento avaliado neste desafio.' : ' A aprovação pede ' + cfg.minimo + '%. Revise os pontos abaixo e tente de novo quando quiser.'),
+      fortes.length ? [h('p', { class: 'lbl' }, 'Pontos fortes'), h('ul', null, fortes.map(item))] : null,
+      revisar.length ? [h('p', { class: 'lbl' }, 'Pontos para revisar'), h('ul', null, revisar.map(item))] : null);
+  }
+  function desafioRun(rec, a) {
+    var D = ui.desafio, t = a.desafio.aberta.t, cfg = window.RDR_DESAFIOS[rec.id], itens = {};
+    cfg.banco.forEach(function (q) { itens[q.id] = q; });
+    var i = Math.max(0, Math.min(D.i, t.ids.length - 1)), q = itens[t.ids[i]], ordem = RDR.ordemOpcoes(D.id, q.id, q.opts.length), atual = t.resp[i];
+    var respondidas = t.resp.filter(function (x) { return x >= 0; }).length, ultima = i === t.ids.length - 1;
+    var wrap = h('div', { class: 'page stack', id: 'rdr-run' });
+    wrap.append(h('p', { class: 'eyebrow' }, rec.sigla + ' · desafio final · critérios v' + RDR.VERSAO_CRITERIOS),
+      h('div', { class: 'row' }, h('strong', null, 'Questão ' + (i + 1) + ' de ' + t.ids.length), h('span', { class: 'muted' }, respondidas + ' respondidas')),
+      h('div', { class: 'qbar', role: 'progressbar', 'aria-label': 'Progresso no desafio', 'aria-valuemin': '0', 'aria-valuemax': String(t.ids.length), 'aria-valuenow': String(respondidas) }, h('i', { style: 'width:' + Math.round(respondidas * 100 / t.ids.length) + '%' })));
+    var card = h('div', { class: 'card stack' }, h('p', { class: 'qprompt', id: 'dq', tabindex: '-1' }, q.q), q.code ? h('pre', { class: 'code', tabindex: '0' }, q.code) : null);
+    var opts = h('div', { class: 'opts', role: 'group', 'aria-labelledby': 'dq' });
+    if (D.focus) { var alvo = D.focus; D.focus = null; setTimeout(function () { var el = document.getElementById(alvo); if (el) el.focus(); }, 0); }
+    ordem.forEach(function (oi, pos) {
+      opts.append(h('button', { type: 'button', id: 'dq-o' + pos, class: 'opt' + (atual === oi ? ' sel' : ''), 'aria-pressed': String(atual === oi), disabled: !!D.busy, onClick: function () {
+        if (D.busy) return; D.busy = true;
+        gravarDesafio(function () {
+          var tt = tentativaDe(rec.id, D.id); if (!tt || tt.fim !== undefined || tt.ids[i] !== q.id) return { erro: 'Esta tentativa foi encerrada ou mudou em outra aba.' };
+          var ant = tt.resp[i]; tt.resp[i] = oi; return { desfazer: function () { tt.resp[i] = ant; } };
+        }, function () { D.busy = false; D.msg = ''; D.confirmar = false; D.focus = 'dq-o' + pos; }, function (m) { D.busy = false; D.msg = m; });
+      } }, h('span', { class: 'k' }, 'ABCD'[pos]), h('span', null, q.opts[oi])));
+    });
+    card.append(opts);
+    if (D.msg) card.append(h('p', { class: 'fb no', role: 'alert' }, D.msg));
+    var nav = h('div', { class: 'row' });
+    if (i > 0) nav.append(btn('Anterior', function () { D.i = i - 1; D.msg = ''; D.focus = 'dq'; render(true); }, 'small'));
+    if (!ultima) nav.append(h('button', { type: 'button', id: 'dq-next', class: 'btn primary', onClick: function () { D.i = i + 1; D.msg = ''; D.focus = 'dq'; render(true); } }, 'Próxima'));
+    var faltam = t.ids.length - respondidas;
+    nav.append(h('button', { type: 'button', id: 'dq-entregar', class: 'btn' + (ultima ? ' primary' : ''), disabled: !!D.busy, onClick: function () {
+      if (D.busy || t.fim !== undefined) return;
+      if (faltam && !D.confirmar) { D.confirmar = true; D.msg = 'Ainda há ' + faltam + ' sem resposta; elas contam como erradas. Clique de novo em Entregar para confirmar.'; render(true); return; }
+      D.busy = true;
+      gravarDesafio(function () {
+        var tt = tentativaDe(rec.id, D.id); if (!tt || tt.fim !== undefined) return { erro: 'Esta tentativa já foi encerrada.' };
+        tt.fim = Math.max(Date.now(), tt.ini); return { desfazer: function () { delete tt.fim; } };
+      }, function () { ui.desafio = null; ui.scrollTo = 'rdr-resultado'; ui.focoResultado = true; },
+        function (m) { D.busy = false; D.msg = m; });
+    } }, 'Entregar o desafio'));
+    card.append(nav);
+    wrap.append(card, h('div', { class: 'row' }, btn('Sair e continuar depois', function () { ui.desafio = null; render(true); }, 'small')),
+      h('p', { class: 'muted small' }, 'Sem dicas, sem gabarito e sem XP durante o desafio. Recarregar ou sair mantém a mesma prova.'));
+    return wrap;
   }
   /* geração local do selo: nome opcional, só em memória enquanto a página está aberta; nada é enviado nem guardado */
   function rdrGerar(rec) {

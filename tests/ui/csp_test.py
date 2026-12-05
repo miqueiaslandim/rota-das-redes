@@ -64,6 +64,8 @@ with sync_playwright() as p:
     ok("backup baixa com a CSP ativa", d.value.suggested_filename.endswith(".json"))
     pg.evaluate("""() => { const S = { labs: { lab1: true, lab2: true }, tickets: {}, qh: {}, trlv: { 1: 30, 2: 30 }, pcapN: 1, noc: {}, trainer: { answered: 40, correct: 40, streak: 0, best: 0 }, quiz: { best: {} }, gm: { xp: 1, badges: {}, once: {}, pcaps: 1 } };
       window.QUIZ.filter(q => q.lv === 1).forEach(q => S.qh[q.id] = 1); window.TICKETS.filter(t => t.lv === 1).forEach(t => S.tickets[t.id] = true);
+      /* critérios v1.2: o selo exige também uma tentativa aprovada no desafio final */
+      const ids = window.RDR_DESAFIOS['rdr-nf'].banco.map(q => q.id); S.desafios = { 'rdr-nf': { tentativas: { 'tentativa-csp-1': { v: '1.2', ids, resp: ids.map(() => 0), ini: 1, fim: 2 } } } };
       localStorage.setItem('rota-das-redes:v1', JSON.stringify(S)); localStorage.removeItem('rota-das-redes:v2'); }""")
     pg.goto(_rr.URL + "#conquistas/rdr-nf"); pg.reload(); pg.wait_for_selector("#rdr-nome")
     with pg.expect_download() as d2: pg.click("button:has-text('Baixar selo (PNG)')")

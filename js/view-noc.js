@@ -54,7 +54,7 @@
       var all = loadAll(epoch), k = keyOf(s.mode, s.def.id), cur = all.items[k];
       /* Preserva a tentativa gravada em outra aba depois de abrir esta. */
       if (cur && cur.tab && cur.tab !== TAB && cur.upd > M.savedAt) { M.saveErr = 'outra-aba'; showSave(); return; }
-      var rec = s.toRecord(); rec.upd = Date.now(); rec.tab = TAB; rec.attemptId = M.attemptId; rec.ui = { dev: M.dev, panel: M.panel };
+      var rec = s.toRecord(); rec.upd = Date.now(); rec.tab = TAB; rec.attemptId = M.attemptId; rec.ui = { dev: M.dev, panel: M.panel }; if (M.final) rec.final = M.final;
       all.epoch = epoch; all.items[k] = rec; M.saveErr = writeJSON(SKEY, all); if (!M.saveErr) M.savedAt = rec.upd; showSave();
     }).catch(function () { if (M.sess === s) { M.saveErr = 'falha'; showSave(); } });
   }
@@ -86,6 +86,9 @@
 
     /* ====================== fila de chamados ====================== */
     function lobby() {
+      /* desafio final do RDR-NT (critérios v1.2): iniciado pela página do reconhecimento; só em modo avaliação */
+      var finalRdr = ctx.ui.nocFinal === 'rdr-nt';
+      if (finalRdr) M.mode = 'avaliacao';
       var noc = S.noc || {}, saved = listSaved(), aval = M.mode === 'avaliacao';
       var modeBtns = h('div', { class: 'row noc-mode', role: 'group', 'aria-label': 'Modo de atendimento' }, [['treino', 'Treino'], ['avaliacao', 'Avaliação às cegas']].map(function (m) {
         return h('button', { type: 'button', class: 'chip', 'aria-pressed': M.mode === m[0] ? 'true' : 'false', onClick: function () { M.mode = m[0]; P.mode = m[0]; savePrefs(); ctx.rerender(false); } }, m[1]);
@@ -98,7 +101,8 @@
           var complete = attempts.some(function (a) { return a.outcome === 'resolvido' && a.understood && a.validated; });
           st = (complete ? 'Resolvido e compreendido' : r.r ? 'Serviço restaurado em atendimento anterior' : 'Atendido, sem resolver') + ' · melhor nota ' + r.sc;
         } else st = rec ? 'Em andamento' : 'Novo';
-        var actions = rec ? [btn('Continuar', function () { resume(k); }, 'primary small'), confirmBtn('rec-' + k, 'Recomeçar', 'Confirmar: descartar e recomeçar', function () { open(d.id, M.mode); })]
+        var actions = finalRdr ? [btn('Atender como desafio final', function () { ctx.ui.nocFinal = null; open(d.id, 'avaliacao', 'rdr-nt'); }, 'primary small')]
+          : rec ? [btn('Continuar', function () { resume(k); }, 'primary small'), confirmBtn('rec-' + k, 'Recomeçar', 'Confirmar: descartar e recomeçar', function () { open(d.id, M.mode); })]
           : [btn(r ? 'Atender de novo' : 'Atender', function () { open(d.id, M.mode); }, 'primary small')];
         return h('li', { class: 'noc-q' },
           h('div', { class: 'noc-q-main' },
@@ -114,7 +118,10 @@
       return h('div', { class: 'page' },
         h('div', null, h('h1', { class: 'page-title' }, 'Central de Operações'),
           h('p', { class: 'lvinfo' }, 'Atenda chamados em uma rede simulada: investigue com o terminal, registre evidências e hipóteses, corrija, valide e documente. A causa não é revelada: você descobre.')),
-        h('section', { class: 'card noc-modes', 'aria-labelledby': 'noc-modo' }, h('h2', { id: 'noc-modo', class: 'h-sm' }, 'Modo'), modeBtns,
+        finalRdr ? h('section', { class: 'card', id: 'noc-final', 'aria-labelledby': 'noc-final-h' }, h('h2', { id: 'noc-final-h', class: 'h-sm' }, 'Desafio final RDR-NT'),
+          h('p', null, 'Escolha um incidente. O atendimento será em modo avaliação (sem dicas nem guia) e ficará registrado como desafio final. Aprovação na mesma tentativa: nota 80 ou mais, serviço restaurado, causa raiz corrigida, compreensão e validação.'),
+          h('div', { class: 'row' }, btn('Cancelar o desafio final', function () { ctx.ui.nocFinal = null; ctx.rerender(false); }, 'small'))) : null,
+        finalRdr ? null : h('section', { class: 'card noc-modes', 'aria-labelledby': 'noc-modo' }, h('h2', { id: 'noc-modo', class: 'h-sm' }, 'Modo'), modeBtns,
           h('p', { class: 'muted' }, aval
             ? 'Avaliação às cegas: sem área nem protocolo do chamado, sem dicas e sem validação assistida. As hipóteses vêm de um catálogo geral e o diagnóstico é feito escolhendo o equipamento e a tecnologia. Mudanças feitas e desfeitas por tentativa e erro custam pontos, como custariam em produção.'
             : 'Treino: a área do chamado aparece, há dicas, uma lista de hipóteses do próprio chamado e um botão que confere a resolução. Bom para aprender o método.')),
@@ -137,8 +144,9 @@
     }
     function reset0() { stop(); M.dev = null; M.outs = {}; M.hist = {}; M.hevOpen = {}; M.panel = 'evid'; M.report = null; M.xp = []; M.confirm = null; M.logFilter = { dev: '', q: '' }; M.zoom = { k: 1, x: 0, y: 0 }; M.max = null; M.warn = []; M.saveErr = null; M.closedAt = null; M.historySaved = false; M.historyError = null; M.savedAt = 0; M.lastAct = Date.now(); M.layer = { addr: false, proto: false }; }
     function attach(s) { s.onChange = function () { M.lastAct = Date.now(); schedule(); }; }
-    function open(id, mode) {
+    function open(id, mode, final) {
       reset0(); var aval = mode === 'avaliacao';
+      M.final = aval && final === 'rdr-nt' ? 'rdr-nt' : null;
       M.epoch = generation(); M.attemptId = newAttemptId();
       M.sess = SESS.create(id, { mode: mode, blind: aval && isBlind(id) }); attach(M.sess);
       M.savedAt = Date.now();
@@ -147,7 +155,7 @@
     function resume(k) {
       var epoch = generation(), rec = loadAll(epoch).items[k], r = SESS.restore(rec);
       if (r.error) { ctx.toast('Não foi possível retomar o atendimento (' + r.error + '). Use Recomeçar para abrir outra tentativa.'); ctx.rerender(false); return; }
-      reset0(); M.epoch = epoch; M.attemptId = savedAttemptId(rec);
+      reset0(); M.epoch = epoch; M.attemptId = savedAttemptId(rec); M.final = rec.final === 'rdr-nt' && rec.mode === 'avaliacao' ? 'rdr-nt' : null;
       M.sess = r.sess; attach(M.sess); M.warn = r.warn; M.savedAt = rec.upd || 0;
       var ui = rec.ui || {}; if (ui.dev && M.sess.lab.devices[ui.dev]) M.dev = ui.dev; if (/^(evid|hip|logs|mud|dicas|fech)$/.test(ui.panel || '')) M.panel = ui.panel;
       if (M.sess.mode === 'avaliacao' && M.panel === 'dicas') M.panel = 'evid';
@@ -564,7 +572,7 @@
         }
         noc[id] = W.Store.recordNocAttempt(old, attemptId, { score: r.total, rubric: r.rubrica, mode: r.modo,
           blind: r.asCegas, restored: r.resolvido, rootCorrected: r.raizCorrigida, understood: r.compreendeu,
-          validated: SESS.validated(r), closedAt: closedAt, outcome: r.status.real });
+          validated: SESS.validated(r), closedAt: closedAt, outcome: r.status.real, final: M.final || undefined });
         var xp = SESS.xpFor(r, S.gm.once || {}).filter(function (x) { return ctx.award(x[0], x[1], true, true) !== null; });
         var saved = ctx.save();
         if (!saved || !saved.persisted || generation() !== epoch) {
@@ -602,7 +610,8 @@
       var modo = r.modo === 'avaliacao' ? 'Modo avaliação' + (r.asCegas ? ' (às cegas)' : ' (não às cegas: você já tinha atendido este chamado)') : 'Modo treino';
       return h('div', { class: 'page' },
         h('div', null, btn('← Fila de chamados', function () { M.sess = null; M.report = null; ctx.rerender(false); }, 'small'),
-          h('p', { class: 'noc-q-id' }, d.chamado.id + ' · ' + d.area + ' · ' + modo), h('h1', { class: 'page-title' }, 'Avaliação do atendimento'), h('p', { class: 'lvinfo' }, d.titulo)),
+          h('p', { class: 'noc-q-id' }, d.chamado.id + ' · ' + d.area + ' · ' + modo), h('h1', { class: 'page-title' }, 'Avaliação do atendimento'), h('p', { class: 'lvinfo' }, d.titulo),
+          M.final ? h('p', { class: 'tagc', id: 'noc-final-res' }, M.historySaved ? 'Registrado como desafio final do RDR-NT. ' : 'Desafio final do RDR-NT: aguardando o registro. ', h('a', { href: '#conquistas/rdr-nt' }, 'Ver o resultado no reconhecimento')) : null),
         h('section', { class: 'card noc-score', 'aria-label': 'Resultado' },
           h('div', { class: 'noc-total' }, h('strong', null, String(r.total)), h('span', null, 'de 100')),
           h('div', null, h('p', { class: 'h-sm' }, r.quadrante),
