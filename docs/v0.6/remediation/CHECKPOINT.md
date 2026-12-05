@@ -45,3 +45,15 @@ Os ZIPs de `b131bb4` foram reconstruídos, extraídos e verificados pelos manife
 ## 0.6.0-rc.3 (05/12/2026)
 
 Remediação técnica pontual na branch `claude/v0.6-rc3`, a partir de `ae05359`. SHA testado `62595e3`, CI verde nos três motores. Ver [rc3/CHECKPOINT-RC3.md](rc3/CHECKPOINT-RC3.md).
+
+## 0.6.0-rc.4 (05/12/2026)
+
+Desafio final RDR v1.2 na mesma branch. SHA testado `51bfdba` (código = `700dd20`), CI verde nos três motores. Ver [rc4/CHECKPOINT-RC4.md](rc4/CHECKPOINT-RC4.md). Propostas visuais não integradas em [rc4/PROPOSTAS-VISUAIS.md](rc4/PROPOSTAS-VISUAIS.md).
+
+Para retomar: `git switch claude/v0.6-rc3`. Próximas decisões do mantenedor:
+
+- homologação humana (Safari real incluso);
+- RDR-NT às cegas;
+- revisão pedagógica independente do banco;
+- aprovação das propostas UX-01 e de ícones;
+- ativação do relato privado.

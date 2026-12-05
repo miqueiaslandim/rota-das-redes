@@ -66,3 +66,30 @@ SHA testado: `62595e34919de7279ed715f7f768916b4b834b57` (conteúdo empacotado de
 - sem Web Locks, a garantia continua condicional.
 
 Não autoriza publicação nem merge.
+
+## 0.6.0-rc.4 — desafio final RDR v1.2 (05/12/2026)
+
+- **SHA testado:** `51bfdba`. O código e o conteúdo empacotado são iguais aos de `700dd20`; os commits seguintes mudam só `docs/`.
+- **CI:** [run 47539462104](https://github.com/miqueiaslandim/rota-das-redes/actions/runs/47539462104). Node, Chromium, Firefox e WebKit verdes: 23/23 arquivos de interface em cada motor e desafio no pacote beta extraído.
+- **Correção registrada no caminho:** a run 47536448053 (`40ddd4c`) falhou no Firefox com alvo encoberto no desafio, em alto contraste a 390 px. A causa foi corrigida em `700dd20`, com testes de foco não encoberto e de largura das 75 questões.
+- **Detalhes:**
+  - [rc4/CHECKPOINT-RC4.md](rc4/CHECKPOINT-RC4.md)
+  - [rc4/CRITERIOS-RDR-v1.2.md](rc4/CRITERIOS-RDR-v1.2.md)
+  - [rc4/MATRIZ-COMPETENCIAS.md](rc4/MATRIZ-COMPETENCIAS.md)
+  - [rc4/MIGRACAO-v1.2.md](rc4/MIGRACAO-v1.2.md)
+  - propostas não integradas: [rc4/PROPOSTAS-VISUAIS.md](rc4/PROPOSTAS-VISUAIS.md)
+
+**Parecer Quality Gate da Etapa B (R3): PRONTO COM RESSALVAS.**
+
+Nenhuma falha Crítica ou Alta está aberta, e os critérios obrigatórios executados passaram no SHA testado.
+
+Ressalvas abertas:
+
+- RDR-NT sem avaliação às cegas, por decisão pendente do mantenedor;
+- banco fixo do tamanho da prova;
+- questões revisadas só pelo implementador; falta revisão pedagógica independente;
+- abas anteriores à rc.4 podem descartar `desafios` em gravação concorrente;
+- Safari real, leitor de tela e dispositivo real não foram verificados;
+- relato privado de vulnerabilidades desativado.
+
+Este parecer não autoriza publicação, merge nem promoção.

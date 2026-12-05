@@ -8,7 +8,7 @@ Data: 05/12/2026. Branch `claude/v0.6-rc3`. Separado do checkpoint técnico da r
 |---|---|
 | Checkpoint técnico rc.3 (testado) | `62595e34919de7279ed715f7f768916b4b834b57` |
 | Último conteúdo empacotado da rc.4 | `700dd20` (ver `git log`) |
-| SHA testado no CI | o commit que contém este arquivo (só `docs/` mudou desde `700dd20`) |
+| SHA testado no CI | `51bfdba` (run 47539462104, três motores verdes; só `docs/` mudou desde `700dd20`) |
 
 ## Commits da Etapa B e C
 
@@ -44,7 +44,7 @@ Data: 05/12/2026. Branch `claude/v0.6-rc3`. Separado do checkpoint técnico da r
 | Interface Chromium (local, código de `700dd20`) | 23/23 arquivos |
 | `desafio_test` (local, repetido 4×) | 53/53 em cada rodada, depois de corrigir duas instabilidades do próprio teste (bloco de código no caminho do Tab; espera pelo foco) |
 | Pacotes extraídos com `_headers` | beta: 14 arquivos de UI ✅; produção: 6 ✅ |
-| CI (três motores) | ver o run do commit que contém este arquivo (registrado em VALIDACAO.md) |
+| CI (três motores) | run 47539462104 em `51bfdba`: Node, Chromium, Firefox e WebKit verdes (23/23 de UI em cada motor e pacote beta) |
 
 ## Pacotes reconstruídos para revisão local (não aprovados para publicação)
 
