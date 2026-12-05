@@ -349,7 +349,7 @@
     var sopts = { protegeTentativa: opts.protegeTentativa || null };
     var now = opts.now || function () { return new Date(); };
     var rand = opts.rand || function () { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); };
-    var L = { rev: 0, epoch: 'genesis', mode: 'rw', reason: null, persisted: true, mirrorOk: true, lastError: null, backupKey: null, onExternal: null, loaded: false };
+    var L = { rev: 0, wid: null, epoch: 'genesis', mode: 'rw', reason: null, persisted: true, mirrorOk: true, lastError: null, backupKey: null, onExternal: null, loaded: false };
 
     function get(k) { return ls.getItem(k); }
     function put(k, v) { ls.setItem(k, v); }
@@ -380,9 +380,12 @@
     }
     function v1Legacy(txt) { var o; try { o = JSON.parse(txt); } catch (e) { return null; } return isObj(o) ? o : null; }
     function epochOf(env) { return typeof env.epoch === 'string' && env.epoch ? env.epoch : 'genesis'; }
-    function envelope(S, epoch, rev, v1sig) {
-      return { app: APP, schema: SCHEMA, rev: rev, epoch: epoch, savedAt: now().toISOString(), v1sig: v1sig || null, data: S };
+    /* wid: identificador de cada gravação. Sem Web Locks, duas abas podem gravar a mesma rev; o wid diferente
+       denuncia a sobrescrita, e a próxima leitura combina em vez de ignorar (rc.5). */
+    function envelope(S, epoch, rev, v1sig, wid) {
+      return { app: APP, schema: SCHEMA, rev: rev, epoch: epoch, wid: wid || null, savedAt: now().toISOString(), v1sig: v1sig || null, data: S };
     }
+    function widOf(env) { return typeof env.wid === 'string' && env.wid ? env.wid : null; }
 
     /* ---------- load ---------- */
     function load() {
@@ -405,7 +408,7 @@
           setStatus('ro', 'future-schema'); state = sanitize(pe.env.data, blank, aliases, sopts).data;
           L.rev = num(pe.env.rev, 0); L.epoch = epochOf(pe.env); return { state: state, status: status() };
         } else {
-          env = pe.env; L.rev = num(env.rev, 0); L.epoch = epochOf(env);
+          env = pe.env; L.rev = num(env.rev, 0); L.epoch = epochOf(env); L.wid = widOf(env);
           var sv = sanitize(env.data, blank, aliases, sopts); state = sv.data;
           if (sv.changes.length) {
             var bk2 = backup(raw2, 'corrigido');
@@ -445,7 +448,8 @@
         if (mirror && L.mirrorOk) {
           v1text = JSON.stringify(epoch.startsWith('rdr-') ? Object.assign({}, S, { [EPOCH_V1]: epoch }) : S);
         }
-        envText = JSON.stringify(envelope(S, epoch, rev, v1text && hash(v1text)));
+        var wid = 'w' + rand();
+        envText = JSON.stringify(envelope(S, epoch, rev, v1text && hash(v1text), wid));
         try { put(KEY_V2, envText); }
         catch (e1) {
           if (keepBackups || errKind(e1) !== 'quota') throw e1;
@@ -453,7 +457,7 @@
           put(KEY_V2, envText);
         }
       } catch (e2) { L.persisted = false; L.reason = L.lastError = errKind(e2); return false; }
-      L.epoch = epoch; L.rev = rev; L.persisted = true; L.lastError = null;
+      L.epoch = epoch; L.rev = rev; L.wid = wid; L.persisted = true; L.lastError = null;
       if (L.reason === 'blocked' || L.reason === 'quota' || L.reason === 'changed-elsewhere') L.reason = null;
       L.mirrorFailed = !!(mirror && !L.mirrorOk);
       if (v1text !== null) { try { put(KEY_V1, v1text); } catch (e3) { L.mirrorFailed = true; } }
@@ -490,7 +494,7 @@
         if (env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return status(); }
         if (epochOf(env) !== L.epoch) { absorb(S, env); return status(true); }
         rev = num(env.rev, 0);
-        if (rev !== L.rev) { mergeInto(S, sanitize(env.data, blank, aliases, sopts).data, o.authoritative); changed = true; }
+        if (rev !== L.rev || widOf(env) !== L.wid) { mergeInto(S, sanitize(env.data, blank, aliases, sopts).data, o.authoritative); changed = true; }
       }
       commit(S, L.epoch, rev + 1, false);
       return status(changed);
@@ -507,7 +511,7 @@
         if (cur.env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return failed(message()); }
         if (absorbGeneration(cur.env, S)) return failed('O progresso mudou em outra aba. Revise os dados antes de confirmar novamente.');
         rev = num(cur.env.rev, 0);
-        if (rev !== L.rev) mergeInto(before, sanitize(cur.env.data, blank, aliases, sopts).data);
+        if (rev !== L.rev || widOf(cur.env) !== L.wid) mergeInto(before, sanitize(cur.env.data, blank, aliases, sopts).data);
       }
       if (expectedEpoch != null && expectedEpoch !== epoch) return failed('O progresso mudou em outra aba. Revise os dados antes de confirmar novamente.');
       if (cur.bad && !backup(cur.raw, 'v2-ilegivel-durante-uso', true)) return failed('Não consegui guardar o original ilegível. O progresso anterior foi mantido.');
@@ -567,15 +571,16 @@
       var epoch = epochOf(env);
       if (epoch === L.epoch) return false;
       replaceContents(S, sanitize(env.data, blank, aliases, sopts).data);
-      L.epoch = epoch; L.rev = num(env.rev, 0); L.persisted = true; L.lastError = null; L.reason = 'changed-elsewhere';
+      L.epoch = epoch; L.rev = num(env.rev, 0); L.wid = widOf(env); L.persisted = true; L.lastError = null; L.reason = 'changed-elsewhere';
       return true;
     }
     function absorb(S, env) { // chamado pela aplicação quando outra aba gravou
       if (!env) return true;
       if (env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return true; }
       if (absorbGeneration(env, S)) return true;
-      if (num(env.rev, 0) <= L.rev) return false;
-      mergeInto(S, sanitize(env.data, blank, aliases, sopts).data); L.rev = num(env.rev, 0); return true;
+      var r = num(env.rev, 0);
+      if (r < L.rev || (r === L.rev && widOf(env) === L.wid)) return false;
+      mergeInto(S, sanitize(env.data, blank, aliases, sopts).data); L.rev = r; L.wid = widOf(env); return true;
     }
 
     function listBackups() {

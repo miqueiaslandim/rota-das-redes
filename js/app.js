@@ -174,7 +174,30 @@
     if (e && store.absorb(S, e.env)) { pstatus = store.status(); Game.ensure(S); return true; }
     return false;
   }
-  window.addEventListener('storage', function (ev) { if (absorbProgress(ev)) refreshProgress(); });
+  /* Sem Web Locks não há exclusão mútua entre abas: duas gravações simultâneas podem fazer a segunda sobrescrever a
+     primeira (reproduzido: 4 de 30 rodadas no Chromium perderam uma resposta do desafio). Quando a gravação da outra
+     aba chega aqui, a combinação por questão já recoloca no estado desta aba o que ela registrou; se o armazenamento
+     não tem esse registro (resposta mais recente ou entrega), esta aba grava de novo. Converge porque a combinação é
+     idempotente; não cobre a aba que foi fechada antes de receber o evento. */
+  function desafioFaltando() {
+    var cur; try { cur = store.onStorage({ key: Store.KEY_V2 }); } catch (e) { return false; }
+    var env = cur && cur.env; if (!env || !env.data) return false;
+    var ed = env.data.desafios || {}, falta = false;
+    Object.keys(S.desafios || {}).forEach(function (rec) {
+      var ts = (S.desafios[rec] && S.desafios[rec].tentativas) || {}, es = (ed[rec] && ed[rec].tentativas) || {};
+      Object.keys(ts).forEach(function (id) {
+        var t = ts[id], e = es[id];
+        if (!e || (t.fim !== undefined && e.fim === undefined)) { falta = true; return; }
+        if (t.fim === undefined && e.fim === undefined && t.at) t.at.forEach(function (x, i) { if (x > ((e.at && e.at[i]) || 0)) falta = true; });
+      });
+    });
+    return falta;
+  }
+  window.addEventListener('storage', function (ev) {
+    if (!absorbProgress(ev)) return;
+    refreshProgress();
+    if (desafioFaltando()) withProgressLock(function () { absorbProgress({ key: Store.KEY_V2 }); save(); });
+  });
 
   /* ---------- recompensas: XP, avisos, confete, som ---------- */
   var actx = null;
