@@ -33,7 +33,7 @@ const V1 = Store.KEY_V1, V2 = Store.KEY_V2;
 { const ls = new FakeLS(), st = mk(ls); const r = st.load(); ok('limpo: abre em branco e gravável', r.status.mode === 'rw' && r.status.persisted && r.state.gm.xp === 0);
   const S = r.state; S.labs.lab1 = true; const s = st.save(S);
   const env = JSON.parse(ls.getItem(V2));
-  ok('limpo: grava envelope v2 com esquema, rev e epoch', env.schema === 2 && env.rev === 1 && env.app === 'rota-das-redes' && typeof env.epoch === 'string' && env.data.labs.lab1 === true && s.persisted);
+  ok('limpo: grava envelope v2 com esquema, rev e epoch', env.schema === Store.SCHEMA && Store.SCHEMA === 3 && env.rev === 1 && env.app === 'rota-das-redes' && typeof env.epoch === 'string' && env.data.labs.lab1 === true && s.persisted);
   ok('limpo: espelho v1 idêntico aos dados', ls.getItem(V1) === JSON.stringify(S) && env.v1sig === Store.hash(ls.getItem(V1))); }
 
 // 2. migração v1 -> v2 sem perder nada, e v1 continua legível pelo site antigo (rollback)
@@ -94,7 +94,7 @@ const V1 = Store.KEY_V1, V2 = Store.KEY_V2;
   ok('sem poluição de protótipo', ({}).polluted === undefined && r.state.labs.lab1 === true && !Object.prototype.hasOwnProperty.call(r.state.labs, '__proto__') && r.state.gm.once.ok === 1); }
 
 // 8. versão futura do esquema: somente leitura
-{ const ls = new FakeLS(); const env = JSON.stringify({ app: 'rota-das-redes', schema: 3, rev: 9, epoch: 'x', data: progress() }); ls.setItem(V2, env);
+{ const ls = new FakeLS(); const env = JSON.stringify({ app: 'rota-das-redes', schema: Store.SCHEMA + 1, rev: 9, epoch: 'x', data: progress() }); ls.setItem(V2, env); // esquema futuro
   const st = mk(ls), r = st.load();
   ok('esquema futuro: somente leitura e aviso', r.status.mode === 'ro' && r.status.reason === 'future-schema' && /mais nova/.test(r.status.message));
   r.state.labs.novo = true; st.save(r.state);
@@ -150,7 +150,7 @@ const V1 = Store.KEY_V1, V2 = Store.KEY_V2;
 
 // 13. exportar e importar
 { const P = progress(), txt = Store.exportText(P, NOW), o = JSON.parse(txt);
-  ok('exporta: envelope com app, esquema, data e verificação', o.app === 'rota-das-redes' && o.schema === 2 && o.exportedAt && o.check && o.data.gm.xp === 340);
+  ok('exporta: envelope com app, esquema, data e verificação', o.app === 'rota-das-redes' && o.schema === Store.SCHEMA && o.exportedAt && o.check && o.data.gm.xp === 340);
   const ls = new FakeLS(), st = mk(ls), S = st.load().state, p = st.parseImport(txt);
   ok('importa: arquivo válido e resumo', p.ok && p.summary.xp === 340 && p.summary.labs === 1 && p.summary.acertadas === 1);
   const r = st.applyImport(S, p, 'replace');
@@ -169,7 +169,7 @@ const V1 = Store.KEY_V1, V2 = Store.KEY_V2;
   const sujo = JSON.parse(JSON.stringify(good)); delete sujo.check; sujo.data.trainer = null; sujo.data.gm.xp = 'abc'; const p = st.parseImport(JSON.stringify(sujo));
   ok('importa com campos ruins: aceita o que é válido e relata o resto', p.ok && p.changes.length >= 2 && p.data.labs.lab1 === true && p.data.gm.xp === 0);
   const S = blank(); S.gm.xp = 77; const ro = mk(new FakeLS()); const prot = ro.parseImport(Store.exportText(progress(), NOW));
-  const ls2 = new FakeLS(); ls2.setItem(V2, JSON.stringify({ app: 'rota-das-redes', schema: 3, data: {} })); const st3 = mk(ls2); st3.load();
+  const ls2 = new FakeLS(); ls2.setItem(V2, JSON.stringify({ app: 'rota-das-redes', schema: Store.SCHEMA + 1, data: {} })); const st3 = mk(ls2); st3.load();
   ok('importa em modo somente leitura é recusado', st3.applyImport(S, prot, 'replace').ok === false && S.gm.xp === 77);
   const ls3 = new FakeLS(), st4 = mk(ls3), S4 = st4.load().state; S4.gm.xp = 12; st4.save(S4); ls3.failSet = (k) => k.startsWith(Store.BACKUP_PREFIX) ? quotaErr() : null;
   ok('importa sem conseguir guardar cópia do atual: recusa', st4.applyImport(S4, prot, 'replace').ok === false && S4.gm.xp === 12); }

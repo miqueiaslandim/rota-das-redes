@@ -29,7 +29,7 @@
   /* Esquema 3 (0.6.0-rc.5): mesmo envelope e chaves do 2, com desafios finais RDR e a marca final da Central.
      Versões anteriores (beta 0.5, rc.2, rc.3, rc.4) conhecem só o 2 e, ao ver o 3, entram em modo somente leitura
      em vez de gravar por cima e apagar o que não conhecem. A leitura de dados do esquema 2 continua igual. */
-  var SCHEMA = 2;
+  var SCHEMA = 3;
   var KEY_V1 = 'rota-das-redes:v1', KEY_V2 = 'rota-das-redes:v2', BACKUP_PREFIX = 'rota-das-redes:backup:', KEY_META = 'rota-das-redes:meta';
   var EPOCH_V1 = 'rotaDasRedesGeracao';
   var MAX_BACKUPS = 3;
