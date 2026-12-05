@@ -123,6 +123,17 @@ t('abas: tentativas diferentes nunca se misturam; cópias inconsistentes não se
   const a = blank(), b2 = blank(); box(a, 'rdr-nf')['tentativa-x'] = x; box(b2, 'rdr-nf')['tentativa-x'] = y;
   const m = Store.mergeInto(a, b2).desafios['rdr-nf'].tentativas['tentativa-x']; assert.ok(JSON.stringify(m) === JSON.stringify(x) || JSON.stringify(m) === JSON.stringify(y));
 });
+t('sem Web Locks: gravação simultânea com a mesma rev é detectada (wid) e as duas respostas ficam', () => {
+  const { ls, A, SA, B, SB } = duasAbas();
+  const antes = ls.getItem(Store.KEY_V2);                 // o que as duas abas leram
+  resposta(SA, 0, 0, 10); A.save(SA);                      // A grava rev N+1
+  const deA = ls.getItem(Store.KEY_V2); ls.setItem(Store.KEY_V2, antes);
+  resposta(SB, 1, 2, 11); B.save(SB);                      // B leu antes de A gravar e grava a mesma rev N+1 por cima
+  assert.strictEqual(JSON.parse(ls.getItem(Store.KEY_V2)).rev, JSON.parse(deA).rev, 'cenário: mesma rev');
+  assert.notStrictEqual(JSON.parse(ls.getItem(Store.KEY_V2)).wid, JSON.parse(deA).wid);
+  assert.ok(A.absorb(SA, JSON.parse(ls.getItem(Store.KEY_V2))), 'a aba A precisa perceber a sobrescrita');
+  A.save(SA); assert.deepStrictEqual(salvo(ls).resp.slice(0, 2), [0, 2]);
+});
 t('saneamento: marcas de tempo inválidas descartam a tentativa; ausentes (rc.4) viram zeros', () => {
   const ok1 = tent('rdr-nf', 20, 1, 2); delete ok1.at;
   const ruim = Object.assign(tent('rdr-nf', 20, 1, 2), { at: [1, 'x'] });

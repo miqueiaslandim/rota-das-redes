@@ -98,6 +98,23 @@ with sync_playwright() as p:
     ok("R2 a troca de resposta da aba A não é desfeita pela aba B", t["resp"][0] == 3 and t["resp"][1] == 0 and t["resp"][2] == 0, t["resp"][:3])
     c.close()
 
+    # ---------------- R7: sem Web Locks, duas abas respondendo ao mesmo tempo (20 rodadas) ----------------
+    if NOVA != "rc4":
+        NOLOCK = "try { Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined, configurable: true }); } catch (e) {}"
+        perdas = []
+        for k in range(20):
+            c = b.new_context(); c.add_init_script(NOLOCK); a, bb = c.new_page(), c.new_page()
+            a.goto(url(NOVA, "#conquistas/rdr-nf")); a.wait_for_selector("#rdr-desafio"); a.evaluate(PRE_NF); a.reload(); a.wait_for_selector("#rdr-desafio")
+            a.get_by_role("button", name="Iniciar o desafio final").click(); a.wait_for_selector("#rdr-run")
+            bb.goto(url(NOVA, "#conquistas/rdr-nf")); bb.wait_for_selector("#rdr-desafio")
+            bb.get_by_role("button", name="Continuar a tentativa (0 de 20 respondidas)").click(); bb.wait_for_selector("#rdr-run"); bb.click("#dq-next")
+            a.evaluate("() => setTimeout(() => document.querySelector('#dq-o0').click(), 80)"); bb.evaluate("() => setTimeout(() => document.querySelector('#dq-o1').click(), 80)")
+            a.wait_for_timeout(1500)
+            t = list(tents(a).values())[0]
+            if sum(1 for r in t["resp"] if r >= 0) != 2: perdas.append((k, t["resp"][:3]))
+            c.close()
+        ok("R7 sem Web Locks: 20 rodadas de respostas simultâneas em duas abas, nenhuma resposta perdida", not perdas, perdas)
+
     # ---------------- R3/R4: versões antigas na mesma origem ----------------
     for v in ANTIGAS:
         for momento in ("depois", "antes"):
