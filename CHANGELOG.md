@@ -4,6 +4,14 @@ Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua
 
 ## Candidatas em desenvolvimento
 
+### 0.6.0-rc.3 — remediação técnica pontual (05/12/2026)
+Origem: `ae05359` (código de `b131bb4`), auditado em 05/12/2026. Branch `claude/v0.6-rc3`.
+- **WebKit (QG-01/02):** causa demonstrada no CI. O WebKit do Playwright 1.62.0 não lê Blobs com a página offline, inclusive no código anterior. O CI volta ao Playwright 1.65.3, e o teste de privacidade ganha uma pré-condição de ambiente. Diagnóstico em [rc3/DIAGNOSTICO-WEBKIT.md](docs/v0.6/remediation/rc3/DIAGNOSTICO-WEBKIT.md).
+- **security.txt (QG-05):** validade derivada do commit de lançamento (330 dias). Pacote expirado não serve para nova publicação; `--reconstrucao` só confere pacotes históricos.
+- **Privacidade (QG-06):** textos sem afirmações absolutas; distinguem hospedagem, telemetria e limites dos testes. O relato privado do GitHub segue desativado (pendência do mantenedor).
+- **XP (QG-07):** o XP só é anunciado depois de gravado; atividade descartada por apagamento ou substituição em outra aba é avisada.
+- **Ambientes (QG-04):** selo DEV no desenvolvimento; BETA na beta; produção sem selo.
+
 ### 0.6.0-rc.2 — remediação (03/12/2026)
 Origem: `a1370d1`, com código auditado em `ad99981`.
 - Reset e restauração confirmam a gravação antes de mudar a geração ativa. Recompensas identificadas convergem entre abas sem somar a mesma chave novamente.
