@@ -1,0 +1,25 @@
+--- a/js/view-noc.js	2026-12-05 12:17:24.992860529 -0300
++++ b/js/view-noc.js	2026-12-05 12:31:20.261521747 -0300
+@@ -205,7 +205,7 @@
+       var alertsBox = h('ul', { class: 'noc-alerts', 'aria-live': 'polite' });
+       var alerts = h('section', { class: 'card', 'aria-labelledby': 'noc-al' }, h('h2', { id: 'noc-al', class: 'h-sm' }, 'Monitoramento'), alertsBox);
+       /* topologia */
+-      var topoBox = h('div', { class: 'noc-topo' });
++      var topoBox = h('div', { class: 'noc-topo', tabindex: '0', role: 'region', 'aria-label': 'Desenho da topologia. No celular, role para os lados para ver tudo.' });
+       var layers = h('div', { class: 'row noc-layers', role: 'group', 'aria-label': 'Camadas da topologia' }, layerBtn('addr', 'Endereços e VLANs'), aval ? null : layerBtn('proto', 'Vizinhanças OSPF/BGP'));
+       var topoMaxBtn = h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', onClick: function () { setMax(M.max === 'topo' ? null : 'topo', true); } }, 'Expandir');
+       var zoomBar = h('div', { class: 'row noc-zoom', role: 'group', 'aria-label': 'Zoom da topologia' },
+--- a/css/style.css	2026-12-05 12:16:46.992893272 -0300
++++ b/css/style.css	2026-12-05 12:31:20.261799192 -0300
+@@ -776,3 +776,11 @@
+ /* desafio final RDR: alternativa escolhida (sem revelar correção) */
+ .opt.sel { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
+ .opt.sel .k { background: var(--focus); border-color: var(--focus); color: var(--surface); }
++
++/* PROPOSTA UX-01 (não integrada): no celular, a topologia mantém escala legível (rótulos de 14 e 12 px)
++   e rola só dentro do próprio quadro; a página não ganha rolagem lateral. Zoom, arraste e seleção continuam iguais. */
++@media (max-width: 767px) {
++  .noc-topo { overflow-x: auto; overscroll-behavior-x: contain; border-radius: 10px; }
++  .noc-topo .noc-svg { min-width: 640px; }
++}
++.noc-topo:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

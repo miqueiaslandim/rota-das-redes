@@ -1,0 +1,10 @@
+--- a/css/style.css	2026-12-05 12:16:46.992893272 -0300
++++ b/css/style.css	2026-12-05 12:32:32.893282209 -0300
+@@ -776,3 +776,7 @@
+ /* desafio final RDR: alternativa escolhida (sem revelar correção) */
+ .opt.sel { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
+ .opt.sel .k { background: var(--focus); border-color: var(--focus); color: var(--surface); }
++/* PROPOSTA DE ÍCONES (não integrada): contorno dos equipamentos acompanha o tema */
++.noc-svg .ic, svg.topo .ic { color: #143E70; }
++:root[data-theme="dark"] .noc-svg .ic, :root[data-theme="dark"] svg.topo .ic, :root[data-theme="contrast"] .noc-svg .ic, :root[data-theme="contrast"] svg.topo .ic { color: var(--ink); }
++@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .noc-svg .ic, :root:not([data-theme="light"]) svg.topo .ic { color: var(--ink); } }
