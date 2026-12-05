@@ -63,6 +63,19 @@ jobs:
         run: nohup python -m http.server 8000 >/dev/null 2>&1 &
       - name: Testes de interface
         run: python tests/run-ui.py
+      # 0.6.0-rc.5: integridade das avaliações com as versões publicadas anteriores na MESMA origem
+      # (cada uma num caminho do mesmo servidor). Busca só os quatro commits, sem credenciais.
+      - name: Integridade entre versões na mesma origem
+        run: |
+          git fetch --no-tags --depth=1 origin aaac2e036cdc4aebbf05e6d050c9b4adacfa294a ae05359130467302d2ec1a4a29a35713f23a6936 62595e34919de7279ed715f7f768916b4b834b57 700dd2053f93146e7c72780ba83dda01bc284c8e
+          raiz="$(mktemp -d)"
+          for p in b05:aaac2e036cdc4aebbf05e6d050c9b4adacfa294a rc2:ae05359130467302d2ec1a4a29a35713f23a6936 rc3:62595e34919de7279ed715f7f768916b4b834b57 rc4:700dd2053f93146e7c72780ba83dda01bc284c8e; do
+            mkdir -p "$raiz/${p%%:*}" && git archive "${p#*:}" | tar -x -C "$raiz/${p%%:*}"
+          done
+          ln -s "$GITHUB_WORKSPACE" "$raiz/atual"
+          nohup python -m http.server 8950 --directory "$raiz" >/dev/null 2>&1 &
+          sleep 1
+          python tests/integracao/versoes_reais.py http://127.0.0.1:8950 atual rc4 rc3 rc2 b05
       - name: Pacote beta servido com os cabeçalhos (CSP, noindex) e testes sobre ele
         run: |
           node tools/empacotar.js beta --url https://rota-das-redes-beta.pages.dev
