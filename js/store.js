@@ -93,9 +93,12 @@
         !Number.isSafeInteger(v.closedAt) || v.closedAt < 0 || v.closedAt > 8640000000000000 ||
         (v.mode !== 'treino' && v.mode !== 'avaliacao') ||
         ['resolvido', 'parcial', 'nao-resolvido'].indexOf(v.outcome) < 0) return undefined;
-    return { score: v.score, rubric: v.rubric, mode: v.mode, blind: v.mode === 'avaliacao' && v.blind === true,
+    var a = { score: v.score, rubric: v.rubric, mode: v.mode, blind: v.mode === 'avaliacao' && v.blind === true,
       restored: v.restored === true, rootCorrected: v.rootCorrected === true, understood: v.understood === true,
       validated: v.validated === true, closedAt: v.closedAt, outcome: v.outcome };
+    /* tentativa iniciada como desafio final do RDR-NT (critérios v1.2), só em modo avaliação */
+    if (v.final === 'rdr-nt' && v.mode === 'avaliacao') a.final = 'rdr-nt';
+    return a;
   }
 
   function summarizeNoc(legacy, attempts) {
@@ -138,6 +141,50 @@
     return summarizeNoc(la, attempts);
   }
 
+  /* ---------- desafio final RDR (critérios v1.2) ----------
+     desafios = { 'rdr-nf': { tentativas: { <id>: { v, ids:[...], resp:[...], ini, fim? } } } }
+     Só o necessário para recalcular o resultado: quais questões, quais respostas (índice na ordem canônica,
+     -1 = sem resposta), início e fim. A nota e a aprovação NUNCA são guardadas: rdr.js recalcula. */
+  var MAX_TENTATIVAS = 50, MAX_QUESTOES = 60;
+  function asTentativa(v) {
+    if (!isObj(v) || typeof v.v !== 'string' || !/^\d\.\d{1,2}$/.test(v.v) || !Array.isArray(v.ids) || !Array.isArray(v.resp) ||
+        v.ids.length < 1 || v.ids.length > MAX_QUESTOES || v.resp.length !== v.ids.length ||
+        !Number.isSafeInteger(v.ini) || v.ini < 0 || v.ini > 8640000000000000) return undefined;
+    if (!v.ids.every(function (x) { return typeof x === 'string' && /^d[a-z]{2}\d{2}$/.test(x); })) return undefined;
+    if (!v.resp.every(function (x) { return Number.isInteger(x) && x >= -1 && x <= 3; })) return undefined;
+    var t = { v: v.v, ids: v.ids.slice(), resp: v.resp.slice(), ini: v.ini };
+    if (v.fim !== undefined) {
+      if (!Number.isSafeInteger(v.fim) || v.fim < v.ini || v.fim > 8640000000000000) return undefined;
+      t.fim = v.fim;
+    }
+    return t;
+  }
+  function asDesafio(v, changes) {
+    if (!isObj(v)) { changes.push('desafios'); return undefined; }
+    var out = {}, raw = isObj(v.tentativas) ? v.tentativas : {};
+    Object.keys(raw).forEach(function (id) {
+      if (!/^[a-z0-9-]{8,40}$/.test(id)) { changes.push('desafios.tentativa'); return; }
+      var t = asTentativa(raw[id]); if (t) out[id] = t; else changes.push('desafios.tentativa');
+    });
+    var ids = Object.keys(out).sort(function (a, b) { return out[b].ini - out[a].ini || (a < b ? -1 : 1); });
+    if (ids.length > MAX_TENTATIVAS) { changes.push('desafios.limite'); ids.slice(MAX_TENTATIVAS).forEach(function (id) { delete out[id]; }); }
+    return { tentativas: out };
+  }
+  /* mesma tentativa em duas cópias: a encerrada vence a aberta; duas encerradas, o primeiro encerramento;
+     duas abertas, a com mais respostas. Nunca soma respostas de tentativas diferentes. */
+  function mergeDesafio(a, b) {
+    var t = Object.assign({}, (a && a.tentativas) || {});
+    Object.keys((b && b.tentativas) || {}).forEach(function (id) {
+      var x = t[id], y = b.tentativas[id];
+      if (!x) { t[id] = y; return; }
+      var fx = x.fim !== undefined, fy = y.fim !== undefined, ans = function (z) { return z.resp.filter(function (r) { return r >= 0; }).length; };
+      if (fx !== fy) { if (fy) t[id] = y; return; }
+      if (fx && fy) { if (y.fim < x.fim || (y.fim === x.fim && JSON.stringify(y) < JSON.stringify(x))) t[id] = y; return; }
+      if (ans(y) > ans(x) || (ans(y) === ans(x) && JSON.stringify(y) < JSON.stringify(x))) t[id] = y;
+    });
+    return { tentativas: t };
+  }
+
   function recordNocAttempt(summary, id, attempt) {
     if (!okKey(id) || !asAttempt(attempt)) return summary;
     return mergeNoc(asNoc(summary || {}), { attempts: { [id]: asAttempt(attempt) } });
@@ -158,6 +205,7 @@
     d.trlv = mapOf(raw.trlv, asCount, 'trlv', changes);
     d.pcapN = cnt(raw.pcapN, 'pcapN');
     if ('noc' in base) d.noc = mapOf(raw.noc, function (v) { return asNoc(v, changes); }, 'noc', changes);
+    if ('desafios' in base) d.desafios = mapOf(raw.desafios, function (v) { return asDesafio(v, changes); }, 'desafios', changes);
     var t = isObj(raw.trainer) ? raw.trainer : (raw.trainer === undefined ? {} : (changes.push('trainer'), {}));
     d.trainer = {};
     ['answered', 'correct', 'streak', 'best'].forEach(function (k) { d.trainer[k] = cnt(t[k], 'trainer.' + k); });
@@ -211,6 +259,12 @@
       t.noc = isObj(t.noc) ? t.noc : {};
       Object.keys(s.noc).forEach(function (id) {
         if (okKey(id)) t.noc[id] = mergeNoc(asNoc(t.noc[id] || {}), asNoc(s.noc[id]) || {});
+      });
+    }
+    if (!skip.desafios && isObj(s.desafios)) {
+      t.desafios = isObj(t.desafios) ? t.desafios : {};
+      Object.keys(s.desafios).forEach(function (id) {
+        if (okKey(id)) t.desafios[id] = mergeDesafio(t.desafios[id], s.desafios[id]);
       });
     }
     if (!skip.trainer) ['answered', 'correct', 'streak', 'best'].forEach(function (k) { t.trainer[k] = Math.max(t.trainer[k] || 0, (s.trainer || {})[k] || 0); });

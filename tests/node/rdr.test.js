@@ -24,14 +24,15 @@ t('XP e medalhas sozinhos nunca cumprem critério', () => {
   const S = blank(); S.gm.xp = 10 ** 7; S.gm.badges = { first: 1, perfect: 1 }; Object.keys(S.gm.badges);
   R.CATALOGO.forEach(r => assert.strictEqual(R.avaliar(r, ctx(S)).cumpridos, 0, r.id));
 });
-t('RDR-NF fica elegível só com quiz, estações, treino e laboratório', () => {
+t('RDR-NF: pré-requisitos só com quiz, estações, treino e laboratório; v1.2 exige também o desafio final', () => {
   const S = blank(); window.QUIZ.filter(q => q.lv === 1).forEach(q => S.qh[q.id] = 1);
   let a = R.avaliar('rdr-nf', ctx(S)); assert.ok(!a.elegivel);
   S.trlv = { 1: 30, 2: 30 }; S.trainer.correct = 25; S.pcapN = 1; window.TICKETS.filter(x => x.lv === 1).forEach(x => S.tickets[x.id] = true);
   a = R.avaliar('rdr-nf', ctx(S)); assert.ok(!a.elegivel, 'falta laboratório');
-  S.labs.lab1 = true; a = R.avaliar('rdr-nf', ctx(S)); assert.ok(a.elegivel, JSON.stringify(a.criterios));
+  S.labs.lab1 = true; a = R.avaliar('rdr-nf', ctx(S)); assert.ok(a.preRequisitos, JSON.stringify(a.criterios));
+  assert.ok(!a.elegivel && a.estado === 'disponivel', 'v1.2: pré-requisitos sem o desafio final não dão o reconhecimento');
   S.qh[window.QUIZ.filter(q => q.lv === 1)[0].id] = 0; S.qh[window.QUIZ.filter(q => q.lv === 1)[1].id] = 0; S.qh[window.QUIZ.filter(q => q.lv === 1)[2].id] = 0; S.qh[window.QUIZ.filter(q => q.lv === 1)[3].id] = 0; S.qh[window.QUIZ.filter(q => q.lv === 1)[4].id] = 0;
-  assert.ok(!R.avaliar('rdr-nf', ctx(S)).elegivel, 'errar de novo tira o critério: a elegibilidade é recalculada');
+  assert.ok(!R.avaliar('rdr-nf', ctx(S)).preRequisitos, 'errar de novo tira o critério: a elegibilidade é recalculada');
 });
 t('RDR-NT exige tentativa completa por incidente, avaliação às cegas e tickets', () => {
   const S = blank();
@@ -49,10 +50,11 @@ t('RDR-NT exige tentativa completa por incidente, avaliação às cegas e ticket
   r.attempts.a.understood = true;
   Object.assign(S.noc[I.list[1].id].attempts.a, { mode: 'avaliacao', blind: true, score: 70 });
   window.TICKETS.slice(0, 8).forEach(x => S.tickets[x.id] = true);
-  assert.ok(R.avaliar('rdr-nt', ctx(S)).elegivel, 'PCAP não é evidência de competência');
+  assert.ok(R.avaliar('rdr-nt', ctx(S)).preRequisitos, 'PCAP não é evidência de competência');
+  assert.ok(!R.avaliar('rdr-nt', ctx(S)).elegivel, 'v1.2: sem o desafio final na Central, não há reconhecimento');
   S.noc['inc-inexistente'] = { attempts: { a: { mode: 'avaliacao', blind: true, score: 100 } } };
   S.noc[I.list[1].id].attempts.a.score = 69;
-  assert.ok(!R.avaliar('rdr-nt', ctx(S)).elegivel, 'incidente desconhecido não conta');
+  assert.ok(!R.avaliar('rdr-nt', ctx(S)).preRequisitos, 'incidente desconhecido não conta');
 });
 t('valores estranhos no armazenamento não quebram nem contam', () => {
   const S = blank(); S.trainer.correct = 'muitos'; S.pcapN = -5; S.noc = { 'inc-ospf-filial': null }; S.labs = { lab1: 0 };

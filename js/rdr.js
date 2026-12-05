@@ -14,7 +14,12 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSAO_CRITERIOS = '1.1', VIGENCIA = '2026-12-03';
+  /* v1.2 (decisão do mantenedor, 05/12/2026): os critérios da v1.1 viram pré-requisitos de preparação e o
+     reconhecimento passa a exigir aprovação num desafio final, numa única tentativa. Histórico em HISTORICO. */
+  var VERSAO_CRITERIOS = '1.2', VIGENCIA = '2026-12-05';
+  var HISTORICO = [
+    { versao: '1.1', vigencia: '2026-12-03', resumo: 'Critérios acumulativos de prática; na Central, evidência de uma única tentativa.' },
+    { versao: '1.2', vigencia: '2026-12-05', resumo: 'Os critérios da 1.1 viram pré-requisitos e o reconhecimento exige aprovação no desafio final.' }];
   var AVISO = 'Reconhecimento educacional local da Rota das Redes. Não é certificação, não tem verificação independente ' +
     'e não equivale a nenhuma certificação da Cisco ou de outro fabricante. O progresso fica só neste navegador.';
 
@@ -29,6 +34,7 @@
   var CATALOGO = [
     { id: 'rdr-nf', sigla: 'RDR-NF', nome: 'Network Foundations', cor: '#12875A', corEscura: '#3DD598', trilha: 'fundamentos', status: 'disponivel',
       resumo: 'Fundamentos de redes: modelo de camadas, endereçamento IPv4 e subnetting, switching e roteamento básicos.',
+      desafio: { tipo: 'questoes' },
       criterios: [
         { id: 'quiz', tipo: 'quiz', nivel: 1, pct: 80, texto: 'Acertar pelo menos 80% das perguntas do quiz de Fundamentos' },
         { id: 'estacoes', tipo: 'estacoes', linha: 'L1', min: 6, texto: 'Dominar pelo menos 6 das 8 estações da trilha Fundamentos' },
@@ -36,6 +42,7 @@
         { id: 'labs', tipo: 'labs', linha: 'L1', min: 1, texto: 'Concluir pelo menos 1 laboratório da trilha Fundamentos' }] },
     { id: 'rdr-np', sigla: 'RDR-NP', nome: 'Network Practitioner', cor: '#1F63D6', corEscura: '#6EA3FF', trilha: 'ccna', status: 'disponivel',
       resumo: 'Prática de nível associado: VLANs, STP, OSPF, ACL, NAT, IPv6 e troubleshooting do dia a dia.',
+      desafio: { tipo: 'questoes' },
       criterios: [
         { id: 'quiz', tipo: 'quiz', nivel: 2, pct: 75, texto: 'Acertar pelo menos 75% das perguntas do quiz de nível CCNA' },
         { id: 'estacoes', tipo: 'estacoes', linha: 'L2', min: 8, texto: 'Dominar pelo menos 8 das 10 estações da trilha CCNA' },
@@ -44,12 +51,14 @@
         { id: 'central', tipo: 'central', min: 1, texto: 'Corrigir, demonstrar a causa e validar a solução de pelo menos 1 incidente na mesma tentativa na Central' }] },
     { id: 'rdr-an', sigla: 'RDR-AN', nome: 'Advanced Networking', cor: '#B45309', corEscura: '#FFB46B', trilha: 'ccnp', status: 'disponivel',
       resumo: 'Redes corporativas de nível profissional: OSPF e BGP em profundidade, arquitetura e operação. Cobertura parcial: não inclui o conteúdo de exames de concentração nem o nível especialista.',
+      desafio: { tipo: 'questoes' },
       criterios: [
         { id: 'quiz', tipo: 'quiz', nivel: 3, pct: 70, texto: 'Acertar pelo menos 70% das perguntas do quiz de nível CCNP' },
         { id: 'estacoes', tipo: 'estacoes', linha: 'L3', min: 7, texto: 'Dominar pelo menos 7 das 10 estações da trilha CCNP Enterprise' },
         { id: 'central', tipo: 'central', ids: ['inc-ospf-filial', 'inc-bgp-parceiro'], min: 2, texto: 'Corrigir, demonstrar a causa e validar a solução dos incidentes OSPF e BGP, em uma tentativa completa por incidente' }] },
     { id: 'rdr-nt', sigla: 'RDR-NT', nome: 'Network Troubleshooting', cor: '#6D3FC0', corEscura: '#B79CFF', trilha: null, status: 'disponivel',
       resumo: 'Método de troubleshooting: evidência, hipótese, correção e validação em tickets e incidentes simulados.',
+      desafio: { tipo: 'central', nota: 80 },
       criterios: [
         { id: 'central', tipo: 'central', min: 'todos', texto: 'Corrigir, demonstrar a causa e validar a solução de todos os incidentes, em uma tentativa completa por incidente' },
         { id: 'cegas', tipo: 'cegas', nota: 70, min: 1, texto: 'Tirar 70 ou mais em pelo menos 1 avaliação às cegas na Central' },
@@ -103,15 +112,88 @@
     return { atual: 0, meta: 1, unidade: '' };
   }
 
-  /* resultado de um reconhecimento: critérios medidos, quantos cumpridos e se é elegível */
+  /* ---------- desafio final (v1.2) ----------
+     Tentativas guardadas em S.desafios[rec].tentativas (questões) ou como tentativa da Central marcada final:'rdr-nt'.
+     A nota e a aprovação são sempre recalculadas aqui, a partir das questões e respostas guardadas; nenhuma flag
+     de aprovação é aceita. Uma tentativa só conta inteira e encerrada; acertos de tentativas diferentes não se somam. */
+  function bancoDe(rec, ctx) {
+    var D = (ctx && ctx.DESAFIOS) || (typeof RDR_DESAFIOS !== 'undefined' ? RDR_DESAFIOS : null); // eslint-disable-line no-undef
+    return (D && D[rec.id]) || null;
+  }
+  function itensDe(cfg) { var m = {}; (cfg ? cfg.banco : []).forEach(function (q) { m[q.id] = q; }); return m; }
+  /* corrige uma tentativa encerrada; null quando incompleta, de outra versão ou inconsistente com o banco */
+  function corrigir(rec, t, cfg) {
+    if (!cfg || !t || t.v !== VERSAO_CRITERIOS || t.fim === undefined || !Array.isArray(t.ids) || !Array.isArray(t.resp)) return null;
+    if (t.ids.length !== cfg.perguntas || t.resp.length !== t.ids.length) return null;
+    var it = itensDe(cfg), vistos = {}, por = {}, acertos = 0;
+    for (var i = 0; i < t.ids.length; i++) {
+      var q = it[t.ids[i]]; if (!q || vistos[q.id]) return null; vistos[q.id] = 1;
+      var r = t.resp[i]; if (!Number.isInteger(r) || r < -1 || r >= q.opts.length) return null;
+      var c = por[q.comp] = por[q.comp] || { acertos: 0, total: 0 }; c.total++;
+      if (r === 0) { acertos++; c.acertos++; }
+    }
+    var total = t.ids.length;
+    Object.keys(por).forEach(function (k) { var info = cfg.competencias[k] || {}; por[k].nome = info.nome || k; por[k].ref = info.ref || null; });
+    return { acertos: acertos, total: total, nota: Math.floor(acertos * 100 / total), aprovado: acertos * 100 >= cfg.minimo * total, porCompetencia: por };
+  }
+  function aprovadaCentral(a) {
+    return !!a && a.final === 'rdr-nt' && a.mode === 'avaliacao' && Number.isInteger(a.score) && a.score >= 80 && a.outcome === 'resolvido' &&
+      a.restored === true && a.rootCorrected === true && a.understood === true && a.validated === true;
+  }
+  function desafio(rec, ctx) {
+    if (typeof rec === 'string') rec = get(rec);
+    var S = (ctx && ctx.S) || {};
+    if (rec.desafio.tipo === 'central') {
+      var lista = [];
+      Object.keys(S.noc || {}).forEach(function (inc) {
+        var at = (S.noc[inc] && S.noc[inc].attempts) || {};
+        Object.keys(at).forEach(function (id) { var a = at[id]; if (a && a.final === 'rdr-nt') lista.push({ id: id, incidente: inc, a: a, aprovado: aprovadaCentral(a) }); });
+      });
+      lista.sort(function (x, y) { return x.a.closedAt - y.a.closedAt; });
+      return { tipo: 'central', minimo: rec.desafio.nota, disponivel: true, tentativas: lista, aberta: null,
+        aprovada: lista.filter(function (x) { return x.aprovado; })[0] || null, ultima: lista[lista.length - 1] || null };
+    }
+    var cfg = bancoDe(rec, ctx);
+    if (!cfg) return { tipo: 'questoes', disponivel: false, tentativas: [], aberta: null, aprovada: null, ultima: null };
+    var raw = ((S.desafios || {})[rec.id] || {}).tentativas || {}, enc = [], aberta = null;
+    Object.keys(raw).forEach(function (id) {
+      var t = raw[id];
+      if (!t || t.v !== VERSAO_CRITERIOS) return;
+      if (t.fim === undefined) { if (!aberta || t.ini > aberta.t.ini) aberta = { id: id, t: t }; return; }
+      var c = corrigir(rec, t, cfg); if (c) enc.push({ id: id, t: t, r: c });
+    });
+    enc.sort(function (x, y) { return x.t.fim - y.t.fim; });
+    return { tipo: 'questoes', disponivel: true, minimo: cfg.minimo, perguntas: cfg.perguntas, tentativas: enc, aberta: aberta,
+      aprovada: enc.filter(function (x) { return x.r.aprovado; })[0] || null, ultima: enc[enc.length - 1] || null };
+  }
+  /* nova tentativa: todas as questões do banco (o tamanho do banco é o da prova), em ordem embaralhada */
+  function novaTentativa(rec, ctx, embaralhar, agora) {
+    if (typeof rec === 'string') rec = get(rec);
+    var cfg = bancoDe(rec, ctx); if (!cfg || rec.desafio.tipo !== 'questoes') return null;
+    var ids = embaralhar(cfg.banco.map(function (q) { return q.id; })).slice(0, cfg.perguntas);
+    return { v: VERSAO_CRITERIOS, ids: ids, resp: ids.map(function () { return -1; }), ini: agora };
+  }
+  /* ordem das alternativas: determinística por tentativa e questão (recarregar não muda a ordem) */
+  function ordemOpcoes(tid, qid, n) {
+    var h = 2166136261, s = String(tid) + '|' + String(qid);
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    var o = []; for (var k = 0; k < (n || 4); k++) o.push(k);
+    for (var j = o.length - 1; j > 0; j--) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0; var x = h % (j + 1), tmp = o[j]; o[j] = o[x]; o[x] = tmp; }
+    return o;
+  }
+
+  /* resultado de um reconhecimento: pré-requisitos medidos, desafio final e estado (v1.2) */
   function avaliar(rec, ctx) {
     if (typeof rec === 'string') rec = get(rec);
     if (!rec) return null;
     var lista = rec.criterios.map(function (c) { var m = medir(c, ctx); return { id: c.id, texto: c.texto, atual: m.atual, meta: m.meta, de: m.de, unidade: m.unidade, ok: m.meta > 0 && m.atual >= m.meta }; });
-    var cumpridos = lista.filter(function (c) { return c.ok; }).length;
+    var cumpridos = lista.filter(function (c) { return c.ok; }).length, pre = cumpridos === lista.length;
     var pct = Math.round(lista.reduce(function (a, c) { return a + Math.min(1, c.meta ? c.atual / c.meta : 0); }, 0) / lista.length * 100);
+    var d = desafio(rec, ctx), aprovado = !!d.aprovada;
+    /* estados: preparacao → disponivel (pré-requisitos cumpridos) → iniciado → nao-aprovado | aprovado → obtido */
+    var estado = pre && aprovado ? 'obtido' : aprovado ? 'aprovado' : d.aberta ? 'iniciado' : d.ultima ? 'nao-aprovado' : pre ? 'disponivel' : 'preparacao';
     return { id: rec.id, sigla: rec.sigla, nome: rec.nome, versao: VERSAO_CRITERIOS, criterios: lista, cumpridos: cumpridos, total: lista.length,
-      pct: pct, elegivel: rec.status === 'disponivel' && cumpridos === lista.length };
+      pct: pct, preRequisitos: pre, desafio: d, estado: estado, elegivel: rec.status === 'disponivel' && pre && aprovado && d.disponivel !== false };
   }
 
   /* texto para compartilhar: sem nome, sem dados pessoais, com o aviso de que não há verificação */
@@ -197,6 +279,7 @@
     var out = new Uint8Array(len), p = 0; parts.forEach(function (b) { for (var k = 0; k < b.length; k++) out[p++] = b[k]; }); return out;
   }
 
-  return { CATALOGO: CATALOGO, VERSAO_CRITERIOS: VERSAO_CRITERIOS, VIGENCIA: VIGENCIA, AVISO: AVISO, get: get, avaliar: avaliar, medir: medir,
+  return { CATALOGO: CATALOGO, VERSAO_CRITERIOS: VERSAO_CRITERIOS, VIGENCIA: VIGENCIA, HISTORICO: HISTORICO, AVISO: AVISO, get: get, avaliar: avaliar, medir: medir,
+    desafio: desafio, corrigir: corrigir, novaTentativa: novaTentativa, ordemOpcoes: ordemOpcoes, aprovadaCentral: aprovadaCentral,
     textoCompartilhar: textoCompartilhar, nomeArquivo: nomeArquivo, limparNome: limparNome, desenharSelo: desenharSelo, pdfCom: pdfCom, pdfTexto: pdfTexto };
 });
