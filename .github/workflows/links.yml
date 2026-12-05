@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Instalar Chromium (segunda opinião para sites que recusam robôs)
-        run: pip install playwright==1.62.0 && python -m playwright install --with-deps chromium
+        run: pip install playwright==1.65.3 && python -m playwright install --with-deps chromium
       - name: Verificar
         run: python tools/verificar-links.py --navegador --saida links.md
       - name: Relatório

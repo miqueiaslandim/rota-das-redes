@@ -1,0 +1,247 @@
+# Trechos dos logs do workflow temporário 'Diag WebKit PCAP' (run 47530716891, commit 8b72f61 da branch claude/v0.6-rc3)
+# https://github.com/miqueiaslandim/rota-das-redes/actions/runs/47530716891 — extraídos em 05/12/2026; nenhum segredo nos logs
+
+=== job 145707060873: ae05359 pw1.62.0 webkit scapy2.6.1
+Downloading WebKit 26.5 (playwright webkit v2336) from https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2336/webkit-ubuntu-26.04.zip
+63ae25f86804f6e95170a2255bb98b323270dc2607b31787f43024bf3746560f  tests/fixtures/pcap-scenarios/tudo-junto.pcap
+10838f8aa1af8700fcb75350fd7e7f19b989c618b72c4213d65fb7902aef43da  tests/fixtures/pcap-scenarios/fast-retransmit.pcapng
+FAIL analisa offline: tudo-junto.pcap :: {'interface': ['Não deu para analisar: Não consegui ler ou processar o arquivo.'], 'erros': []}
+FAIL analisa offline: fast-retransmit.pcapng :: {'interface': ['Não deu para analisar: Não consegui ler ou processar o arquivo.'], 'erros': []}
+7 verificacoes, 2 falhas
+browser webkit 26.5
+CASE online set_input_files tudo-junto.pcap -> analisado (0.18s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 1258}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 1264}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 1264}
+    {"k": "finish", "cnt": 171, "error": null, "decoded": 171, "partial": false, "t": 1272}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": true, "v": {"n": 171, "error": null, "decoded": 171, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/ec485c5f-dfed-47bc-b69c-f3e986a406ec']
+CASE online set_input_files fast-retransmit.pcapng -> analisado (0.08s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 926}
+    {"k": "arrayBuffer.ok", "len": 17204, "probe": false, "t": 932}
+    {"k": "open", "len": 17204, "type": "[object Uint8Array]", "t": 932}
+    {"k": "finish", "cnt": 117, "error": null, "decoded": 117, "partial": false, "t": 940}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 17204}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 17204}, "Response.arrayBuffer": {"ok": true, "v": 17204}, "parser.direct": {"ok": true, "v": {"n": 117, "error": null, "decoded": 117, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/de37bb3f-571e-4081-b303-9d06c0486cf3']
+CASE offline set_input_files tudo-junto.pcap -> erro: Não deu para analisar: Não consegui ler ou processar o arquivo. (0.01s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 744}
+    {"k": "arrayBuffer.reject", "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}, "probe": false, "t": 749}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "file.slice.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "FileReader": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "Response.arrayBuffer": {"ok": false, "e": {"name": "TypeError", "message": "Blob loading failed", "stack": ""}}, "parser.direct": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "synthetic.File.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}}
+   pageErrors: ['console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error']
+   requests: ['GET blob:http://127.0.0.1:8000/05d9bd1a-f2d4-48f8-9c44-f5da4bed1013']
+CASE offline set_input_files fast-retransmit.pcapng -> erro: Não deu para analisar: Não consegui ler ou processar o arquivo. (0.01s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 761}
+    {"k": "arrayBuffer.reject", "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}, "probe": false, "t": 766}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "file.slice.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "FileReader": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "Response.arrayBuffer": {"ok": false, "e": {"name": "TypeError", "message": "Blob loading failed", "stack": ""}}, "parser.direct": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "synthetic.File.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}}
+   pageErrors: ['console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error']
+   requests: ['GET blob:http://127.0.0.1:8000/4ef6ecc6-f26b-401c-bc3a-49ead7a179ff']
+CASE offline filechooser tudo-junto.pcap -> erro: Não deu para analisar: Não consegui ler ou processar o arquivo. (0.02s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 812}
+    {"k": "arrayBuffer.reject", "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}, "probe": false, "t": 817}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "file.slice.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "FileReader": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "Response.arrayBuffer": {"ok": false, "e": {"name": "TypeError", "message": "Blob loading failed", "stack": ""}}, "parser.direct": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "synthetic.File.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}}
+   pageErrors: ['console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error']
+   requests: ['GET blob:http://127.0.0.1:8000/6ad1d34e-84fd-4ca0-9dc8-7d472ece2f3a']
+teste original -> failure
+
+=== job 145707060798: ae05359 pw1.65.3 webkit scapy2.6.1
+Downloading WebKit 27.2 (playwright webkit v2388) from https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2388/webkit-ubuntu-26.04.zip
+63ae25f86804f6e95170a2255bb98b323270dc2607b31787f43024bf3746560f  tests/fixtures/pcap-scenarios/tudo-junto.pcap
+10838f8aa1af8700fcb75350fd7e7f19b989c618b72c4213d65fb7902aef43da  tests/fixtures/pcap-scenarios/fast-retransmit.pcapng
+PASS analisa offline: tudo-junto.pcap
+PASS analisa offline: fast-retransmit.pcapng
+7 verificacoes, 0 falhas
+browser webkit 27.2
+CASE online set_input_files tudo-junto.pcap -> analisado (0.04s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 718}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 722}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 722}
+    {"k": "finish", "cnt": 171, "error": null, "decoded": 171, "partial": false, "t": 728}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": true, "v": {"n": 171, "error": null, "decoded": 171, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/e4090bd2-513b-4ccb-8f5f-761032042de3']
+CASE online set_input_files fast-retransmit.pcapng -> analisado (0.03s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 690}
+    {"k": "arrayBuffer.ok", "len": 17204, "probe": false, "t": 694}
+    {"k": "open", "len": 17204, "type": "[object Uint8Array]", "t": 694}
+    {"k": "finish", "cnt": 117, "error": null, "decoded": 117, "partial": false, "t": 699}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 17204}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 17204}, "Response.arrayBuffer": {"ok": true, "v": 17204}, "parser.direct": {"ok": true, "v": {"n": 117, "error": null, "decoded": 117, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/6254dc1a-1df0-47cf-aa03-cc60bef2616e']
+CASE offline set_input_files tudo-junto.pcap -> analisado (0.04s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 716}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 720}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 720}
+    {"k": "finish", "cnt": 171, "error": null, "decoded": 171, "partial": false, "t": 726}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": true, "v": {"n": 171, "error": null, "decoded": 171, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/e677bf07-a0f3-4c36-adf5-fa36f985062c']
+CASE offline set_input_files fast-retransmit.pcapng -> analisado (0.04s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 694}
+    {"k": "arrayBuffer.ok", "len": 17204, "probe": false, "t": 698}
+    {"k": "open", "len": 17204, "type": "[object Uint8Array]", "t": 698}
+    {"k": "finish", "cnt": 117, "error": null, "decoded": 117, "partial": false, "t": 704}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 17204}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 17204}, "Response.arrayBuffer": {"ok": true, "v": 17204}, "parser.direct": {"ok": true, "v": {"n": 117, "error": null, "decoded": 117, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/4899483b-2777-4b4f-82ac-f7ef3dba6ed0']
+CASE offline filechooser tudo-junto.pcap -> analisado (0.05s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 748}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 752}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 752}
+    {"k": "finish", "cnt": 171, "error": null, "decoded": 171, "partial": false, "t": 759}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": true, "v": {"n": 171, "error": null, "decoded": 171, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/384b6c18-7110-49e3-9df1-f1b3f68c789f']
+teste original -> success
+
+=== job 145707060953: a1370d1 pw1.62.0 webkit scapy2.6.1
+Downloading WebKit 26.5 (playwright webkit v2336) from https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2336/webkit-ubuntu-26.04.zip
+63ae25f86804f6e95170a2255bb98b323270dc2607b31787f43024bf3746560f  tests/fixtures/pcap-scenarios/tudo-junto.pcap
+10838f8aa1af8700fcb75350fd7e7f19b989c618b72c4213d65fb7902aef43da  tests/fixtures/pcap-scenarios/fast-retransmit.pcapng
+browser webkit 26.5
+CASE online set_input_files tudo-junto.pcap -> analisado (0.12s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 942}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 946}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 949}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": false, "e": {"name": "TypeError", "message": "undefined is not an object (evaluating 'fin.apply')", "stack": "@web-inspector://bootstrap.js:40:47\n@\n@\n@\n@"}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/28912d13-85ad-47db-bbc6-bad700f2e991']
+CASE online set_input_files fast-retransmit.pcapng -> analisado (0.07s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 811}
+    {"k": "arrayBuffer.ok", "len": 17204, "probe": false, "t": 812}
+    {"k": "open", "len": 17204, "type": "[object Uint8Array]", "t": 815}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 17204}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 17204}, "Response.arrayBuffer": {"ok": true, "v": 17204}, "parser.direct": {"ok": false, "e": {"name": "TypeError", "message": "undefined is not an object (evaluating 'fin.apply')", "stack": "@web-inspector://bootstrap.js:40:47\n@\n@\n@\n@"}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/9f760d4a-71c3-4937-96df-7c8158383b9b']
+CASE offline set_input_files tudo-junto.pcap -> erro: Não deu para analisar: Não consegui ler o arquivo. (0.01s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 707}
+    {"k": "arrayBuffer.reject", "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}, "probe": false, "t": 708}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "file.slice.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "FileReader": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "Response.arrayBuffer": {"ok": false, "e": {"name": "TypeError", "message": "Blob loading failed", "stack": ""}}, "parser.direct": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "synthetic.File.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}}
+   pageErrors: ['console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error']
+   requests: ['GET blob:http://127.0.0.1:8000/aef7b4e9-3079-4d56-a404-3d3653a3d9c0']
+CASE offline set_input_files fast-retransmit.pcapng -> erro: Não deu para analisar: Não consegui ler o arquivo. (0.01s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 697}
+    {"k": "arrayBuffer.reject", "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}, "probe": false, "t": 698}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "file.slice.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "FileReader": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "Response.arrayBuffer": {"ok": false, "e": {"name": "TypeError", "message": "Blob loading failed", "stack": ""}}, "parser.direct": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "synthetic.File.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}}
+   pageErrors: ['console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error']
+   requests: ['GET blob:http://127.0.0.1:8000/b1976223-94fe-4a37-9cbc-5b64fa9919ce']
+CASE offline filechooser tudo-junto.pcap -> erro: Não deu para analisar: Não consegui ler o arquivo. (0.01s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 776}
+    {"k": "arrayBuffer.reject", "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}, "probe": false, "t": 777}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "file.slice.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "FileReader": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "Response.arrayBuffer": {"ok": false, "e": {"name": "TypeError", "message": "Blob loading failed", "stack": ""}}, "parser.direct": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "synthetic.File.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}}
+   pageErrors: ['console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error']
+   requests: ['GET blob:http://127.0.0.1:8000/ffdf6917-80a5-4327-8a41-ef22d67d01e5']
+teste original -> failure
+
+=== job 145707060901: a1370d1 pw1.65.3 webkit scapy2.6.1
+Downloading WebKit 27.2 (playwright webkit v2388) from https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2388/webkit-ubuntu-26.04.zip
+63ae25f86804f6e95170a2255bb98b323270dc2607b31787f43024bf3746560f  tests/fixtures/pcap-scenarios/tudo-junto.pcap
+10838f8aa1af8700fcb75350fd7e7f19b989c618b72c4213d65fb7902aef43da  tests/fixtures/pcap-scenarios/fast-retransmit.pcapng
+PASS analisa offline: tudo-junto.pcap
+PASS analisa offline: fast-retransmit.pcapng
+7 verificacoes, 0 falhas
+browser webkit 27.2
+CASE online set_input_files tudo-junto.pcap -> analisado (0.04s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 715}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 717}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 719}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": false, "e": {"name": "TypeError", "message": "undefined is not an object (evaluating 'fin.apply')", "stack": "@web-inspector://bootstrap.js:43:47\n@\n@\n@\n@"}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/39752060-170f-40d6-bf34-eebb5b80145d']
+CASE online set_input_files fast-retransmit.pcapng -> analisado (0.03s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 666}
+    {"k": "arrayBuffer.ok", "len": 17204, "probe": false, "t": 667}
+    {"k": "open", "len": 17204, "type": "[object Uint8Array]", "t": 669}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 17204}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 17204}, "Response.arrayBuffer": {"ok": true, "v": 17204}, "parser.direct": {"ok": false, "e": {"name": "TypeError", "message": "undefined is not an object (evaluating 'fin.apply')", "stack": "@web-inspector://bootstrap.js:43:47\n@\n@\n@\n@"}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/d3a3bee9-e634-486f-9910-773b6d7be65f']
+CASE offline set_input_files tudo-junto.pcap -> analisado (0.04s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 699}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 701}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 703}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": false, "e": {"name": "TypeError", "message": "undefined is not an object (evaluating 'fin.apply')", "stack": "@web-inspector://bootstrap.js:43:47\n@\n@\n@\n@"}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/72a7f33d-3491-46d0-aec8-420cd970cdb7']
+CASE offline set_input_files fast-retransmit.pcapng -> analisado (0.03s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 698}
+    {"k": "arrayBuffer.ok", "len": 17204, "probe": false, "t": 700}
+    {"k": "open", "len": 17204, "type": "[object Uint8Array]", "t": 702}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 17204}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 17204}, "Response.arrayBuffer": {"ok": true, "v": 17204}, "parser.direct": {"ok": false, "e": {"name": "TypeError", "message": "undefined is not an object (evaluating 'fin.apply')", "stack": "@web-inspector://bootstrap.js:43:47\n@\n@\n@\n@"}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/e8d237a3-fb02-495f-89ee-1dff3c000761']
+CASE offline filechooser tudo-junto.pcap -> analisado (0.04s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 735}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 736}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 738}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": false, "e": {"name": "TypeError", "message": "undefined is not an object (evaluating 'fin.apply')", "stack": "@web-inspector://bootstrap.js:43:47\n@\n@\n@\n@"}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/9b45540b-d165-4de4-b5ad-7772744912f1']
+teste original -> success
+
+=== job 145707060653: ae05359 pw1.62.0 webkit scapy2.8.0
+Downloading WebKit 26.5 (playwright webkit v2336) from https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2336/webkit-ubuntu-26.04.zip
+63ae25f86804f6e95170a2255bb98b323270dc2607b31787f43024bf3746560f  tests/fixtures/pcap-scenarios/tudo-junto.pcap
+10838f8aa1af8700fcb75350fd7e7f19b989c618b72c4213d65fb7902aef43da  tests/fixtures/pcap-scenarios/fast-retransmit.pcapng
+FAIL analisa offline: tudo-junto.pcap :: {'interface': ['Não deu para analisar: Não consegui ler ou processar o arquivo.'], 'erros': []}
+FAIL analisa offline: fast-retransmit.pcapng :: {'interface': ['Não deu para analisar: Não consegui ler ou processar o arquivo.'], 'erros': []}
+7 verificacoes, 2 falhas
+browser webkit 26.5
+CASE online set_input_files tudo-junto.pcap -> analisado (0.13s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 1090}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 1096}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 1096}
+    {"k": "finish", "cnt": 171, "error": null, "decoded": 171, "partial": false, "t": 1104}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": true, "v": {"n": 171, "error": null, "decoded": 171, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/5cccfc93-f3a9-4339-8aa2-2d1cc6dceceb']
+CASE online set_input_files fast-retransmit.pcapng -> analisado (0.08s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 767}
+    {"k": "arrayBuffer.ok", "len": 17204, "probe": false, "t": 772}
+    {"k": "open", "len": 17204, "type": "[object Uint8Array]", "t": 773}
+    {"k": "finish", "cnt": 117, "error": null, "decoded": 117, "partial": false, "t": 780}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 17204}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 17204}, "Response.arrayBuffer": {"ok": true, "v": 17204}, "parser.direct": {"ok": true, "v": {"n": 117, "error": null, "decoded": 117, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+   requests: ['GET blob:http://127.0.0.1:8000/4573a4c2-e3c8-40b9-af7b-86734c7cb7f4']
+CASE offline set_input_files tudo-junto.pcap -> erro: Não deu para analisar: Não consegui ler ou processar o arquivo. (0.01s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 752}
+    {"k": "arrayBuffer.reject", "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}, "probe": false, "t": 757}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "file.slice.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "FileReader": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "Response.arrayBuffer": {"ok": false, "e": {"name": "TypeError", "message": "Blob loading failed", "stack": ""}}, "parser.direct": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "synthetic.File.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}}
+   pageErrors: ['console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error']
+   requests: ['GET blob:http://127.0.0.1:8000/2ec6d0df-5c76-4ef1-b73d-b0d8c175682d']
+CASE offline set_input_files fast-retransmit.pcapng -> erro: Não deu para analisar: Não consegui ler ou processar o arquivo. (0.01s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 750}
+    {"k": "arrayBuffer.reject", "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}, "probe": false, "t": 755}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "file.slice.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "FileReader": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "Response.arrayBuffer": {"ok": false, "e": {"name": "TypeError", "message": "Blob loading failed", "stack": ""}}, "parser.direct": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "synthetic.File.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}}
+   pageErrors: ['console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error']
+   requests: ['GET blob:http://127.0.0.1:8000/13d6e746-7afe-4c00-9ed4-21e586b0ca79']
+CASE offline filechooser tudo-junto.pcap -> erro: Não deu para analisar: Não consegui ler ou processar o arquivo. (0.02s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 816}
+    {"k": "arrayBuffer.reject", "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}, "probe": false, "t": 822}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "file.slice.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "FileReader": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "Response.arrayBuffer": {"ok": false, "e": {"name": "TypeError", "message": "Blob loading failed", "stack": ""}}, "parser.direct": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}, "synthetic.File.arrayBuffer": {"ok": false, "e": {"name": "NotReadableError", "message": "The I/O read operation failed.", "stack": ""}}}
+   pageErrors: ['console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error', 'console.error: Failed to load resource: WebKit encountered an internal error']
+   requests: ['GET blob:http://127.0.0.1:8000/5cfed249-8939-4c21-888c-7db60943e82d']
+teste original -> failure
+
+=== job 145707060920: ae05359 pw1.62.0 chromium scapy2.6.1
+63ae25f86804f6e95170a2255bb98b323270dc2607b31787f43024bf3746560f  tests/fixtures/pcap-scenarios/tudo-junto.pcap
+10838f8aa1af8700fcb75350fd7e7f19b989c618b72c4213d65fb7902aef43da  tests/fixtures/pcap-scenarios/fast-retransmit.pcapng
+PASS analisa offline: tudo-junto.pcap
+PASS analisa offline: fast-retransmit.pcapng
+7 verificacoes, 0 falhas
+browser chromium 151.0.7922.34
+CASE online set_input_files tudo-junto.pcap -> analisado (0.04s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 675}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 680}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 681}
+    {"k": "finish", "cnt": 171, "error": null, "decoded": 171, "partial": false, "t": 688}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": true, "v": {"n": 171, "error": null, "decoded": 171, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+CASE online set_input_files fast-retransmit.pcapng -> analisado (0.13s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 650}
+    {"k": "arrayBuffer.ok", "len": 17204, "probe": false, "t": 655}
+    {"k": "open", "len": 17204, "type": "[object Uint8Array]", "t": 655}
+    {"k": "finish", "cnt": 117, "error": null, "decoded": 117, "partial": false, "t": 660}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 17204}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 17204}, "Response.arrayBuffer": {"ok": true, "v": 17204}, "parser.direct": {"ok": true, "v": {"n": 117, "error": null, "decoded": 117, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+CASE offline set_input_files tudo-junto.pcap -> analisado (0.03s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 640}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 645}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 645}
+    {"k": "finish", "cnt": 171, "error": null, "decoded": 171, "partial": false, "t": 653}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": true, "v": {"n": 171, "error": null, "decoded": 171, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+CASE offline set_input_files fast-retransmit.pcapng -> analisado (0.03s)
+    {"k": "arrayBuffer.call", "size": 17204, "isFile": true, "probe": false, "t": 643}
+    {"k": "arrayBuffer.ok", "len": 17204, "probe": false, "t": 647}
+    {"k": "open", "len": 17204, "type": "[object Uint8Array]", "t": 647}
+    {"k": "finish", "cnt": 117, "error": null, "decoded": 117, "partial": false, "t": 653}
+   probe: {"file": {"name": "fast-retransmit.pcapng", "size": 17204, "type": "", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 17204}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 17204}, "Response.arrayBuffer": {"ok": true, "v": 17204}, "parser.direct": {"ok": true, "v": {"n": 117, "error": null, "decoded": 117, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+CASE offline filechooser tudo-junto.pcap -> analisado (0.11s)
+    {"k": "arrayBuffer.call", "size": 33082, "isFile": true, "probe": false, "t": 672}
+    {"k": "arrayBuffer.ok", "len": 33082, "probe": false, "t": 680}
+    {"k": "open", "len": 33082, "type": "[object Uint8Array]", "t": 680}
+    {"k": "finish", "cnt": 171, "error": null, "decoded": 171, "partial": false, "t": 684}
+   probe: {"file": {"name": "tudo-junto.pcap", "size": 33082, "type": "application/vnd.tcpdump.pcap", "isFile": true}, "file.arrayBuffer": {"ok": true, "v": 33082}, "file.slice.arrayBuffer": {"ok": true, "v": 64}, "FileReader": {"ok": true, "v": 33082}, "Response.arrayBuffer": {"ok": true, "v": 33082}, "parser.direct": {"ok": true, "v": {"n": 171, "error": null, "decoded": 171, "partial": false}}, "synthetic.File.arrayBuffer": {"ok": true, "v": 4}}
+teste original -> success

@@ -8,7 +8,7 @@ Tudo roda sem build. Os testes ficam em `tests/`.
 npm ci                      # só instala o axe-core
 npm run test:node           # 22 arquivos: dados, lógica, PCAP, armazenamento, Central, roteiros, RDR, ícones, empacotamento, adversariais
 python3 -m http.server 8000 &            # serve o site
-pip install playwright scapy && playwright install chromium
+pip install playwright==1.65.3 scapy==2.6.1 && playwright install chromium   # mesma versão do CI
 python3 tests/run-ui.py     # 16 arquivos de interface (usa RR_URL, RR_BROWSER, RR_CHROME_PATH)
 ```
 

@@ -52,7 +52,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: npm ci --ignore-scripts
-      - run: pip install playwright==1.62.0 scapy==2.6.1
+      # Playwright 1.65.3 (WebKit 27.2, revisão 2388): versão das últimas rodadas verdes nos três motores.
+      # Com 1.62.0 (WebKit 26.5, revisão 2336), a emulação offline do WebKit faz toda leitura de Blob/File
+      # falhar com NotReadableError, inclusive de um Blob sintético; o mesmo ocorre no código anterior à
+      # remediação. Diagnóstico: docs/v0.6/remediation/rc3/DIAGNOSTICO-WEBKIT.md
+      - run: pip install playwright==1.65.3 scapy==2.6.1
       - run: python -m playwright install --with-deps ${{ matrix.browser }}
       - run: node tests/ensure-fixtures.js
       - name: Servir o site

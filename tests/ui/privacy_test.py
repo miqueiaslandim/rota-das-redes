@@ -48,11 +48,18 @@ with sync_playwright() as p:
     pg.wait_for_selector("#pc-file", state="attached")
     pg.wait_for_timeout(500)
 
+    ctx.set_offline(True)
+    # pre-condicao do ambiente: o navegador precisa ler um Blob local com a pagina offline. Sem isso a falha
+    # seria do ambiente de teste, nao do site (ex.: WebKit do Playwright 1.62, ver DIAGNOSTICO-WEBKIT.md).
+    # Continua sendo FALHA: o teste nao e pulado.
+    blob_ok = pg.evaluate("""async () => { try { return (await new Blob([new Uint8Array([1, 2, 3])]).arrayBuffer()).byteLength === 3; }
+      catch (e) { return String(e && e.name) + ': ' + String(e && e.message); } }""")
+    ok("ambiente: o navegador le um Blob local com a pagina offline (pre-condicao)", blob_ok is True, blob_ok)
+
     # arma a medicao: tudo que sair daqui em diante conta
     reqs = []
     ctx.on("request", lambda r: reqs.append(r.method + " " + r.url))
     pg.evaluate("window.__net.length = 0")
-    ctx.set_offline(True)
 
     for fn in ["tudo-junto.pcap", "fast-retransmit.pcapng"]:
         pg.set_input_files("#pc-file", _rr.FIX_SCEN + fn)
