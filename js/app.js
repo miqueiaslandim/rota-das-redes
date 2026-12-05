@@ -1348,7 +1348,7 @@
     var brand = document.querySelector('.topbar .brand'); if (!brand) return;
     /* o selo identifica o ambiente pela configuração (nunca pelo endereço): DEV no repositório, BETA na beta.
        A produção não tem selo. A propriedade beta continua controlando a seção de opinião e o formulário. */
-    var dev = CFG.ambiente === 'desenvolvimento', nomeAmb = dev ? 'Ambiente de desenvolvimento' : 'Versão beta';
+    var dev = CFG.ambiente === 'desenvolvimento', nomeAmb = dev ? 'Dev: ambiente de desenvolvimento' : 'Versão beta'; /* o nome acessível contém o texto visível (WCAG 2.5.3) */
     brand.after(h('a', { class: 'beta-tag', href: '#sobre', title: nomeAmb + ' ' + VERSAO + ': dar opinião ou relatar um erro', 'aria-label': nomeAmb + ' ' + VERSAO + '. Dar opinião ou relatar um erro',
       onClick: function (e) { e.preventDefault(); ui.scrollTo = 'beta'; go('sobre'); } }, dev ? 'dev' : 'beta'));
   }
