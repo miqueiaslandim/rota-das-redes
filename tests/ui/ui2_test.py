@@ -48,24 +48,28 @@ with sync_playwright() as p:
     pg.goto(URL + "#treinar"); pg.click("button.seg-btn:has-text('Quiz')")
     pg.click("button.seg-btn:has-text('Fundamentos')"); pg.click(".seg-btn:text-is('5')"); pg.click("text=Começar")
     pg.wait_for_selector(".opt")
+    def fb_wait(sel):
+        # 0.6.0-rc.3 (QG-07): a etiqueta de XP só mostra "+N XP" depois da gravação confirmada
+        pg.wait_for_selector(sel)
+        pg.wait_for_function("() => { const e = document.querySelector('.fb .xpgain'); return !e || !/registrando/.test(e.textContent); }")
     def ans(correct):
         prompt = pg.inner_text("#qq"); item = [x for x in quiz if x["q"] == prompt][0]
         if correct: click_opt(pg, item["opts"][0])
         else: click_opt(pg, item["opts"][1])
         return item
-    ans(True); pg.wait_for_selector(".fb.ok")
+    ans(True); fb_wait(".fb.ok")
     fb = pg.inner_text(".fb")
     ok("acerto mostra +10 XP e frase", fb.startswith("Correto.") and "+10 XP" in fb, fb)
     ok("XP sobe na faixa", xp(pg) == 10, pg.inner_text(".xp-in"))
     ok("opção certa destacada", pg.locator(".opt.right").count() == 1)
-    pg.click("#next-q"); ans(True); pg.wait_for_selector(".fb.ok")
+    pg.click("#next-q"); ans(True); fb_wait(".fb.ok")
     ok("segunda seguida +12 XP e chip", "+12 XP" in pg.inner_text(".fb") and "2 seguidas" in pg.inner_text(".fb"), pg.inner_text(".fb"))
-    pg.click("#next-q"); ans(False); pg.wait_for_selector(".fb.no")
+    pg.click("#next-q"); ans(False); fb_wait(".fb.no")
     fbn = pg.inner_text(".fb")
     ok("erro: resposta correta + consolo + +2 XP", fbn.startswith("Resposta correta:") and "+2 XP" in fbn and len(fbn) > 60, fbn)
     ok("XP 10+12+2=24", xp(pg) == 24, pg.inner_text(".xp-in"))
     pg.click("#next-q"); ans(True); pg.click("#next-q"); ans(True)
-    pg.wait_for_selector(".fb.ok"); pg.click("#next-q")
+    fb_wait(".fb.ok"); pg.click("#next-q")
     pg.wait_for_selector(".result")
     res = pg.inner_text(".result")
     ok("resultado 4/5 80% e 2 estrelas", "4/5" in res and "80%" in res and pg.locator(".result .stars svg.on").count() == 2, res)
@@ -74,7 +78,7 @@ with sync_playwright() as p:
     ok("revisão dos erros continua", pg.locator(".wlist li").count() == 1)
     # redenção
     pg.click("text=Refazer só as erradas"); pg.wait_for_selector(".opt")
-    before = xp(pg); ans(True); pg.wait_for_selector(".fb.ok")
+    before = xp(pg); ans(True); fb_wait(".fb.ok")
     ok("redenção +20 XP", "+20 XP" in pg.inner_text(".fb") and "Redenção" in pg.inner_text(".fb") and xp(pg) == before + 20, pg.inner_text(".fb"))
     pg.click("#next-q"); pg.wait_for_selector(".result")
     pg.goto(URL + "#conquistas"); pg.wait_for_selector(".conq")
@@ -85,7 +89,7 @@ with sync_playwright() as p:
     pg.click("text=Novo quiz")
     pg.click("button.seg-btn:has-text('Fundamentos')"); pg.click(".seg-btn:text-is('5')"); pg.click("text=Começar"); pg.wait_for_selector(".opt")
     for i in range(5):
-        ans(True); pg.wait_for_selector(".fb.ok"); pg.click("#next-q")
+        ans(True); fb_wait(".fb.ok"); pg.click("#next-q")
     pg.wait_for_selector(".result")
     ok("100%: 3 estrelas, bônus 40", pg.locator(".result .stars svg.on").count() == 3 and "+40" in pg.inner_text(".result"), pg.inner_text(".result"))
     ok("confete aparece", pg.locator(".confetti").count() >= 1)
@@ -98,15 +102,15 @@ with sync_playwright() as p:
     # ---- treino: XP e frase ----
     pg.goto(URL + "#treinar"); pg.wait_for_selector("#qp")
     x0 = xp(pg); q = pg.evaluate("window.__lastQ") if False else None
-    pg.fill("#ans", "zzz"); pg.click("button:has-text('Verificar')"); pg.wait_for_selector(".fb.no")
+    pg.fill("#ans", "zzz"); pg.click("button:has-text('Verificar')"); fb_wait(".fb.no")
     ok("treino erro +1 XP e consolo", "+1 XP" in pg.inner_text(".fb") and xp(pg) == x0 + 1, pg.inner_text(".fb"))
 
     # ---- ticket: XP uma vez ----
     pg.click("button.seg-btn:has-text('Tickets')"); pg.click(".acc-h >> nth=0"); pg.wait_for_selector(".acc-b")
     tk = [x for x in pg.evaluate("window.TICKETS") if x["lv"] == 1][0]; x0 = xp(pg)
-    click_opt(pg, tk["opts"][0], ".acc-b .opt"); pg.wait_for_selector(".fb.ok")
+    click_opt(pg, tk["opts"][0], ".acc-b .opt"); fb_wait(".fb.ok")
     xt = xp(pg); ok("ticket +25 XP (mais 30 se a estação passar de 80%)", xt in (x0 + 25, x0 + 55), (x0, xt))
-    pg.click("text=Tentar de novo"); click_opt(pg, tk["opts"][0], ".acc-b .opt"); pg.wait_for_selector(".fb.ok")
+    pg.click("text=Tentar de novo"); click_opt(pg, tk["opts"][0], ".acc-b .opt"); fb_wait(".fb.ok")
     ok("ticket repetido não dá XP", xp(pg) == xt)
 
     # ---- labs com diagrama ----
