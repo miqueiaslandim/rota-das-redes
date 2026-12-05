@@ -2,8 +2,11 @@
 
 ## Princípios
 
-- **Nada sai do navegador.** O site é estático e não tem servidor, conta, analytics ou rastreamento. Desde a 0.6 as fontes também são do próprio site (antes vinham do Google Fonts). O arquivo de captura aberto no analisador é lido localmente.
-- **Progresso local.** Fica em `localStorage`. Exportar e importar é manual (*Progresso > Meu progresso*). Por ficar no navegador, pode ser alterado por quem o controla: XP, medalhas e reconhecimentos RDR são registro pessoal, **não** credenciais verificáveis.
+- **Processamento local, sem telemetria própria.** O site é estático e não tem servidor de aplicação, conta, analytics ou rastreamento próprios. Desde a 0.6 as fontes também são do próprio site (antes vinham do Google Fonts).
+  - O arquivo de captura aberto no analisador é lido e analisado no navegador; o site não o envia.
+  - Carregar o site gera requisições HTTP normais à hospedagem (Cloudflare Pages ou GitHub Pages), que pode tratar dados técnicos de conexão (IP, navegador) conforme as políticas dela. O projeto não define essas políticas.
+  - Links e formulários externos (GitHub, formulário da beta, LinkedIn, cursos) só são abertos por ação da pessoa e seguem as regras desses serviços.
+- **Progresso local.** Fica em `localStorage`, com cópias de segurança locais antes de restaurar ou apagar. Exportar e importar é manual e voluntário (*Progresso > Meu progresso*); o arquivo baixado fica sob controle da pessoa. Por ficar no navegador, pode ser alterado por quem o controla: XP, medalhas e reconhecimentos RDR são registro pessoal, **não** credenciais verificáveis.
 - **Nome no selo RDR** (opcional) só existe na memória da página; não é guardado nem enviado.
 - **Cabeçalhos dos pacotes** (`tools/empacotar.js`): CSP estrita (`default-src 'none'`, `script-src 'self'`, sem `unsafe-inline`/`unsafe-eval`), `nosniff`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, COOP/CORP. HSTS só depois de validar o HTTPS do domínio.
 - **Dados sintéticos.** Capturas e exemplos do repositório são sempre gerados. Nunca use dados corporativos reais ou confidenciais em testes, issues ou pull requests.
@@ -24,6 +27,6 @@ O texto vindo da captura entra na página por `textContent` e nós de DOM via `h
 
 ## Relatar uma vulnerabilidade
 
-O relato privado do GitHub (*Security > Report a vulnerability*) **estava desativado em 02/12/2026**; quando o mantenedor ativá-lo, use-o. Até lá, abra uma issue **sem detalhes** pedindo contato privado (o `/.well-known/security.txt` dos pacotes aponta para isso). Não inclua capturas reais, dados pessoais, senhas ou tokens.
+O relato privado do GitHub (*Security > Report a vulnerability*) **continuava desativado na consulta de 05/12/2026**; quando o mantenedor ativá-lo, use-o. Até lá, abra uma issue pedindo **apenas** um contato privado (o `/.well-known/security.txt` dos pacotes aponta para isso). **Não publique detalhes da vulnerabilidade na issue**, nem capturas reais, dados pessoais, senhas ou tokens.
 
 Relatório da última auditoria (automatizada e assistida por IA, não é pentest independente): [`docs/seguranca/relatorio-0.6.md`](docs/seguranca/relatorio-0.6.md). Modelo de ameaças: [`docs/seguranca/modelo-de-ameacas.md`](docs/seguranca/modelo-de-ameacas.md).

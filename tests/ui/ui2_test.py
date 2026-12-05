@@ -234,6 +234,12 @@ with sync_playwright() as p:
     t = pg.inner_text(".prose")
     ok("sobre: quem teve a ideia", "Quem teve a ideia" in t and "ideia de Miqueias Landim" in t and "Claude" in t)
     ok("sobre: link linkedin", pg.locator(f".prose a[href='{LI}']").count() >= 1)
+    # privacidade sem afirmações absolutas (QG-06): distingue hospedagem, telemetria e limite dos testes
+    ok("sobre: requisições HTTP normais e dados de conexão tratados pela hospedagem", "requisições HTTP normais" in t and "dados técnicos de acesso" in t)
+    ok("sobre: sem telemetria própria e limite dos testes declarado", "telemetria própria" in t and "não é prova formal" in t)
+    pg.goto(URL + "#pcap"); pg.wait_for_selector("#pc-file", state="attached")
+    tp = pg.inner_text("main")
+    ok("pcap: privacidade descreve o envio da captura, sem 'nada é enviado' genérico", "o site não envia a captura" in tp and "Nada é enviado para servidor nenhum" not in tp)
     # reset (0.6: em Meu progresso)
     pg.goto(URL + "#progresso"); pg.wait_for_selector("#meu-progresso")
     pg.click("text=Apagar meu progresso"); pg.click("text=Clique de novo")

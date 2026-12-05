@@ -1,5 +1,5 @@
 /* Rota das Redes — leitor e analisador de capturas (.pcap e .pcapng).
-   Roda 100% no navegador. Nada é enviado a servidor algum.
+   Roda no navegador; este módulo não faz nenhuma chamada de rede.
    É uma análise por heurísticas: aponta onde olhar, não substitui o Wireshark. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();

@@ -1,4 +1,4 @@
-/* Rota das Redes — aba PCAP: análise local de capturas (.pcap / .pcapng). Nada sai do navegador. */
+/* Rota das Redes — aba PCAP: análise local de capturas (.pcap / .pcapng). O arquivo é lido no navegador e o site não o envia. */
 (function () {
   'use strict';
   var W = (typeof window !== 'undefined') ? window : (globalThis.window = globalThis.window || {});
@@ -123,7 +123,7 @@
     page.append(h('h1', { class: 'page-title' }, 'Analisador de captura (PCAP)'),
       h('p', { class: 'lead small' }, 'Envie um arquivo .pcap ou .pcapng e receba uma leitura dos comportamentos suspeitos: retransmissões, varredura de portas, ARP estranho, loop de camada 2, DNS com erro e mais.'));
     page.append(h('div', { class: 'explain-box' },
-      h('p', null, h('b', null, 'Privacidade: '), 'o arquivo é lido dentro do seu navegador. Nada é enviado para servidor nenhum, nem para mim. Mesmo assim, capturas reais podem conter dados sensíveis: use as de laboratório ou sanitize antes.'),
+      h('p', null, h('b', null, 'Privacidade: '), 'o arquivo é lido dentro do seu navegador e o site não envia a captura nem o resultado para servidor nenhum, nem para o projeto. Mesmo assim, capturas reais podem conter dados sensíveis: use as de laboratório ou sanitize antes.'),
       h('p', null, h('b', null, 'Honestidade: '), 'a análise é por regras (heurísticas). Ela entrega a hipótese mais bem apoiada pelos pacotes, com passos para confirmar, mas não substitui o Wireshark nem o seu julgamento. Cada ponto traz o filtro para você conferir lá.')));
     var symSel = h('select', { id: 'pc-sym', class: 'field', style: 'max-width:320px' }, W.Pcap.SYMPTOMS.map(function (x) { return h('option', { value: x[0], selected: PC.symptom === x[0] }, x[1]); }));
     symSel.addEventListener('change', function () { PC.symptom = symSel.value; ctx.rerender(true); });
