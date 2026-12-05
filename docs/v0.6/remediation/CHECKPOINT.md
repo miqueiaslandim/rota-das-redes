@@ -57,3 +57,10 @@ Para retomar: `git switch claude/v0.6-rc3`. Próximas decisões do mantenedor:
 - revisão pedagógica independente do banco;
 - aprovação das propostas UX-01 e de ícones;
 - ativação do relato privado.
+
+## 0.6.0-rc.5 (05/12/2026)
+
+Remediação da integridade das avaliações na branch `claude/v0.6-rc5-integrity`, a partir de `81e8830`. A branch `claude/v0.6-rc3` ficou intacta.
+
+- SHA testado: `500d250`, com CI verde nos três motores.
+- Detalhes: [rc5/CHECKPOINT-RC5.md](rc5/CHECKPOINT-RC5.md).

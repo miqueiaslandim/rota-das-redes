@@ -93,3 +93,27 @@ Ressalvas abertas:
 - relato privado de vulnerabilidades desativado.
 
 Este parecer não autoriza publicação, merge nem promoção.
+
+## 0.6.0-rc.5 — integridade das avaliações (05/12/2026)
+
+- **SHA testado:** `500d250`.
+- **CI:** [run 47554660821](https://github.com/miqueiaslandim/rota-das-redes/actions/runs/47554660821), com Node, Chromium, Firefox e WebKit verdes. Em cada motor rodaram as 51 verificações com versões reais na mesma origem, além da suíte completa.
+- **Achados do Codex, todos reproduzidos e corrigidos:**
+  - P1: retenção da aprovação;
+  - P2: resposta perdida entre abas;
+  - P3: versões antigas apagando desafios;
+  - P4: marca final do RDR-NT.
+- **Achado novo, corrigido:** P2b, gravação simultânea sem Web Locks.
+- **Detalhes:** [rc5/RESUMO-RC5.md](rc5/RESUMO-RC5.md) e [rc5/CHECKPOINT-RC5.md](rc5/CHECKPOINT-RC5.md).
+
+**Parecer Quality Gate (R3): PRONTO COM RESSALVAS.** Não há falha Crítica ou Alta aberta dentro do escopo, e os critérios obrigatórios executados passaram no SHA testado.
+
+Ressalvas:
+
+- o apagar voluntário na beta 0.5 continua sem proteção, mas é recuperável pela cópia de segurança;
+- sem Web Locks, a garantia continua condicional;
+- rollback da aplicação deixa o progresso em somente leitura;
+- sem Safari real nem dispositivo real;
+- autorrevisão, sem auditoria independente concluída.
+
+Este parecer não autoriza publicação, merge nem promoção.
