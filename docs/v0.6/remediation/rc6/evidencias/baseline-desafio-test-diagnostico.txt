@@ -1,0 +1,11 @@
+# desafio_test.py na baseline 4fd1ccd, isolado, 3 rodadas (Chrome for Testing 158.0.8127.88, Playwright Python 1.63.0)
+rodada 1: 47 PASS, depois TimeoutError em '#rdr-run .opt' (elemento destacado do DOM)
+rodada 2: 47 PASS, depois TimeoutError em '#rdr-run .opt' (elemento destacado do DOM)
+rodada 3: 47 PASS, depois TimeoutError em '#rdr-run .opt' (elemento destacado do DOM)
+
+# Diagnóstico (scripts em evidencias/diag_*.py; somente leitura, dados sintéticos)
+diag_reset: após o reset na aba B, a aba A remove #rdr-run com 1 mutação; a pilha da leitura de v2 passa por app.js:197 (listener 'storage' do app) e app.js:173 (absorbProgress).
+diag_captura: chrome 158.0.8127.88 listener anterior executado: 1 vez(es)
+Conclusão: no Chrome 158 o stopImmediatePropagation em captura instalado pelo teste não impede o listener 'storage' registrado antes.
+A simulação de 'aba que não recebeu o evento' do teste não ocorre; o app absorve o reset (comportamento seguro) e o clique do teste expira.
+Classificação: falha local preexistente da técnica do teste; não alterada. CI da rc.5 (Playwright 1.65.3) não é evidência da RC.6.

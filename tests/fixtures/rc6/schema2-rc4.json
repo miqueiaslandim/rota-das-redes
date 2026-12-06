@@ -1,0 +1,100 @@
+{
+ "nome": "schema2-rc4",
+ "gravadoPor": "rc4",
+ "schema": 2,
+ "descricao": "Estado sintético gravado pelo código literal da versão rc4 (tests/fixtures/stores-antigas/rc4).",
+ "chaves": {
+  "rota-das-redes:v2": "{\"app\":\"rota-das-redes\",\"schema\":2,\"rev\":1,\"epoch\":\"genesis\",\"savedAt\":\"2026-12-05T15:00:00.000Z\",\"v1sig\":\"7d4ff0d3\",\"data\":{\"labs\":{\"lab1\":true,\"lab2\":true,\"lab3\":true},\"tickets\":{\"t-f1-01\":true},\"qh\":{\"q101\":1,\"q102\":0,\"q103\":1},\"trlv\":{\"1\":30},\"pcapN\":2,\"noc\":{\"inc-ospf-filial\":{\"attempts\":{\"nt-ospf-aval-0001\":{\"score\":78,\"rubric\":3,\"mode\":\"avaliacao\",\"blind\":true,\"restored\":true,\"rootCorrected\":true,\"understood\":true,\"validated\":true,\"closedAt\":1796378400000,\"outcome\":\"resolvido\"},\"nt-ospf-final-0002\":{\"score\":85,\"rubric\":3,\"mode\":\"avaliacao\",\"blind\":false,\"restored\":true,\"rootCorrected\":true,\"understood\":true,\"validated\":true,\"closedAt\":1796464800000,\"outcome\":\"resolvido\",\"final\":\"rdr-nt\"}}},\"inc-bgp-parceiro\":{\"attempts\":{\"nt-bgp-aval-0001\":{\"score\":82,\"rubric\":3,\"mode\":\"avaliacao\",\"blind\":false,\"restored\":true,\"rootCorrected\":true,\"understood\":true,\"validated\":true,\"closedAt\":1796382000000,\"outcome\":\"resolvido\"}}}},\"trainer\":{\"answered\":40,\"correct\":35,\"streak\":2,\"best\":9},\"quiz\":{\"best\":{\"quiz-1\":8}},\"placement\":null,\"gm\":{\"xp\":500,\"xpEvents\":{},\"badges\":{},\"once\":{},\"bestQuizStreak\":0,\"redeemed\":0,\"perfect\":0,\"pcaps\":0,\"days\":0,\"lastDay\":\"\",\"dayStreak\":0,\"bestDayStreak\":0,\"sound\":false},\"desafios\":{\"rdr-nf\":{\"tentativas\":{\"dsf-nf-reprov-0001\":{\"v\":\"1.2\",\"ids\":[\"dnf01\",\"dnf02\",\"dnf03\",\"dnf04\",\"dnf05\",\"dnf06\",\"dnf07\",\"dnf08\",\"dnf09\",\"dnf10\",\"dnf11\",\"dnf12\",\"dnf13\",\"dnf14\",\"dnf15\",\"dnf16\",\"dnf17\",\"dnf18\",\"dnf19\",\"dnf20\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1],\"ini\":1000,\"fim\":2000},\"dsf-nf-aprov-0002\":{\"v\":\"1.2\",\"ids\":[\"dnf01\",\"dnf02\",\"dnf03\",\"dnf04\",\"dnf05\",\"dnf06\",\"dnf07\",\"dnf08\",\"dnf09\",\"dnf10\",\"dnf11\",\"dnf12\",\"dnf13\",\"dnf14\",\"dnf15\",\"dnf16\",\"dnf17\",\"dnf18\",\"dnf19\",\"dnf20\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1],\"ini\":3000,\"fim\":4000},\"dsf-nf-v11-0003\":{\"v\":\"1.1\",\"ids\":[\"dnf01\",\"dnf02\",\"dnf03\",\"dnf04\",\"dnf05\",\"dnf06\",\"dnf07\",\"dnf08\",\"dnf09\",\"dnf10\",\"dnf11\",\"dnf12\",\"dnf13\",\"dnf14\",\"dnf15\",\"dnf16\",\"dnf17\",\"dnf18\",\"dnf19\",\"dnf20\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"ini\":9100,\"fim\":9200},\"dsf-nf-alheia-0004\":{\"v\":\"1.2\",\"ids\":[\"dnp01\",\"dnp02\",\"dnp03\",\"dnp04\",\"dnp05\",\"dnp06\",\"dnp07\",\"dnp08\",\"dnp09\",\"dnp10\",\"dnp11\",\"dnp12\",\"dnp13\",\"dnp14\",\"dnp15\",\"dnp16\",\"dnp17\",\"dnp18\",\"dnp19\",\"dnp20\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"ini\":9300,\"fim\":9400},\"dsf-nf-curta-0005\":{\"v\":\"1.2\",\"ids\":[\"dnf01\",\"dnf02\",\"dnf03\",\"dnf04\",\"dnf05\",\"dnf06\",\"dnf07\",\"dnf08\",\"dnf09\",\"dnf10\",\"dnf11\",\"dnf12\",\"dnf13\",\"dnf14\",\"dnf15\",\"dnf16\",\"dnf17\",\"dnf18\",\"dnf19\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"ini\":9500,\"fim\":9600}}},\"rdr-np\":{\"tentativas\":{\"dsf-np-aberta-0001\":{\"v\":\"1.2\",\"ids\":[\"dnp01\",\"dnp02\",\"dnp03\",\"dnp04\",\"dnp05\",\"dnp06\",\"dnp07\",\"dnp08\",\"dnp09\",\"dnp10\",\"dnp11\",\"dnp12\",\"dnp13\",\"dnp14\",\"dnp15\",\"dnp16\",\"dnp17\",\"dnp18\",\"dnp19\",\"dnp20\",\"dnp21\",\"dnp22\",\"dnp23\",\"dnp24\",\"dnp25\"],\"resp\":[2,0,0,2,0,0,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],\"ini\":5000}}},\"rdr-an\":{\"tentativas\":{\"dsf-an-reprov-0001\":{\"v\":\"1.2\",\"ids\":[\"dan01\",\"dan02\",\"dan03\",\"dan04\",\"dan05\",\"dan06\",\"dan07\",\"dan08\",\"dan09\",\"dan10\",\"dan11\",\"dan12\",\"dan13\",\"dan14\",\"dan15\",\"dan16\",\"dan17\",\"dan18\",\"dan19\",\"dan20\",\"dan21\",\"dan22\",\"dan23\",\"dan24\",\"dan25\",\"dan26\",\"dan27\",\"dan28\",\"dan29\",\"dan30\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1],\"ini\":6000,\"fim\":7000},\"dsf-an-aprov-0002\":{\"v\":\"1.2\",\"ids\":[\"dan01\",\"dan02\",\"dan03\",\"dan04\",\"dan05\",\"dan06\",\"dan07\",\"dan08\",\"dan09\",\"dan10\",\"dan11\",\"dan12\",\"dan13\",\"dan14\",\"dan15\",\"dan16\",\"dan17\",\"dan18\",\"dan19\",\"dan20\",\"dan21\",\"dan22\",\"dan23\",\"dan24\",\"dan25\",\"dan26\",\"dan27\",\"dan28\",\"dan29\",\"dan30\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"ini\":8000,\"fim\":9000}}}}}}",
+  "rota-das-redes:v1": "{\"labs\":{\"lab1\":true,\"lab2\":true,\"lab3\":true},\"tickets\":{\"t-f1-01\":true},\"qh\":{\"q101\":1,\"q102\":0,\"q103\":1},\"trlv\":{\"1\":30},\"pcapN\":2,\"noc\":{\"inc-ospf-filial\":{\"attempts\":{\"nt-ospf-aval-0001\":{\"score\":78,\"rubric\":3,\"mode\":\"avaliacao\",\"blind\":true,\"restored\":true,\"rootCorrected\":true,\"understood\":true,\"validated\":true,\"closedAt\":1796378400000,\"outcome\":\"resolvido\"},\"nt-ospf-final-0002\":{\"score\":85,\"rubric\":3,\"mode\":\"avaliacao\",\"blind\":false,\"restored\":true,\"rootCorrected\":true,\"understood\":true,\"validated\":true,\"closedAt\":1796464800000,\"outcome\":\"resolvido\",\"final\":\"rdr-nt\"}}},\"inc-bgp-parceiro\":{\"attempts\":{\"nt-bgp-aval-0001\":{\"score\":82,\"rubric\":3,\"mode\":\"avaliacao\",\"blind\":false,\"restored\":true,\"rootCorrected\":true,\"understood\":true,\"validated\":true,\"closedAt\":1796382000000,\"outcome\":\"resolvido\"}}}},\"trainer\":{\"answered\":40,\"correct\":35,\"streak\":2,\"best\":9},\"quiz\":{\"best\":{\"quiz-1\":8}},\"placement\":null,\"gm\":{\"xp\":500,\"xpEvents\":{},\"badges\":{},\"once\":{},\"bestQuizStreak\":0,\"redeemed\":0,\"perfect\":0,\"pcaps\":0,\"days\":0,\"lastDay\":\"\",\"dayStreak\":0,\"bestDayStreak\":0,\"sound\":false},\"desafios\":{\"rdr-nf\":{\"tentativas\":{\"dsf-nf-reprov-0001\":{\"v\":\"1.2\",\"ids\":[\"dnf01\",\"dnf02\",\"dnf03\",\"dnf04\",\"dnf05\",\"dnf06\",\"dnf07\",\"dnf08\",\"dnf09\",\"dnf10\",\"dnf11\",\"dnf12\",\"dnf13\",\"dnf14\",\"dnf15\",\"dnf16\",\"dnf17\",\"dnf18\",\"dnf19\",\"dnf20\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1],\"ini\":1000,\"fim\":2000},\"dsf-nf-aprov-0002\":{\"v\":\"1.2\",\"ids\":[\"dnf01\",\"dnf02\",\"dnf03\",\"dnf04\",\"dnf05\",\"dnf06\",\"dnf07\",\"dnf08\",\"dnf09\",\"dnf10\",\"dnf11\",\"dnf12\",\"dnf13\",\"dnf14\",\"dnf15\",\"dnf16\",\"dnf17\",\"dnf18\",\"dnf19\",\"dnf20\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1],\"ini\":3000,\"fim\":4000},\"dsf-nf-v11-0003\":{\"v\":\"1.1\",\"ids\":[\"dnf01\",\"dnf02\",\"dnf03\",\"dnf04\",\"dnf05\",\"dnf06\",\"dnf07\",\"dnf08\",\"dnf09\",\"dnf10\",\"dnf11\",\"dnf12\",\"dnf13\",\"dnf14\",\"dnf15\",\"dnf16\",\"dnf17\",\"dnf18\",\"dnf19\",\"dnf20\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"ini\":9100,\"fim\":9200},\"dsf-nf-alheia-0004\":{\"v\":\"1.2\",\"ids\":[\"dnp01\",\"dnp02\",\"dnp03\",\"dnp04\",\"dnp05\",\"dnp06\",\"dnp07\",\"dnp08\",\"dnp09\",\"dnp10\",\"dnp11\",\"dnp12\",\"dnp13\",\"dnp14\",\"dnp15\",\"dnp16\",\"dnp17\",\"dnp18\",\"dnp19\",\"dnp20\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"ini\":9300,\"fim\":9400},\"dsf-nf-curta-0005\":{\"v\":\"1.2\",\"ids\":[\"dnf01\",\"dnf02\",\"dnf03\",\"dnf04\",\"dnf05\",\"dnf06\",\"dnf07\",\"dnf08\",\"dnf09\",\"dnf10\",\"dnf11\",\"dnf12\",\"dnf13\",\"dnf14\",\"dnf15\",\"dnf16\",\"dnf17\",\"dnf18\",\"dnf19\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"ini\":9500,\"fim\":9600}}},\"rdr-np\":{\"tentativas\":{\"dsf-np-aberta-0001\":{\"v\":\"1.2\",\"ids\":[\"dnp01\",\"dnp02\",\"dnp03\",\"dnp04\",\"dnp05\",\"dnp06\",\"dnp07\",\"dnp08\",\"dnp09\",\"dnp10\",\"dnp11\",\"dnp12\",\"dnp13\",\"dnp14\",\"dnp15\",\"dnp16\",\"dnp17\",\"dnp18\",\"dnp19\",\"dnp20\",\"dnp21\",\"dnp22\",\"dnp23\",\"dnp24\",\"dnp25\"],\"resp\":[2,0,0,2,0,0,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],\"ini\":5000}}},\"rdr-an\":{\"tentativas\":{\"dsf-an-reprov-0001\":{\"v\":\"1.2\",\"ids\":[\"dan01\",\"dan02\",\"dan03\",\"dan04\",\"dan05\",\"dan06\",\"dan07\",\"dan08\",\"dan09\",\"dan10\",\"dan11\",\"dan12\",\"dan13\",\"dan14\",\"dan15\",\"dan16\",\"dan17\",\"dan18\",\"dan19\",\"dan20\",\"dan21\",\"dan22\",\"dan23\",\"dan24\",\"dan25\",\"dan26\",\"dan27\",\"dan28\",\"dan29\",\"dan30\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1],\"ini\":6000,\"fim\":7000},\"dsf-an-aprov-0002\":{\"v\":\"1.2\",\"ids\":[\"dan01\",\"dan02\",\"dan03\",\"dan04\",\"dan05\",\"dan06\",\"dan07\",\"dan08\",\"dan09\",\"dan10\",\"dan11\",\"dan12\",\"dan13\",\"dan14\",\"dan15\",\"dan16\",\"dan17\",\"dan18\",\"dan19\",\"dan20\",\"dan21\",\"dan22\",\"dan23\",\"dan24\",\"dan25\",\"dan26\",\"dan27\",\"dan28\",\"dan29\",\"dan30\"],\"resp\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"ini\":8000,\"fim\":9000}}}}}"
+ },
+ "esperadoBaseline": {
+  "xp": 500,
+  "desafios": {
+   "rdr-nf": {
+    "encerradas": [
+     {
+      "id": "dsf-nf-reprov-0001",
+      "acertos": 12,
+      "total": 20,
+      "nota": 60,
+      "aprovado": false
+     },
+     {
+      "id": "dsf-nf-aprov-0002",
+      "acertos": 16,
+      "total": 20,
+      "nota": 80,
+      "aprovado": true
+     }
+    ],
+    "aberta": null,
+    "aprovada": "dsf-nf-aprov-0002"
+   },
+   "rdr-np": {
+    "encerradas": [],
+    "aberta": {
+     "id": "dsf-np-aberta-0001",
+     "resp": [
+      2,
+      0,
+      0,
+      2,
+      0,
+      0,
+      2,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "aprovada": null
+   },
+   "rdr-an": {
+    "encerradas": [
+     {
+      "id": "dsf-an-reprov-0001",
+      "acertos": 23,
+      "total": 30,
+      "nota": 76,
+      "aprovado": false
+     },
+     {
+      "id": "dsf-an-aprov-0002",
+      "acertos": 30,
+      "total": 30,
+      "nota": 100,
+      "aprovado": true
+     }
+    ],
+    "aberta": null,
+    "aprovada": "dsf-an-aprov-0002"
+   },
+   "rdr-nt": {
+    "encerradas": [
+     {
+      "id": "nt-ospf-final-0002",
+      "incidente": "inc-ospf-filial",
+      "aprovado": true
+     }
+    ],
+    "aberta": null,
+    "aprovada": "nt-ospf-final-0002"
+   }
+  }
+ }
+}
