@@ -390,9 +390,29 @@
     }
     return mesma(r, x, y);
   }
+  /* CON-02 (rc.6): duas abas podem iniciar o mesmo desafio ao mesmo tempo mesmo com Web Locks, porque a gravação de uma
+     aba pode ainda não estar visível no localStorage da outra quando ela obtém a trava. Ao combinar, abertas concorrentes
+     SEM NENHUMA resposta convergem para uma só: se existe aberta com resposta, as vazias saem; se todas estão vazias, fica a
+     iniciada primeiro (ini; empate pelo id). Só competem abertas da mesma prova retomável (mesma versão de critérios v e
+     mesma revisão de banco rb definida): abertas de revisão indeterminada ou de outra versão nunca são afetadas nem afetam.
+     Nunca sai resposta, entrega ou tentativa em conflito (cf). A regra é comutativa
+     e idempotente; a única dependência de ordem é uma aberta vazia já descartada, que não volta se a escolhida for
+     encerrada depois (sem nenhuma resposta envolvida). */
+  function vazia(t) { return t.resp.every(function (x) { return x === -1; }) && !(t.cq && t.cq.length); }
   function mergeDesafio(a, b) {
     var t = Object.assign({}, (a && a.tentativas) || {});
     Object.keys((b && b.tentativas) || {}).forEach(function (id) { t[id] = t[id] ? mergeTentativa(t[id], b.tentativas[id]) : b.tentativas[id]; });
+    var grupos = {};
+    Object.keys(t).forEach(function (id) {
+      var x = t[id]; if (x.fim !== undefined || (x.cf && x.cf.length) || typeof x.rb !== 'string') return;
+      (grupos[x.v + '|' + x.rb] = grupos[x.v + '|' + x.rb] || []).push(id);
+    });
+    Object.keys(grupos).forEach(function (g) {
+      var ab = grupos[g]; if (ab.length < 2) return;
+      var vz = ab.filter(function (id) { return vazia(t[id]); });
+      var fica = vz.length === ab.length ? vz.slice().sort(function (x, y) { return t[x].ini - t[y].ini || (x < y ? -1 : 1); })[0] : null;
+      vz.forEach(function (id) { if (id !== fica) delete t[id]; });
+    });
     return { tentativas: t };
   }
 

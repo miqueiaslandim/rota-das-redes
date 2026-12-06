@@ -1558,6 +1558,14 @@
   function rdrPage(rec) {
     var a = RDR.avaliar(rec, rdrCtx()), tr = rec.trilha ? trackOf(rec.trilha) : null, usaCentral = rec.criterios.some(function (c) { return c.tipo === 'central' || c.tipo === 'cegas'; });
     var page = h('div', { class: 'page' });
+    /* CON-02: a tentativa que esta aba acabou de iniciar foi unificada com a que outra aba iniciou no mesmo instante
+       (store.mergeDesafio, mesma geração): segue a mesma prova, com o aviso já usado na retomada. */
+    var dz = ui.desafio;
+    if (dz && dz.rec === rec.id && dz.ger && dz.ger === store.status().epoch && a.desafio.aberta && a.desafio.aberta.id !== dz.id && !tentativaDe(rec.id, dz.id)) {
+      var ta = a.desafio.aberta.t, pa = ta.resp.indexOf(-1);
+      ui.desafio = { rec: rec.id, id: a.desafio.aberta.id, i: pa < 0 ? ta.ids.length - 1 : pa, msg: '', focus: 'dq', ger: dz.ger };
+      toast('Já havia uma tentativa em andamento (aberta em outra aba). Continuando a mesma prova.');
+    }
     page.append(h('header', { class: 'rdr-head' }, rdrEmblema(rec),
       h('div', null, h('a', { class: 'muted small', href: '#conquistas' }, '← Todas as conquistas'),
         h('p', { class: 'eyebrow' }, 'Reconhecimento educacional · critérios v' + RDR.VERSAO_CRITERIOS + ', vigentes desde ' + RDR.VIGENCIA.split('-').reverse().join('/')),
@@ -1662,7 +1670,7 @@
         }, function (v) {
           var alvo = v && v.retomada ? v.id : id, t0 = tentativaDe(rec.id, alvo), prox = t0 ? t0.resp.indexOf(-1) : 0;
           if (v && v.retomada) toast('Já havia uma tentativa em andamento (aberta em outra aba). Continuando a mesma prova.');
-          ui.desafio = { rec: rec.id, id: alvo, i: prox < 0 ? (t0 ? t0.ids.length - 1 : 0) : prox, msg: '', focus: 'dq' }; ui.scrollTo = 'rdr-run';
+          ui.desafio = { rec: rec.id, id: alvo, i: prox < 0 ? (t0 ? t0.ids.length - 1 : 0) : prox, msg: '', focus: 'dq', ger: store.status().epoch }; ui.scrollTo = 'rdr-run';
         }, function (m) { toast(m); });
       }, 'primary'));
     }

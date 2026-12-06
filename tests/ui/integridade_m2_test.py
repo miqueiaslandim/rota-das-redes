@@ -6,6 +6,7 @@ funciona no Chrome 158; o bloqueio instalado depois (desafio_test.py) não imped
 
   CON-03 [R]  selo PNG e cópia do texto numa aba desatualizada depois de um reset em outra aba: nada é gerado
   CON-02 [R]  dois inícios concorrentes do mesmo desafio resultam numa única tentativa, retomada nas duas abas
+  CON-02 [R]  idem quando a gravação da primeira aba ainda não está visível na segunda ao obter a trava (revisão Codex)
   TEC-01 [R]  sob falha de quota, o cabeçalho mostra o saldo gravado e a resposta não anuncia +N XP
   TEC-01 [R]  com a gravação esperando a trava, o cabeçalho não sobe antes de gravar
   AD-G   [N]  sem Web Locks, Meu progresso informa a limitação (e só nesse caso)
@@ -25,6 +26,30 @@ QUOTA = """
 window.__quota = false;
 (function () { const put = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
   if (window.__quota && k === 'rota-das-redes:v2') throw new DOMException('quota', 'QuotaExceededError'); return put.call(this, k, v); }; })();
+"""
+# CON-02 (revisão independente): no Chromium, a aba B pode obter a trava DEPOIS de A gravar e ainda ler o envelope anterior
+# (propagação do localStorage entre processos). Reprodução controlada: com window.__congelar(), a PRÓXIMA seção crítica
+# desta aba lê o v2 como estava no momento do congelamento e retém os eventos storage; ao sair dela, a aba volta a ver o
+# armazenamento real e recebe os eventos retidos. Não depende de tempo.
+PROPAGACAO_ATRASADA = """
+(function () {
+  const get = Storage.prototype.getItem, put = Storage.prototype.setItem; let foto = null, armado = false, ativo = false;
+  window.__fila = []; window.__secoes = 0; window.__gravouNaSecao = 0;
+  Storage.prototype.getItem = function (k) { return ativo && k === 'rota-das-redes:v2' ? foto : get.call(this, k); };
+  Storage.prototype.setItem = function (k, v) { if (ativo && k === 'rota-das-redes:v2') window.__gravouNaSecao++; return put.call(this, k, v); };
+  window.__congelar = function () { foto = get.call(localStorage, 'rota-das-redes:v2'); armado = true; };
+  window.addEventListener('storage', function (e) { if (armado || ativo) { e.stopImmediatePropagation(); window.__fila.push(e.key); } }, true);
+  if (!navigator.locks) return;
+  const req = navigator.locks.request.bind(navigator.locks);
+  navigator.locks.request = function (nome, cb) {
+    return req(nome, function () {
+      if (armado) { armado = false; ativo = true; }
+      try { return cb.apply(this, arguments); }
+      finally { if (ativo) { ativo = false; window.__secoes++;
+        setTimeout(function () { window.__fila.splice(0).forEach(function (k) { window.dispatchEvent(new StorageEvent('storage', { key: k })); }); }, 0); } }
+    });
+  };
+})();
 """
 SEM_LOCKS = "Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });"
 ESPIA_COPIA = """
@@ -131,6 +156,46 @@ with sync_playwright() as pw:
         c.close()
 
     rodar('CON-02', cenario_1)
+
+    def cenario_1b():  # CON-02 com a gravação de A ainda não visível em B quando B obtém a trava
+        c = b.new_context(); p1, trava = c.new_page(), c.new_page()
+        p2 = c.new_page(); p2.add_init_script(PROPAGACAO_ATRASADA)
+        p1.goto(_rr.URL + "#conquistas/rdr-nf"); p1.wait_for_selector("#rdr-desafio"); preparar(p1); p1.reload(); p1.wait_for_selector("#rdr-desafio")
+        p2.goto(_rr.URL + "#conquistas/rdr-nf"); p2.wait_for_selector("#rdr-desafio")
+        trava.goto(_rr.URL + "#sobre"); trava.wait_for_selector("#app")
+        trava.evaluate("() => { window.__release = null; navigator.locks.request('rota-das-redes:progresso', () => new Promise(r => { window.__release = r; })); }")
+        trava.wait_for_function("typeof window.__release === 'function'")
+        p2.evaluate("window.__congelar()")
+        p1.get_by_role("button", name="Iniciar o desafio final").click(); p2.get_by_role("button", name="Iniciar o desafio final").click()
+        trava.evaluate("window.__release()")
+        p2.wait_for_function("window.__secoes >= 1")
+        ok("CON-02 [R] pré-condição: com a leitura anterior à gravação da primeira, a segunda aba gravou a sua própria tentativa (corrida reproduzida)",
+           p2.evaluate("window.__gravouNaSecao") >= 1, p2.evaluate("[window.__secoes, window.__gravouNaSecao]"))
+        # estado final: uma única aberta gravada, as duas abas na mesma tentativa (mesma questão e mesma ordem de alternativas)
+        # os eventos retidos já foram entregues e o estado gravado deixou de mudar: só então se verifica o resultado
+        p2.wait_for_function("window.__fila.length === 0")
+        try:
+            p1.wait_for_function("() => { const e = JSON.parse(localStorage.getItem('rota-das-redes:v2') || 'null'); const ts = (((e||{}).data||{}).desafios||{})['rdr-nf']; return !!ts && Object.values(ts.tentativas).filter(t => t.fim === undefined).length === 1; }", timeout=10000)
+        except Exception:
+            pass  # sem convergência: a asserção abaixo registra quantas abertas ficaram gravadas
+        ab = abertas(p1)
+        ok("CON-02 [R] (propagação atrasada) uma única tentativa aberta gravada", len(ab) == 1, ab)
+        p1.wait_for_selector("#rdr-run"); p2.wait_for_selector("#rdr-run")
+        expect(p2.locator("#dq")).to_have_text(p1.inner_text("#dq"), timeout=10000)
+        ok("CON-02 [R] (propagação atrasada) as duas abas mostram a mesma questão e as mesmas alternativas",
+           p1.inner_text("#dq") == p2.inner_text("#dq") and p1.inner_text("#rdr-run .opts") == p2.inner_text("#rdr-run .opts"),
+           (p1.inner_text("#rdr-run .opts")[:80], p2.inner_text("#rdr-run .opts")[:80]))
+        # responder na aba B grava na tentativa única (a que ficou), e a aba A vê a resposta
+        p2.locator("#dq-o0").click(); p2.wait_for_function("() => document.querySelector('#dq-o0') && document.querySelector('#dq-o0').getAttribute('aria-pressed') === 'true'")
+        p1.wait_for_function("() => { const e = JSON.parse(localStorage.getItem('rota-das-redes:v2')); const ts = e.data.desafios['rdr-nf'].tentativas; const a = Object.values(ts).filter(t => t.fim === undefined); return a.length === 1 && a[0].resp.some(x => x >= 0); }", timeout=10000)
+        ok("CON-02 [R] (propagação atrasada) a resposta dada na segunda aba fica na tentativa única gravada", len(abertas(p1)) == 1 and abertas(p1) == ab, abertas(p1))
+        for pg in (p1, p2):
+            pg.reload(); pg.wait_for_selector("#rdr-desafio")
+        ok("CON-02 [R] (propagação atrasada) após recarregar, as duas abas oferecem continuar a mesma tentativa (1 de 20 respondidas)",
+           p1.get_by_role("button", name="Continuar a tentativa (1 de 20 respondidas)").count() == 1 and p2.get_by_role("button", name="Continuar a tentativa (1 de 20 respondidas)").count() == 1 and len(abertas(p1)) == 1)
+        c.close()
+
+    rodar('CON-02 propagação atrasada', cenario_1b)
 
     def cenario_2():  # reset em outra aba durante a tentativa (cobertura do caminho do desafio_test.py)
         c = b.new_context(); c.add_init_script(BLOCK); d1, d2 = c.new_page(), c.new_page()
