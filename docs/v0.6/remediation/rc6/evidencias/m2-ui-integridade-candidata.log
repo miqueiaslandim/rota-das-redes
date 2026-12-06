@@ -1,0 +1,23 @@
+PASS CON-03 pré-condição: reconhecimento obtido e selo disponível
+PASS CON-03 a aba desatualizada ainda mostra o selo (janela antes do redesenho)
+PASS CON-03 [R] nenhum PNG é gerado depois da invalidação
+PASS CON-03 pré-condição: botão de cópia presente
+PASS CON-03 [R] o texto de compartilhamento não é copiado depois da invalidação
+PASS CON-03 controle: sem invalidação, o texto é copiado
+PASS CON-02 [R] dois inícios concorrentes resultam numa única tentativa aberta
+PASS CON-02 as duas abas mostram a mesma prova (mesma primeira questão)
+PASS D-02 [N] a tentativa informa a revisão do banco
+PASS reset [K] a resposta da aba desatualizada não é registrada e nada é recriado
+PASS TEC-01 [R] sob quota, o cabeçalho mostra o saldo gravado (0 XP)
+PASS TEC-01 [R] sob quota, a resposta não anuncia +N XP
+PASS TEC-01 sob quota, nenhum toast +N XP (já valia na baseline)
+PASS TEC-01 [N] o XP ainda não salvo aparece à parte
+PASS TEC-01 a correção da resposta continua visível (feedback educacional)
+PASS TEC-01 quota liberada: o próximo salvamento grava tudo e o cabeçalho volta a coincidir com o gravado
+PASS TEC-01 [R] com a gravação esperando a trava, o cabeçalho continua no saldo gravado
+PASS TEC-01 depois de gravar, o cabeçalho mostra o novo saldo gravado
+PASS AD-G [N] sem Web Locks, Meu progresso informa a limitação
+PASS AD-G com Web Locks, nenhum aviso
+
+20 verificacoes, 0 falhas
+# nota: o NOME da verificação 'TEC-01 [R] sob quota, nenhum toast +N XP' foi corrigido após esta execução (ela já passava na baseline; não é regressão). Resultado inalterado. Log a ser regenerado na rodada final do M2.

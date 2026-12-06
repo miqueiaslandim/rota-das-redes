@@ -1,0 +1,87 @@
+# RC.6 · Migração, recuperação, compatibilidade e capacidades (M1 e M2)
+
+Escopo: o armazenamento local da candidata RC.6 (branch local `claude/v0.6-rc6`), em desenvolvimento. Não é procedimento de publicação. As evidências estão em `evidencias/` e na `MATRIZ-RC6.md`.
+
+## 1. Formato e identificadores
+
+| Identificador | Valor na RC.6 | O que é |
+|---|---|---|
+| Versão da aplicação | `0.6.0-rc.5` (sem mudança até o empacotamento, M5) | rastreio do software |
+| Esquema de armazenamento (`schema`) | **4** | formato do envelope; versões que conhecem só até o 3 abrem em somente leitura |
+| Revisão do banco (`rb` na tentativa) | `r1` | conteúdo das 75 questões contra o qual a tentativa é corrigida (congelado em `tests/fixtures/catalogo-r1`) |
+| Revisão do cenário (`rc` na tentativa final do RDR-NT) | `r1` | definição dos três incidentes da Central (`js/sim-incidents.js`, inalterado desde `6f79215`) |
+| Versão dos critérios RDR (`v` na tentativa) | `1.2` | regra de aprovação (corte de 80%, tamanho da forma) |
+| Revisão da forma | não é campo próprio | a forma de uma tentativa é a lista `ids` gravada nela, mais o banco da revisão `rb`; a ordem das alternativas é `ordemOpcoes(id, questão, n)` |
+| Revisão da rubrica | `rubric` (já gravado pela Central) | rubrica com que a nota da Central foi dada |
+
+As chaves continuam as mesmas: `rota-das-redes:v2` (envelope), `rota-das-redes:v1` (espelho), `rota-das-redes:backup:*` (cópias, no máximo 3 na rotação) e `rota-das-redes:noc:*` (rascunhos e preferências da Central, fora do envelope). Não há chave canônica nova (D-01).
+
+## 2. Migração para o esquema 4
+
+1. **Carregar não grava.** Ler dados de esquema 2 ou 3 (ou só o `v1` legado) não cria cópias nem altera nada.
+2. **Associação de revisão (aprovação 6.2).**
+   - Tentativas sem `rb` vindas de dados anteriores ao esquema 4 recebem `rb = r1` **só** quando são consistentes com o banco r1: critérios `1.2`, todas as questões do reconhecimento, sem repetição, respostas dentro das alternativas.
+   - As demais ficam com `rb = null` (revisão indeterminada): guardadas, sem nota, não retomáveis.
+   - No esquema 4, uma tentativa sem `rb` também vira `null`, nunca `r1`, e a mudança é registrada com cópia do original.
+   - Tentativas finais da Central sem `rc` recebem `r1` só quando legadas e de um dos três incidentes.
+3. **Cópia bruta antes da primeira gravação do esquema 4.**
+   - O texto exato do envelope anterior (ou do `v1` que o espelho vai reescrever) vai para `rota-das-redes:backup:<data>|antes-de-migrar`, sem descartar as cópias existentes.
+   - Uma cópia idêntica já guardada, de qualquer motivo, é reaproveitada.
+4. **Sem cópia, sem gravação.** Se a cópia não puder ser guardada (por exemplo, quota), a página entra em somente leitura com aviso, e o envelope anterior fica intacto.
+5. **Interrupção.** Se a cópia foi guardada e a gravação do envelope falhou, o envelope anterior continua íntegro. A próxima gravação reaproveita a cópia e não a duplica. Não se presume atomicidade entre chaves: cada passo é verificável sozinho.
+6. **Depois de migrar:** notas, aprovações, tentativas abertas, marca final do NT e XP iguais aos de antes (`caracterizacao-rc6.test.js`, `migracao_rc6.py` M1).
+
+## 3. Recuperação
+
+| Situação | Caminho pela interface existente | Evidência |
+|---|---|---|
+| Voltar ao estado anterior à migração | Meu progresso → cópia "antes-de-migrar" → **Baixar** → **Restaurar de arquivo** → **Substituir** | `migracao_rc6.py` M2 e M4; `migracao-rc6.test.js` |
+| Desfazer um "Apagar" ou um "Substituir" | cópia "antes-de-apagar" ou "antes-de-importar" → Baixar → Restaurar de arquivo | `caracterizacao-rc6.test.js` (Reset e recuperação) |
+| Aba da beta 0.5 aberta na mesma origem apagou (exceção D-01) | cópia "antes-de-apagar" gravada pela própria 0.5 → Restaurar | `migracao-rc6.test.js` [K] |
+| Arquivo maior que 1 MB | recusado; nada é alterado | `migracao-rc6.test.js` |
+
+Não são recuperáveis: dados que nunca estiveram numa cópia (por exemplo, aprovações perdidas na rc.4) e rascunhos da Central, que não entram no backup (M3, D-04).
+
+## 4. Compatibilidade (dados gravados pela RC.6, esquema 4)
+
+| Versão | Abrir depois | Aba aberta antes, gravando | Apagar (aba antiga) | Importar backup da RC.6 |
+|---|---|---|---|---|
+| 0.6.0-rc.5 (`500d250`) | somente leitura | não grava | recusa | recusa |
+| 0.6.0-rc.4, rc.3, rc.2 | somente leitura | não grava | recusa | recusa |
+| beta 0.5.0-rc.2 (`aaac2e0`) | somente leitura | não grava | **grava** (save com `force`; exceção conhecida, recuperável pela cópia) | recusa |
+
+Fontes: `migracao-rc6.test.js` [K] (Node, Store literal de cada versão), `versoes_reais.py` (62 verificações com as versões reais na mesma origem) e `migracao_rc6.py` M3, no Chromium. **Firefox e WebKit: não executados** (indisponíveis neste ambiente). Compatibilidade integral **não** é declarada por causa da exceção da 0.5 (D-01: a RC.6 não será servida na origem da beta 0.5).
+
+**Entre origens** (GitHub Pages, Cloudflare Pages, `beta.rotadasredes.com.br`, `rotadasredes.com.br`): não há migração automática. O caminho é a exportação na origem anterior e a importação na nova (Combinar ou Substituir). Backups dos esquemas 2 e 3 são importados pela RC.6. O teste em origens isoladas de laboratório pertence à etapa E7 (fora de M1 e M2).
+
+## 5. Limites de armazenamento (medidos em bytes UTF-8)
+
+| Limite | Valor | Verificação |
+|---|---|---|
+| Arquivo de progresso importável | 1 MiB (1.048.576 bytes) | `parseImport` mede bytes; o app também confere `File.size` |
+| Tentativas por reconhecimento (questões) | 50 mais recentes + a primeira aprovada (corrigida pela própria revisão) | `integridade-rc5.test.js`, `versionamento-rc6.test.js` |
+| Tentativas da Central por incidente | 500 mais recentes + uma por categoria de evidência (final aprovada, tentativa completa, avaliação às cegas); as retiradas entram no resumo agregado, que não muda | `migracao-rc6.test.js` |
+| Cópias de segurança | 3 na rotação (a "antes-de-migrar" é a mais recente quando criada) | `store.test.js` |
+| Maior estado orgânico medido | 837.722 bytes (conteúdo real, todos os históricos no limite, 5.000 eventos de XP) | `migracao-rc6.test.js` |
+| Combinação cujo resultado passaria de 1 MiB | recusada; nada muda | `migracao-rc6.test.js` |
+| Estado gravado acima de 1 MiB (só por dados criados à mão) | gravado, com aviso; nada é apagado | `migracao-rc6.test.js` |
+
+A quota do navegador não é presumida. A falha de quota preserva o envelope anterior e informa. **Pendência D-16:** sob quota, o `commit` e o `backup` da baseline ainda podam as cópias antigas para conseguir gravar, o que contraria o adendo F. O comportamento foi mantido porque um teste existente o exige; a mudança depende de decisão do mantenedor.
+
+## 6. Matriz de capacidades (AD-G)
+
+| Situação do navegador | O que funciona | O que não é garantido | Como a pessoa fica sabendo |
+|---|---|---|---|
+| Web Locks disponível, armazenamento gravável | tudo; operações entre abas serializadas | — | — |
+| **Sem Web Locks** | tudo; gravação simultânea detectada (`wid`) e reconciliada quando a outra aba recebe o evento | exclusão mútua entre abas; se uma aba fechar antes de receber a gravação da outra, o que só ela tinha registrado se perde | aviso em Meu progresso (`#pg-sem-locks`) |
+| Contexto inseguro ou API ausente | igual a "sem Web Locks" | igual | igual |
+| Armazenamento bloqueado (modo só memória) | estudo e feedback; progresso só enquanto a página estiver aberta; baixar a cópia | nada é gravado | mensagem em Meu progresso; cabeçalho de XP mostra 0 gravado e o restante como "não salvo" |
+| Somente leitura (dados de versão mais nova, cópia de migração impossível, ilegível sem cópia) | leitura e estudo; baixar a cópia | gravação | mensagem específica em Meu progresso |
+| Quota cheia | estudo e feedback; o estado anterior fica intacto | o que foi feito depois | mensagem "armazenamento cheio"; XP aparece como "não salvo" e nenhuma recompensa é anunciada como confirmada (TEC-01) |
+
+Distinção para a pessoa (TEC-01, adendo G):
+- **Feedback educativo:** a correção da resposta aparece sempre.
+- **Progresso temporário:** "+N não salvo" no cabeçalho, ou "XP ainda não salvo" na resposta.
+- **Progresso confirmado:** o saldo do cabeçalho, que é o gravado.
+- **Avaliação encerrada:** só depois da gravação confirmada na mesma geração.
+- **Reconhecimento disponível:** revalidado no momento de emitir (CON-03).

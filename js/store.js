@@ -122,7 +122,7 @@
   /* pol: política de revisão injetada pela aplicação (rc.6): { legado, central(inc, a), tentativa(rec, t), changes }.
      legado = os dados vêm de um esquema anterior ao 4 (envelope, espelho v1 ou backup). Sem política, os campos de
      revisão só são validados e nada é atribuído (comportamento da rc.5, usado por testes que não montam a aplicação). */
-  function asAttempt(v, inc, pol) {
+  function asAttempt(v, inc, pol, sub) {
     if (!isObj(v) || !Number.isInteger(v.score) || v.score < 0 || v.score > 100 ||
         !Number.isInteger(v.rubric) || v.rubric < 1 || v.rubric > 99 ||
         !Number.isSafeInteger(v.closedAt) || v.closedAt < 0 || v.closedAt > 8640000000000000 ||
@@ -142,6 +142,13 @@
         if (pol.legado) a.rc = pol.central(inc, a) || null;
         else { a.rc = null; if (pol.changes) pol.changes.push('noc.revisao'); }
       }
+    }
+    /* cf: cópias divergentes da mesma tentativa da Central (conflito), preservadas como evidência */
+    if (v.cf !== undefined) {
+      if (sub || !Array.isArray(v.cf) || v.cf.length < 1 || v.cf.length > MAX_CF) return undefined;
+      var cf = [];
+      for (var c = 0; c < v.cf.length; c++) { var x = asAttempt(v.cf[c], inc, pol, true); if (!x) return undefined; cf.push(x); }
+      a.cf = cf;
     }
     return a;
   }
@@ -225,22 +232,41 @@
     var attempts = Object.assign({}, a.attempts);
     Object.keys(b.attempts || {}).forEach(function (id) {
       var first = attempts[id], next = b.attempts[id];
-      /* Duas cópias de uma tentativa mantêm um único resultado. Preserva o primeiro fechamento. */
-      if (!first || next.closedAt < first.closedAt ||
-          (next.closedAt === first.closedAt && JSON.stringify(next) < JSON.stringify(first))) attempts[id] = next;
+      attempts[id] = first ? mergeAttempt(first, next) : next;
     });
     return summarizeNoc(la, attempts);
+  }
+
+  /* ---------- conflitos entre cópias da mesma tentativa (rc.6, adendo E) ----------
+     Uma tentativa tem um id único; duas cópias diferentes dela (abas sem Web Locks, backups de origens diferentes) não têm
+     precedência demonstrável por horário ou por índice. Regra: o conflito é preservado e marcado (cf = demais cópias, até
+     MAX_CF), e o resultado educacional não é escolhido por desempate: rdr.js só aprova uma tentativa em conflito se TODAS as
+     cópias aprovam. A ordem das cópias abaixo serve só para o armazenamento ser determinístico e a combinação comutativa. */
+  function semCf(t) { var c = clone(t); delete c.cf; return c; }
+  function distintas(lista) { var vistos = {}, out = []; lista.forEach(function (t) { var k = canon(t); if (!vistos[k]) { vistos[k] = 1; out.push(t); } }); return out; }
+  function copiasDe(x, y) { return distintas([semCf(x)].concat(x.cf || []).concat([semCf(y)]).concat(y.cf || [])); }
+  function emConflito(lista, ordem) {
+    lista = lista.slice().sort(ordem);
+    var p = clone(lista[0]); p.cf = lista.slice(1, 1 + MAX_CF).map(clone);
+    return p;
+  }
+  /* devolve a própria entrada quando o resultado não muda nada (preserva a referência usada pela aplicação) */
+  function mesma(r, x, y) { var k = canon(r); return k === canon(x) ? x : k === canon(y) ? y : r; }
+  function ordemAttempt(a, b) { if (a.closedAt !== b.closedAt) return a.closedAt - b.closedAt; var ca = canon(a), cb = canon(b); return ca < cb ? -1 : ca > cb ? 1 : 0; }
+  function mergeAttempt(x, y) {
+    var copias = copiasDe(x, y);
+    return mesma(copias.length === 1 ? copias[0] : emConflito(copias, ordemAttempt), x, y);
   }
 
   /* ---------- desafio final RDR (critérios v1.2) ----------
      desafios = { 'rdr-nf': { tentativas: { <id>: { v, ids:[...], resp:[...], ini, fim? } } } }
      Só o necessário para recalcular o resultado: quais questões, quais respostas (índice na ordem canônica,
      -1 = sem resposta), início e fim. A nota e a aprovação NUNCA são guardadas: rdr.js recalcula. */
-  var MAX_TENTATIVAS = 50, MAX_QUESTOES = 60;
+  var MAX_TENTATIVAS = 50, MAX_QUESTOES = 60, MAX_CF = 3;
   /* rb: revisão do banco de questões em que a tentativa foi feita (rc.6). null = indeterminada: a tentativa fica guardada,
      mas não é corrigida nem retomada. A associação de registros antigos (sem rb) à r1 é decidida pela aplicação
      (pol.tentativa), só para dados de esquema anterior ao 4 e consistentes com o banco r1. */
-  function asTentativa(v, rec, pol) {
+  function asTentativa(v, rec, pol, sub) {
     if (!isObj(v) || typeof v.v !== 'string' || !/^\d\.\d{1,2}$/.test(v.v) || !Array.isArray(v.ids) || !Array.isArray(v.resp) ||
         v.ids.length < 1 || v.ids.length > MAX_QUESTOES || v.resp.length !== v.ids.length ||
         !Number.isSafeInteger(v.ini) || v.ini < 0 || v.ini > 8640000000000000) return undefined;
@@ -261,6 +287,26 @@
     } else if (pol && typeof pol.tentativa === 'function') {
       if (pol.legado) t.rb = pol.tentativa(rec, t) || null;
       else { t.rb = null; if (pol.changes) pol.changes.push('desafios.revisao'); }
+    }
+    /* cq: questões de uma tentativa aberta em conflito ([i, at, respostas divergentes em ordem crescente]); só em aberta */
+    if (v.cq !== undefined) {
+      if (t.fim !== undefined || !Array.isArray(v.cq) || v.cq.length > t.ids.length) return undefined;
+      var cq = [];
+      for (var k = 0; k < v.cq.length; k++) {
+        var e = v.cq[k];
+        if (!Array.isArray(e) || e.length < 4 || e.length > 6 || !Number.isInteger(e[0]) || e[0] < 0 || e[0] >= t.ids.length ||
+            !Number.isSafeInteger(e[1]) || e[1] < 1 || e[1] !== t.at[e[0]] || t.resp[e[0]] !== -1) return undefined;
+        for (var j = 2; j < e.length; j++) if (!Number.isInteger(e[j]) || e[j] < 0 || e[j] > 3 || (j > 2 && e[j] <= e[j - 1])) return undefined;
+        cq.push(e.slice());
+      }
+      if (cq.length) t.cq = cq;
+    }
+    /* cf: outras cópias divergentes da mesma tentativa (conflito), preservadas como evidência; no máximo MAX_CF */
+    if (v.cf !== undefined) {
+      if (sub || !Array.isArray(v.cf) || v.cf.length < 1 || v.cf.length > MAX_CF) return undefined;
+      var cf = [];
+      for (var c = 0; c < v.cf.length; c++) { var x = asTentativa(v.cf[c], rec, pol, true); if (!x) return undefined; cf.push(x); }
+      t.cf = cf;
     }
     return t;
   }
@@ -288,25 +334,61 @@
     }
     return { tentativas: out };
   }
-  /* Mesma tentativa em duas cópias (abas, backups):
-     - encerrada vence aberta: depois da entrega, nenhuma cópia antiga altera as respostas;
-     - duas encerradas: vale o primeiro encerramento (desempate determinístico pelo conteúdo);
-     - duas abertas com as mesmas questões: combina questão a questão; em cada uma vale a resposta gravada por
-       último (at); empate de horário: a de maior índice, só para ser determinístico;
-     - cópias inconsistentes (questões diferentes): não combina; escolhe uma de forma determinística.
-     Respostas de tentativas diferentes nunca se misturam. */
-  function mergeTentativa(x, y) {
-    var fx = x.fim !== undefined, fy = y.fim !== undefined, jx = JSON.stringify(x), jy = JSON.stringify(y);
-    if (fx !== fy) return fy ? y : x;
-    if (fx) return (y.fim < x.fim || (y.fim === x.fim && jy < jx)) ? y : x;
-    if (x.v !== y.v || x.ini !== y.ini || x.rb !== y.rb || x.ids.join(',') !== y.ids.join(',')) return jy < jx ? y : x;
-    var r = { v: x.v, ids: x.ids.slice(), resp: [], at: [], ini: x.ini };
-    if (x.rb !== undefined) r.rb = x.rb;
-    for (var i = 0; i < x.ids.length; i++) {
-      var ax = (x.at && x.at[i]) || 0, ay = (y.at && y.at[i]) || 0, usaY = ay > ax || (ay === ax && y.resp[i] > x.resp[i]);
-      r.resp.push(usaY ? y.resp[i] : x.resp[i]); r.at.push(usaY ? ay : ax);
+  /* Mesma tentativa em várias cópias (abas, backups) — rc.6, adendo E:
+     - encerrada vence aberta: depois da entrega, nenhuma cópia (nem uma edição posterior) altera as respostas;
+     - encerradas com as mesmas respostas e o mesmo fim são a mesma entrega (os horários at se combinam pelo máximo);
+       encerradas diferentes ficam em CONFLITO (cf), sem escolher uma por horário, índice ou texto;
+     - abertas da mesma prova (critérios, revisão, início e questões iguais) combinam questão a questão: vale a resposta
+       gravada por último (at); no mesmo instante com respostas diferentes, a questão volta a "sem resposta" e o conjunto
+       divergente fica em cq até a pessoa responder de novo;
+     - abertas de provas diferentes com o mesmo id não se misturam: CONFLITO (a tentativa deixa de ser retomável).
+     A combinação é comutativa, associativa e idempotente. */
+  function idProva(t) { return [t.v, t.rb === undefined ? '' : String(t.rb), t.ini, t.ids.join(',')].join('|'); }
+  function idEntrega(t) { return canon({ p: idProva(t), resp: t.resp, fim: t.fim }); }
+  function ordemTentativa(a, b) {
+    var fa = a.fim === undefined ? Infinity : a.fim, fb = b.fim === undefined ? Infinity : b.fim;
+    if (fa !== fb) return fa < fb ? -1 : 1;
+    if (a.ini !== b.ini) return a.ini < b.ini ? -1 : 1;
+    var ca = canon(a), cb = canon(b); return ca < cb ? -1 : ca > cb ? 1 : 0;
+  }
+  function respostasEm(t, i, at) {
+    if (((t.at && t.at[i]) || 0) !== at) return [];
+    if (t.resp[i] >= 0) return [t.resp[i]];
+    var e = (t.cq || []).filter(function (x) { return x[0] === i && x[1] === at; })[0];
+    return e ? e.slice(2) : [];
+  }
+  function combinaAbertas(lista) {
+    var b = lista[0], r = { v: b.v, ids: b.ids.slice(), resp: [], at: [], ini: b.ini }, cq = [];
+    if (b.rb !== undefined) r.rb = b.rb;
+    for (var i = 0; i < b.ids.length; i++) {
+      var m = Math.max.apply(null, lista.map(function (t) { return (t.at && t.at[i]) || 0; })), set = {};
+      lista.forEach(function (t) { respostasEm(t, i, m).forEach(function (x) { set[x] = 1; }); });
+      var rs = Object.keys(set).map(Number).sort(function (p, q) { return p - q; });
+      r.at.push(m);
+      if (rs.length === 1) r.resp.push(rs[0]);
+      else { r.resp.push(-1); if (rs.length > 1 && m > 0) cq.push([i, m].concat(rs)); }
     }
+    if (cq.length) r.cq = cq;
     return r;
+  }
+  function mergeTentativa(x, y) {
+    var copias = copiasDe(x, y), enc = copias.filter(function (t) { return t.fim !== undefined; }), r;
+    if (enc.length) {
+      var porEntrega = {}, ordem = [];
+      enc.forEach(function (t) { var k = idEntrega(t); if (!porEntrega[k]) { porEntrega[k] = []; ordem.push(k); } porEntrega[k].push(t); });
+      var uma = ordem.map(function (k) {
+        var g = porEntrega[k], base = clone(g[0]);
+        base.at = base.ids.map(function (_, i) { return Math.max.apply(null, g.map(function (t) { return (t.at && t.at[i]) || 0; })); });
+        delete base.cq; return base;
+      });
+      r = uma.length === 1 ? uma[0] : emConflito(uma, ordemTentativa);
+    } else {
+      var grupos = {}, ks = [];
+      copias.forEach(function (t) { var k = idProva(t); if (!grupos[k]) { grupos[k] = []; ks.push(k); } grupos[k].push(t); });
+      var lista = ks.map(function (k) { return combinaAbertas(grupos[k]); });
+      r = lista.length === 1 ? lista[0] : emConflito(lista, ordemTentativa);
+    }
+    return mesma(r, x, y);
   }
   function mergeDesafio(a, b) {
     var t = Object.assign({}, (a && a.tentativas) || {});

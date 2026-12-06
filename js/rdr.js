@@ -128,12 +128,23 @@
     return (D && D[rec.id]) || null;
   }
   function itensDe(cfg) { var m = {}; (cfg ? cfg.banco : []).forEach(function (q) { m[q.id] = q; }); return m; }
+  var own = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
+  /* Banco de uma revisão. ctx.REVISOES = { r1: { 'rdr-nf': cfg, ... }, ... } permite montar revisões (testes usam revisões
+     fictícias); sem ele, a única disponível é a r1, servida pelo banco carregado. Sem revisão (undefined) = r1 (formato
+     anterior à rc.6); null = indeterminada (sem banco). A revisão ativa (para tentativas novas) continua r1. */
+  function revisaoAtiva(ctx) { return (ctx && ctx.REVISAO_ATIVA) || REVISAO_BANCO; }
+  function bancoRevisao(rec, ctx, rb) {
+    if (typeof rec === 'string') rec = get(rec);
+    var rev = rb === undefined ? REVISAO_BANCO : rb; if (!rec || rev === null) return null;
+    if (ctx && ctx.REVISOES) { var b = own(ctx.REVISOES, rev) ? ctx.REVISOES[rev] : null; return own(b, rec.id) ? b[rec.id] : null; }
+    return rev === REVISAO_BANCO ? bancoDe(rec, ctx) : null;
+  }
   /* corrige uma tentativa encerrada; null quando incompleta, de outra versão ou inconsistente com o banco */
-  function corrigir(rec, t, cfg) {
+  function corrigir(rec, t, cfg, revCfg) {
     if (!cfg || !t || t.v !== VERSAO_CRITERIOS || t.fim === undefined || !Array.isArray(t.ids) || !Array.isArray(t.resp)) return null;
-    /* revisão indeterminada (null) ou desconhecida: não há como interpretar as respostas com segurança. Sem o campo, a
-       tentativa é do formato anterior à rc.6, sempre feito contra a r1 (na aplicação, o saneamento decide antes). */
-    if (t.rb !== undefined && t.rb !== REVISAO_BANCO) return null;
+    /* cfg é o banco da revisão revCfg (padrão r1). Tentativa de outra revisão, indeterminada (null) ou desconhecida não é
+       corrigida contra ele. Sem o campo, a tentativa é do formato anterior à rc.6, sempre feito contra a r1. */
+    if (t.rb !== undefined && t.rb !== (revCfg || REVISAO_BANCO)) return null;
     if (t.ids.length !== cfg.perguntas || t.resp.length !== t.ids.length) return null;
     var it = itensDe(cfg), vistos = {}, por = {}, acertos = 0;
     for (var i = 0; i < t.ids.length; i++) {
@@ -146,9 +157,23 @@
     Object.keys(por).forEach(function (k) { var info = cfg.competencias[k] || {}; por[k].nome = info.nome || k; por[k].ref = info.ref || null; });
     return { acertos: acertos, total: total, nota: Math.floor(acertos * 100 / total), aprovado: acertos * 100 >= cfg.minimo * total, porCompetencia: por };
   }
-  function aprovadaCentral(a) {
+  function aprovadaUma(a) {
     return !!a && a.final === 'rdr-nt' && (a.rc === undefined || a.rc === REVISAO_CENARIO) && a.mode === 'avaliacao' && Number.isInteger(a.score) && a.score >= 80 && a.outcome === 'resolvido' &&
       a.restored === true && a.rootCorrected === true && a.understood === true && a.validated === true;
+  }
+  /* tentativa da Central em conflito (cópias divergentes em a.cf): só aprova se todas as cópias aprovam */
+  function aprovadaCentral(a) { return aprovadaUma(a) && (!Array.isArray(a.cf) || a.cf.every(aprovadaUma)); }
+  /* Corrige uma tentativa pela revisão de cada cópia. Em conflito (t.cf), só há aprovação se TODAS as cópias aprovam; a nota
+     informada é a da cópia com menos acertos; qualquer cópia não interpretável impede a correção. */
+  function corrigirTentativa(rec, t, ctx) {
+    var copias = [t].concat(Array.isArray(t.cf) ? t.cf : []), rs = [];
+    for (var i = 0; i < copias.length; i++) {
+      var c = copias[i], rv = c.rb === undefined ? REVISAO_BANCO : c.rb, r = corrigir(rec, c, bancoRevisao(rec, ctx, c.rb), rv);
+      if (!r) return null; rs.push(r);
+    }
+    if (rs.length === 1) return rs[0];
+    var menor = rs.reduce(function (a, b) { return b.acertos < a.acertos ? b : a; });
+    return Object.assign({}, menor, { aprovado: rs.every(function (r) { return r.aprovado; }), conflito: rs.length });
   }
   function desafio(rec, ctx) {
     if (typeof rec === 'string') rec = get(rec);
@@ -169,8 +194,12 @@
     Object.keys(raw).forEach(function (id) {
       var t = raw[id];
       if (!t || t.v !== VERSAO_CRITERIOS) return;
-      if (t.fim === undefined) { if (t.rb !== undefined && t.rb !== REVISAO_BANCO) return; if (!aberta || t.ini > aberta.t.ini) aberta = { id: id, t: t }; return; }
-      var c = corrigir(rec, t, cfg); if (c) enc.push({ id: id, t: t, r: c });
+      if (t.fim === undefined) {
+        /* retomável só com o banco da própria revisão disponível e sem conflito entre provas diferentes (cf) */
+        if ((Array.isArray(t.cf) && t.cf.length) || !bancoRevisao(rec, ctx, t.rb)) return;
+        if (!aberta || t.ini > aberta.t.ini) aberta = { id: id, t: t }; return;
+      }
+      var c = corrigirTentativa(rec, t, ctx); if (c) enc.push({ id: id, t: t, r: c });
     });
     enc.sort(function (x, y) { return x.t.fim - y.t.fim; });
     return { tipo: 'questoes', disponivel: true, minimo: cfg.minimo, perguntas: cfg.perguntas, tentativas: enc, aberta: aberta,
@@ -179,9 +208,9 @@
   /* nova tentativa: todas as questões do banco (o tamanho do banco é o da prova), em ordem embaralhada */
   function novaTentativa(rec, ctx, embaralhar, agora) {
     if (typeof rec === 'string') rec = get(rec);
-    var cfg = bancoDe(rec, ctx); if (!cfg || rec.desafio.tipo !== 'questoes') return null;
+    var rv = revisaoAtiva(ctx), cfg = bancoRevisao(rec, ctx, rv); if (!cfg || rec.desafio.tipo !== 'questoes') return null;
     var ids = embaralhar(cfg.banco.map(function (q) { return q.id; })).slice(0, cfg.perguntas);
-    return { v: VERSAO_CRITERIOS, rb: REVISAO_BANCO, ids: ids, resp: ids.map(function () { return -1; }), at: ids.map(function () { return 0; }), ini: agora };
+    return { v: VERSAO_CRITERIOS, rb: rv, ids: ids, resp: ids.map(function () { return -1; }), at: ids.map(function () { return 0; }), ini: agora };
   }
   /* ordem das alternativas: determinística por tentativa e questão (recarregar não muda a ordem) */
   function ordemOpcoes(tid, qid, n) {
@@ -202,7 +231,9 @@
      ctx.DESAFIOS = banco ativo, que é a r1 enquanto não houver outra revisão (garantido por tests/node/catalogo-r1.test.js). */
   function opcoesStore(ctx) {
     var D = (ctx && ctx.DESAFIOS) || (typeof RDR_DESAFIOS !== 'undefined' ? RDR_DESAFIOS : null); // eslint-disable-line no-undef
-    function banco(rec) { return D && Object.prototype.hasOwnProperty.call(D, rec) ? D[rec] : null; }
+    var rctx = { DESAFIOS: D, REVISOES: ctx && ctx.REVISOES };
+    /* a associação de legados é sempre contra a r1 (o banco em que eles foram feitos) */
+    function banco(rec) { var r = get(rec); return r ? bancoRevisao(r, rctx, REVISAO_BANCO) : null; }
     return {
       revisao: {
         tentativa: function (rec, t) {
@@ -216,7 +247,7 @@
         },
         central: function (inc, a) { return a && a.final === 'rdr-nt' && INCIDENTES_R1.indexOf(inc) >= 0 ? REVISAO_CENARIO : null; }
       },
-      protegeTentativa: function (rec, t) { var r = get(rec), cfg = banco(rec); if (!r || !cfg) return false; var c = corrigir(r, t, cfg); return !!(c && c.aprovado); },
+      protegeTentativa: function (rec, t) { var r = get(rec); if (!r) return false; var c = corrigirTentativa(r, t, rctx); return !!(c && c.aprovado); },
       protegeCentral: function (inc, a) {
         var cats = [];
         if (aprovadaCentral(a)) cats.push('final-aprovada');
@@ -326,6 +357,6 @@
 
   return { CATALOGO: CATALOGO, VERSAO_CRITERIOS: VERSAO_CRITERIOS, VIGENCIA: VIGENCIA, HISTORICO: HISTORICO, AVISO: AVISO, get: get, avaliar: avaliar, medir: medir,
     desafio: desafio, corrigir: corrigir, novaTentativa: novaTentativa, ordemOpcoes: ordemOpcoes, aprovadaCentral: aprovadaCentral,
-    opcoesStore: opcoesStore, REVISAO_BANCO: REVISAO_BANCO, REVISAO_CENARIO: REVISAO_CENARIO, INCIDENTES_R1: INCIDENTES_R1,
+    opcoesStore: opcoesStore, bancoRevisao: bancoRevisao, corrigirTentativa: corrigirTentativa, revisaoAtiva: revisaoAtiva, REVISAO_BANCO: REVISAO_BANCO, REVISAO_CENARIO: REVISAO_CENARIO, INCIDENTES_R1: INCIDENTES_R1,
     textoCompartilhar: textoCompartilhar, nomeArquivo: nomeArquivo, limparNome: limparNome, desenharSelo: desenharSelo, pdfCom: pdfCom, pdfTexto: pdfTexto };
 });

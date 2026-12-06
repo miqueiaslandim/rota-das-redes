@@ -129,6 +129,10 @@
     window.RDR ? RDR.opcoesStore({ DESAFIOS: window.RDR_DESAFIOS || null }) : {}));
   var loaded = store.load(), S = loaded.state, pstatus = loaded.status;
   Game.ensure(S);
+  /* TEC-01: saldo de XP efetivamente gravado neste navegador (o cabeçalho mostra este; o que ainda não foi gravado aparece
+     à parte como pendente). Em modo só memória nada é gravado. */
+  var xpGravado = pstatus.mode === 'memory' ? 0 : S.gm.xp;
+  function xpDoEnvelope(env) { var x = env && env.data && env.data.gm && env.data.gm.xp; return typeof x === 'number' && isFinite(x) && x >= 0 ? Math.floor(x) : null; }
   var holdingProgressLock = false, progressMutationPending = false, progressRefreshTimer;
   function refreshProgress() {
     clearTimeout(progressRefreshTimer);
@@ -153,6 +157,7 @@
     function write() {
       var before = pstatus;
       pstatus = store.save(S, opts);
+      if (pstatus.persisted && xpGravado !== S.gm.xp) { xpGravado = S.gm.xp; renderXp(); }
       if (pstatus.changedByOthers || pstatus.persisted !== before.persisted || pstatus.mirrorFailed !== before.mirrorFailed) refreshProgress();
       return pstatus;
     }
@@ -168,7 +173,13 @@
   }
   function absorbProgress(ev) {
     var e = store.onStorage(ev);
-    if (e && store.absorb(S, e.env)) { pstatus = store.status(); Game.ensure(S); return true; }
+    var g0 = store.status().epoch;
+    if (e && store.absorb(S, e.env)) {
+      pstatus = store.status(); Game.ensure(S);
+      /* outra aba gravou: o saldo gravado é o do envelope lido (ou, numa geração nova, o estado inteiro que veio dela) */
+      var xe = xpDoEnvelope(e.env); xpGravado = pstatus.epoch !== g0 ? S.gm.xp : (xe === null ? xpGravado : Math.max(xpGravado, xe));
+      return true;
+    }
     return false;
   }
   /* Sem Web Locks não há exclusão mútua entre abas: duas gravações simultâneas podem fazer a segunda sobrescrever a
@@ -255,20 +266,20 @@
     var g = store.status().epoch; if (avisoDescarte === g) return; avisoDescarte = g;
     toast('O progresso foi apagado ou substituído em outra aba. Esta atividade não foi registrada.');
   }
-  function xpLabel(reg, n) { return reg === 'descartado' ? 'XP não registrado' : reg === 'pendente' ? 'registrando XP…' : '+' + n + ' XP'; }
+  function xpLabel(reg, n) { return reg === 'descartado' ? 'XP não registrado' : reg === 'pendente' ? 'registrando XP…' : reg === 'naosalvo' ? 'XP ainda não salvo' : '+' + n + ' XP'; }
   /* atualiza só a etiqueta de XP já desenhada (sem recriar a tela, para não perder o foco) */
   function xpConfirmado(res, alvo, id, quandoDescartado) {
     alvo.reg = res && res.registered ? 'pendente' : 'ok';
     if (!res || !res.registered) return;
     res.registered.then(function (kept) {
-      alvo.reg = kept === false ? 'descartado' : 'ok';
+      alvo.reg = kept === false ? 'descartado' : kept === true ? 'ok' : 'naosalvo';
       if (kept === false && quandoDescartado) quandoDescartado();
       var el = document.getElementById(id);
-      if (el && el.__alvo === alvo) { el.textContent = xpLabel(alvo.reg, alvo.xp); el.classList.toggle('void', kept === false); }
+      if (el && el.__alvo === alvo) { el.textContent = xpLabel(alvo.reg, alvo.xp); el.classList.toggle('void', kept !== true); }
     });
   }
   function xpPill(alvo, id) {
-    var el = h('span', { class: 'xpgain' + (alvo.reg === 'descartado' ? ' void' : ''), id: id }, xpLabel(alvo.reg, alvo.xp));
+    var el = h('span', { class: 'xpgain' + (alvo.reg === 'descartado' || alvo.reg === 'naosalvo' ? ' void' : ''), id: id }, xpLabel(alvo.reg, alvo.xp));
     el.__alvo = alvo; return el;
   }
   /* A chave identifica o crédito único. Eventos repetíveis acumulam no subtotal desta página. */
@@ -283,7 +294,7 @@
     /* registered: true (gravado nesta geração), false (descartado por mudança de geração), null (sem confirmação; save() já avisou) */
     res.registered = Promise.resolve(gravado).then(function (st) {
       if (store.status().epoch !== geracao) { res.discarded = true; avisarDescartado(); return false; }
-      if (!st) return null;
+      if (!st || !st.persisted) return null; /* TEC-01: sem gravação confirmada, nada de "+N XP" */
       if (!quiet && n > 0) toast('+' + n + ' XP', '');
       if (res.levelUp) { toast('Novo nível: ' + rk.name + '!', 'level'); sfx('level'); confetti(44); }
       nb.forEach(function (b) { toast('Medalha: ' + b.name, 'badge'); });
@@ -323,7 +334,8 @@
     var b = h('button', { type: 'button', class: 'xp-in', title: 'Nível ' + rk.level + ': abrir conquistas', onClick: function () { go('conquistas'); } },
       h('span', { class: 'xp-lv' }, 'Nv ' + rk.level), h('span', { class: 'xp-name' }, rk.name),
       h('span', { class: 'xp-bar' }, h('i', { style: 'width:' + rk.pct + '%' })),
-      h('span', { class: 'xp-n' }, g.xp + ' XP'),
+      h('span', { class: 'xp-n' }, xpGravado + ' XP'),
+      g.xp > xpGravado ? h('span', { class: 'xp-pend', title: 'XP ganho nesta página que ainda não foi salvo no navegador' }, '+' + (g.xp - xpGravado) + ' não salvo') : null,
       g.dayStreak >= 2 ? h('span', { class: 'xp-day', title: 'Dias seguidos estudando' }, g.dayStreak + ' dias') : null,
       h('span', { class: 'sr-only' }, '. Abrir conquistas'));
     box.replaceChildren(b);
@@ -1322,6 +1334,8 @@
     var sm = Store.summary(S);
     box.append(h('p', null, h('b', null, 'Agora: '), resumo(sm)),
       h('p', { class: 'muted' }, pstatus.mode === 'rw' && pstatus.persisted ? 'Salvo neste navegador. Limpar os dados do navegador ou trocar de aparelho apaga o progresso, por isso vale baixar uma cópia de vez em quando.' : (pstatus.message || 'Não estou conseguindo salvar neste navegador.')),
+      /* AD-G: sem Web Locks não há exclusão mútua entre abas; o resto continua funcionando, com o limite dito claramente */
+      !(navigator.locks && typeof navigator.locks.request === 'function') ? h('p', { class: 'muted', id: 'pg-sem-locks' }, 'Este navegador não coordena gravações entre abas (Web Locks indisponível). O progresso continua sendo salvo, mas duas abas gravando ao mesmo tempo podem se sobrepor: faça os desafios finais em uma aba por vez.') : null,
       h('div', { class: 'row' }, btn('Baixar meu progresso', downloadProgress, 'small primary'),
         h('label', { class: 'btn small', for: 'pg-import-file' }, 'Restaurar de arquivo'),
         h('input', { type: 'file', id: 'pg-import-file', accept: '.json,application/json', style: 'position:absolute;left:-9999px', 'aria-label': 'Restaurar progresso de um arquivo',
@@ -1360,6 +1374,7 @@
     return withProgressLock(function () {
       var result = action(epoch);
       pstatus = result.status;
+      if (result.ok && pstatus.persisted) xpGravado = S.gm.xp;
       if (result.ok) onSuccess(result.status);
       else toast(result.error);
       Game.ensure(S);
@@ -1593,10 +1608,11 @@
       absorbProgress({ key: Store.KEY_V2 });
       if (store.status().epoch !== geracao) return { erro: 'O progresso foi apagado ou substituído em outra aba. Esta ação não foi registrada.' };
       var m = mudar(); if (!m || m.erro) return { erro: (m && m.erro) || 'A tentativa não está mais disponível.' };
+      if (m.semMudanca) return { ok: true, valor: m.valor };
       var st = save();
       if (!st || !st.persisted || store.status().epoch !== geracao) { if (m.desfazer) m.desfazer(); return { erro: 'Não consegui gravar no navegador. Nada foi registrado; tente de novo.' }; }
       return { ok: true };
-    }).then(function (r) { r = r || { erro: 'Não consegui confirmar a gravação.' }; if (r.ok) ok(); else falhou(r.erro); render(true); },
+    }).then(function (r) { r = r || { erro: 'Não consegui confirmar a gravação.' }; if (r.ok) ok(r.valor); else falhou(r.erro); render(true); },
       function () { falhou('Não consegui confirmar a gravação.'); render(true); });
   }
   function desafioBox(rec, a) {
@@ -1636,16 +1652,26 @@
       row.append(btn(d.tentativas.length ? 'Fazer uma nova tentativa' : 'Iniciar o desafio final', function () {
         var nt = RDR.novaTentativa(rec, rdrCtx(), shuffle, Date.now()), id = novoIdTentativa();
         gravarDesafio(function () {
+          /* CON-02: decide sobre o estado canônico, dentro da trava. Se outra aba já abriu uma tentativa, continua essa
+             (mesma prova e mesma ordem nas duas abas) em vez de criar uma segunda; os pré-requisitos são revalidados. */
+          var atual = RDR.avaliar(rec, rdrCtx());
+          if (atual.desafio.aberta) return { semMudanca: true, valor: { id: atual.desafio.aberta.id, retomada: true } };
+          if (!atual.preRequisitos) return { erro: 'Os pré-requisitos mudaram (o progresso foi alterado em outra aba). Nenhuma tentativa foi iniciada.' };
           S.desafios = S.desafios || {}; var box = S.desafios[rec.id] = S.desafios[rec.id] || { tentativas: {} }; box.tentativas = box.tentativas || {};
           box.tentativas[id] = nt; return { desfazer: function () { delete box.tentativas[id]; } };
-        }, function () { ui.desafio = { rec: rec.id, id: id, i: 0, msg: '', focus: 'dq' }; ui.scrollTo = 'rdr-run'; }, function (m) { toast(m); });
+        }, function (v) {
+          var alvo = v && v.retomada ? v.id : id, t0 = tentativaDe(rec.id, alvo), prox = t0 ? t0.resp.indexOf(-1) : 0;
+          if (v && v.retomada) toast('Já havia uma tentativa em andamento (aberta em outra aba). Continuando a mesma prova.');
+          ui.desafio = { rec: rec.id, id: alvo, i: prox < 0 ? (t0 ? t0.ids.length - 1 : 0) : prox, msg: '', focus: 'dq' }; ui.scrollTo = 'rdr-run';
+        }, function (m) { toast(m); });
       }, 'primary'));
     }
     if (row.childNodes.length) sec.append(row);
     if (d.ultima) sec.append(desafioResultado(rec, d.ultima, cfg));
     if (ui.focoResultado) { ui.focoResultado = false; setTimeout(function () { var el = document.getElementById('rdr-resultado'); if (el) el.focus(); }, 0); }
     if (d.tentativas.length) sec.append(h('p', { class: 'lbl' }, 'Tentativas encerradas'), h('ul', { class: 'rdr-hist' }, d.tentativas.map(function (x) {
-      return h('li', null, new Date(x.t.fim).toLocaleString('pt-BR') + ' · ' + x.r.acertos + ' de ' + x.r.total + ' (' + x.r.nota + '%) · ' + (x.r.aprovado ? 'aprovada' : 'não aprovada'));
+      return h('li', null, new Date(x.t.fim).toLocaleString('pt-BR') + ' · ' + x.r.acertos + ' de ' + x.r.total + ' (' + x.r.nota + '%) · ' + (x.r.aprovado ? 'aprovada' : 'não aprovada') +
+        (x.r.conflito ? ' · em conflito: ' + x.r.conflito + ' cópias diferentes desta tentativa foram encontradas (abas ou arquivos); ela só conta como aprovada se todas aprovam' : ''));
     })));
     return sec;
   }
@@ -1660,12 +1686,13 @@
       revisar.length ? [h('p', { class: 'lbl' }, 'Pontos para revisar'), h('ul', null, revisar.map(item))] : null);
   }
   function desafioRun(rec, a) {
-    var D = ui.desafio, t = a.desafio.aberta.t, cfg = window.RDR_DESAFIOS[rec.id], itens = {};
+    var D = ui.desafio, t = a.desafio.aberta.t, cfg = RDR.bancoRevisao(rec, rdrCtx(), t.rb), itens = {}; /* banco da revisão da tentativa */
     cfg.banco.forEach(function (q) { itens[q.id] = q; });
     var i = Math.max(0, Math.min(D.i, t.ids.length - 1)), q = itens[t.ids[i]], ordem = RDR.ordemOpcoes(D.id, q.id, q.opts.length), atual = t.resp[i];
     var respondidas = t.resp.filter(function (x) { return x >= 0; }).length, ultima = i === t.ids.length - 1;
     var wrap = h('div', { class: 'stack', id: 'rdr-run' });
-    wrap.append(h('p', { class: 'eyebrow' }, rec.sigla + ' · desafio final · critérios v' + RDR.VERSAO_CRITERIOS),
+    var emConflito = (t.cq || []).some(function (e) { return e[0] === i; });
+    wrap.append(h('p', { class: 'eyebrow' }, rec.sigla + ' · desafio final · critérios v' + RDR.VERSAO_CRITERIOS + ' · banco ' + (t.rb || RDR.REVISAO_BANCO)),
       h('div', { class: 'row' }, h('strong', null, 'Questão ' + (i + 1) + ' de ' + t.ids.length), h('span', { class: 'muted' }, respondidas + ' respondidas')),
       h('div', { class: 'qbar', role: 'progressbar', 'aria-label': 'Progresso no desafio', 'aria-valuemin': '0', 'aria-valuemax': String(t.ids.length), 'aria-valuenow': String(respondidas) }, h('i', { style: 'width:' + Math.round(respondidas * 100 / t.ids.length) + '%' })));
     var card = h('div', { class: 'card stack' }, h('p', { class: 'qprompt', id: 'dq', tabindex: '-1' }, q.q), q.code ? h('pre', { class: 'code', tabindex: '0' }, q.code) : null);
@@ -1684,6 +1711,7 @@
       } }, h('span', { class: 'k' }, 'ABCD'[pos]), h('span', null, q.opts[oi])));
     });
     card.append(opts);
+    if (emConflito) card.append(h('p', { class: 'fb no', role: 'status' }, 'Esta questão recebeu respostas diferentes em duas abas no mesmo instante. Nenhuma das duas foi considerada: responda de novo.'));
     if (D.msg) card.append(h('p', { class: 'fb no', role: 'alert' }, D.msg));
     var nav = h('div', { class: 'row' });
     if (i > 0) nav.append(btn('Anterior', function () { D.i = i - 1; D.msg = ''; D.focus = 'dq'; ui.scrollTo = 'rdr-run'; render(true); }, 'small'));
@@ -1709,17 +1737,31 @@
     var nome = h('input', { type: 'text', id: 'rdr-nome', class: 'field', maxlength: '60', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'rdr-nome-ajuda' });
     var status = h('p', { class: 'muted small', role: 'status' });
     var data = new Date().toLocaleDateString('pt-BR');
+    /* CON-03: a tela pode estar desatualizada (reset ou substituição em outra aba antes do redesenho). Cada emissão relê o
+       progresso gravado e confere a geração e a elegibilidade no momento da ação. Um selo já baixado não é afetado. */
+    var geracaoTela = store.status().epoch;
+    function aindaElegivel() {
+      absorbProgress({ key: Store.KEY_V2 });
+      var okAgora = store.status().epoch === geracaoTela && RDR.avaliar(rec, rdrCtx()).elegivel;
+      if (!okAgora) { status.textContent = 'O progresso mudou (por exemplo, em outra aba) e o reconhecimento não está disponível neste navegador agora. Nada foi gerado.'; refreshProgress(); }
+      return okAgora;
+    }
     function canvas() { var cv = document.createElement('canvas'); RDR.desenharSelo(cv, rec, { nome: nome.value, data: data, fonte: '"Archivo", system-ui, sans-serif' }); return cv; }
     function baixar(blob, arq) {
       var u = URL.createObjectURL(blob), a = h('a', { href: u, download: arq }); document.body.append(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
     }
     var bPng = btn('Baixar selo (PNG)', function () {
+      if (!aindaElegivel()) return;
       var cv = canvas();
       if (!cv.toBlob) { status.textContent = 'Este navegador não gera imagens.'; return; }
-      cv.toBlob(function (b) { if (b) { baixar(b, RDR.nomeArquivo(rec, 'png')); status.textContent = 'Selo gerado neste navegador.'; } else status.textContent = 'Não foi possível gerar a imagem.'; }, 'image/png');
+      cv.toBlob(function (b) {
+        if (!aindaElegivel()) return; /* revalida no ponto assíncrono que materializa o arquivo */
+        if (b) { baixar(b, RDR.nomeArquivo(rec, 'png')); status.textContent = 'Selo gerado neste navegador.'; } else status.textContent = 'Não foi possível gerar a imagem.';
+      }, 'image/png');
     }, 'primary');
     var bPdf = cfg().pdf === true ? btn('Baixar documento (PDF)', function () {
+      if (!aindaElegivel()) return;
       var cv = canvas(), jpg = atob(cv.toDataURL('image/jpeg', 0.92).split(',')[1]), bytes = new Uint8Array(jpg.length);
       for (var i = 0; i < jpg.length; i++) bytes[i] = jpg.charCodeAt(i);
       var n = RDR.limparNome(nome.value);
@@ -1727,11 +1769,13 @@
       baixar(new Blob([RDR.pdfCom(bytes, cv.width, cv.height, linhas)], { type: 'application/pdf' }), RDR.nomeArquivo(rec, 'pdf'));
     }) : null;
     var txt = RDR.textoCompartilhar(rec, urlCriterios(rec.id));
+    var bCopia = h('button', { type: 'button', class: 'copy' }, 'Copiar texto para compartilhar');
+    bCopia.addEventListener('click', function () { if (aindaElegivel()) doCopy(txt, bCopia, 'Copiar texto para compartilhar'); });
     return h('section', { class: 'card', 'aria-labelledby': 'rdr-gerar' }, h('h2', { id: 'rdr-gerar', class: 'h-sm' }, 'Seu selo'),
       h('p', null, 'Todos os critérios estão cumpridos neste navegador. Você pode baixar o selo e copiar um texto para compartilhar.'),
       h('label', { class: 'lbl', for: 'rdr-nome' }, 'Nome no selo (opcional)'), nome,
       h('p', { class: 'muted small', id: 'rdr-nome-ajuda' }, 'O nome só é desenhado na imagem: não fica salvo no navegador, não vai para o nome do arquivo e não é enviado a lugar nenhum.'),
-      h('div', { class: 'row' }, bPng, bPdf, copyBtn(txt, 'Copiar texto para compartilhar')),
+      h('div', { class: 'row' }, bPng, bPdf, bCopia),
       h('details', null, h('summary', null, 'Ver o texto'), h('p', null, txt)),
       status);
   }

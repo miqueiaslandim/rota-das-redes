@@ -121,7 +121,13 @@ t('abas: tentativas diferentes nunca se misturam; cópias inconsistentes não se
   const x = tent('rdr-nf', 0, 1, undefined), y = tent('rdr-nf', 0, 1, undefined); delete x.fim; delete y.fim;
   y.ids = y.ids.slice().reverse(); x.resp[0] = 0; x.at[0] = 5; y.resp[1] = 2; y.at[1] = 9;
   const a = blank(), b2 = blank(); box(a, 'rdr-nf')['tentativa-x'] = x; box(b2, 'rdr-nf')['tentativa-x'] = y;
-  const m = Store.mergeInto(a, b2).desafios['rdr-nf'].tentativas['tentativa-x']; assert.ok(JSON.stringify(m) === JSON.stringify(x) || JSON.stringify(m) === JSON.stringify(y));
+  const m = Store.mergeInto(a, b2).desafios['rdr-nf'].tentativas['tentativa-x'];
+  /* rc.6 (aprovação 7.3, adendo E): sem escolha silenciosa. A principal é uma das cópias intacta, a outra fica preservada
+     em cf (conflito explícito) e nada se mistura. Antes: o resultado tinha de ser x ou y, descartando a outra. */
+  const principal = Object.assign({}, m); delete principal.cf;
+  const sx = JSON.stringify(x), sy = JSON.stringify(y), sp = JSON.stringify(principal);
+  assert.ok(sp === sx || sp === sy, 'a principal precisa ser uma das cópias, sem mistura');
+  assert.ok(Array.isArray(m.cf) && m.cf.length === 1 && JSON.stringify(m.cf[0]) === (sp === sx ? sy : sx), 'a outra cópia precisa ficar preservada em cf');
 });
 t('sem Web Locks: gravação simultânea com a mesma rev é detectada (wid) e as duas respostas ficam', () => {
   const { ls, A, SA, B, SB } = duasAbas();

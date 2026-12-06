@@ -1,0 +1,57 @@
+FAIL [N] INT-03: tentativa r1 continua aprovada quando o banco ativo passa a ser uma revisão que removeu uma questão dela :: sem registro de revisões
+FAIL [N] INT-03: mesma nota da r1 antes e depois de existir a r2 (nenhuma recorreção automática) :: Expected values to be strictly deep-equal:
++ actual - expected
+
++ []
+- [
+-   [
+-     'dsf-r1-15-000001',
+-     75,
+-     false
+-   ],
+-   [
+-     'dsf-r1-16-000001',
+-     80,
+-     true
+-   ]
+- ]
+
+FAIL [N] INT-03: tentativa nova usa a revisão ativa e é corrigida pelo próprio banco; r1 e r2 convivem :: Expected values to be strictly equal:
+
+undefined !== 'r2'
+
+FAIL [N] INT-03: tentativa r1 aberta continua retomável com o banco r1 e a ordem histórica (sem reinterpretar a resposta) :: R.bancoRevisao is not a function
+FAIL [N] INT-03: revisão desconhecida ou indeterminada não é corrigida nem retomada; cópias de revisões diferentes não se misturam :: r1 e r2 com o mesmo id ficam em conflito, sem mistura
+PASS [N] INT-02: a retenção protege a primeira aprovação r1 mesmo com o banco ativo r2 e 60 reprovações r2 depois
+PASS [N] INT-02: retenção, Merge, exportação, importação e recarga preservam a aprovação (aprovação 7.2)
+FAIL [R] AD-E1: mesmo instante, respostas diferentes: nada de "maior índice"; a questão volta a sem resposta e o conflito fica em cq :: escolheu a resposta 2
+
+2 !== -1
+
+FAIL [R] AD-E1: duas entregas divergentes da mesma tentativa: conflito explícito; só aprova se todas as cópias aprovam :: sem conflito marcado
+FAIL [R] AD-E1: entregas com fins diferentes também ficam em conflito (horário não é prova de precedência) :: The expression evaluated to a falsy value:
+
+  assert.ok(Array.isArray(m.cf) && m.cf.length === 1)
+
+FAIL [N] AD-E1: cópias da MESMA entrega que só diferem nos horários de resposta não são conflito :: The expression evaluated to a falsy value:
+
+  assert.ok(m.at.every(x => x === 3))
+
+FAIL [N] AD-E1: encerrada vence aberta, inclusive edição posterior à entrega; conflito limitado a 3 cópias extras :: Cannot read properties of undefined (reading 'length')
+FAIL [N] AD-E1: outras aprovações não afetadas pelo conflito continuam valendo :: Expected values to be strictly equal:
++ actual - expected
+
++ 'dsf-conflito-0001'
+- 'dsf-limpa-aprov01'
+       ^
+
+FAIL [R] AD-E1 (Central): duas cópias divergentes da tentativa final: conflito; só aprova se todas aprovam :: sem conflito marcado
+FAIL [N] AD-E1: campos de conflito malformados são descartados no saneamento (sem enfraquecer a validação) :: aceitou o caso 0
+PASS [N] CON-01: backup antigo (antes de trocar a resposta) combinado depois não desfaz a troca, em qualquer ordem e repetido
+PASS [N] CON-01: backup de antes da entrega não reabre a tentativa; backup do formato legado (sem at) também não
+FAIL [N] CON-01: Replace voluntário substitui mesmo com tentativas mais recentes (exclusão legítima não é impedida) :: The expression evaluated to a falsy value:
+
+  assert.ok(st.applyImport(S, st.parseImport(vazio), 'replace').ok)
+
+
+4 passaram, 14 falharam

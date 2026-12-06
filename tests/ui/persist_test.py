@@ -118,7 +118,9 @@ with sync_playwright() as p:
     bloq = "Object.defineProperty(window,'localStorage',{get:function(){throw new DOMException('x','SecurityError')}});"
     ctx, pg, errs = new_page(b, init=bloq)
     quiz_acertar(pg); pg.evaluate("location.hash='#trilha'"); pg.wait_for_selector("#store-notice")
-    ok("bloqueado: funciona em memória, avisa e não quebra", "bloqueou" in pg.inner_text("#store-notice") and not errs and int(xp_text(pg).split()[0]) > 0, (errs, xp_text(pg)))
+    # rc.6 (TEC-01, aprovação 7.5): o saldo do cabeçalho é o GRAVADO (0, nada foi gravado); o XP ganho continua na tela como "não salvo".
+    # Antes: exigia o XP em memória no próprio saldo, o que apresentava como confirmado um XP não gravado.
+    ok("bloqueado: funciona em memória, avisa e não quebra", "bloqueou" in pg.inner_text("#store-notice") and not errs and xp_text(pg).startswith("0 ") and "não salvo" in pg.inner_text("#xp"), (errs, xp_text(pg), pg.inner_text("#xp")))
     pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("#meu-progresso")
     with pg.expect_download() as d: pg.click("text=Baixar meu progresso")
     dl = json.load(open(d.value.path()))
@@ -127,7 +129,8 @@ with sync_playwright() as p:
     cheio = "(function(){var o=Storage.prototype.setItem;Storage.prototype.setItem=function(){var e=new Error('The quota has been exceeded.');e.name='QuotaExceededError';throw e}})();"
     ctx, pg, errs = new_page(b, init=cheio)
     quiz_acertar(pg); pg.evaluate("location.hash='#trilha'"); pg.wait_for_selector("#store-notice")
-    ok("cota excedida: avisa 'cheio', mantém XP na tela e não quebra", "cheio" in pg.inner_text("#store-notice") and not errs and int(xp_text(pg).split()[0]) > 0, (pg.inner_text("#store-notice"), errs))
+    # rc.6 (TEC-01, aprovação 7.5): mantém o XP na tela, como "não salvo"; o saldo gravado continua 0
+    ok("cota excedida: avisa 'cheio', mantém XP na tela e não quebra", "cheio" in pg.inner_text("#store-notice") and not errs and xp_text(pg).startswith("0 ") and "não salvo" in pg.inner_text("#xp"), (pg.inner_text("#store-notice"), errs, pg.inner_text("#xp")))
     ctx.close()
 
     # ---------- 6. exportar e importar pela interface ----------
