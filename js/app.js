@@ -122,14 +122,11 @@
       return { getItem: fail, setItem: fail, removeItem: fail, key: fail, length: 0 };
     }
   }
-  /* retenção do histórico de desafios: o limite nunca descarta a primeira tentativa que, recorrigida agora, está
-     aprovada (a evidência completa fica guardada; nenhuma marca de aprovação é aceita no lugar dela) */
-  function protegeTentativa(rec, t) {
-    var r = window.RDR && RDR.get(rec), cfg = window.RDR_DESAFIOS && RDR_DESAFIOS[rec];
-    if (!r || !cfg) return false;
-    var c = RDR.corrigir(r, t, cfg); return !!(c && c.aprovado);
-  }
-  var store = Store.create({ storage: safeStorage(), blank: blank, aliases: ID_ALIASES, protegeTentativa: protegeTentativa });
+  /* Saneamento com a política de revisão e de retenção do RDR (rdr.js, opcoesStore): a retenção nunca descarta a primeira
+     tentativa aprovada nem as evidências da Central que valem para reconhecimentos; registros antigos sem revisão só são
+     associados à r1 quando consistentes com o banco r1; registros novos sem revisão ficam com revisão indeterminada. */
+  var store = Store.create(Object.assign({ storage: safeStorage(), blank: blank, aliases: ID_ALIASES },
+    window.RDR ? RDR.opcoesStore({ DESAFIOS: window.RDR_DESAFIOS || null }) : {}));
   var loaded = store.load(), S = loaded.state, pstatus = loaded.status;
   Game.ensure(S);
   var holdingProgressLock = false, progressMutationPending = false, progressRefreshTimer;

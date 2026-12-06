@@ -41,3 +41,72 @@ git bundle verify ../rc6-m1a.bundle
 git fetch ../rc6-m1a.bundle claude/v0.6-rc6:claude/v0.6-rc6 && git switch claude/v0.6-rc6
 npm ci --ignore-scripts && node tests/ensure-fixtures.js && node tests/run-node.js
 ```
+
+## M1b · Esquema 4, migração e limites (encerramento do M1)
+
+**O que mudou (código):**
+- `js/store.js`:
+  - `SCHEMA = 4`.
+  - Cópia bruta "antes-de-migrar" na primeira gravação do esquema 4 (`copiaAntesDeMigrar`). Sem a cópia, nada é gravado: somente leitura, com aviso.
+  - Política de revisão injetada pela aplicação (`rb` nas tentativas, `rc` na final da Central).
+  - Retenção da Central com orçamento: 500 mais recentes, mais as evidências protegidas, com os agregados preservados.
+  - Bytes UTF-8 na importação e nas cópias.
+  - Recusa de combinação acima do contrato e aviso de estado acima do contrato.
+- `js/rdr.js`:
+  - Revisões `r1` e `INCIDENTES_R1`.
+  - `opcoesStore`.
+  - Revisão nas tentativas novas.
+  - Recusa de revisão indeterminada ou desconhecida na correção, na retomada e na aprovação NT.
+- `js/app.js`: o Store recebe `RDR.opcoesStore`.
+- `js/view-noc.js`: uma linha, a revisão do cenário na tentativa final. O XP e o fluxo da Central não mudaram.
+
+**Não mudou:** banco de 75 questões (hash `5f035b98…` conferido), gabaritos, critérios v1.2, corte de 80%, regras e valores de XP, incidentes, interface (só mensagens de persistência, migração e limite). A versão exibida da aplicação continua `0.6.0-rc.5` até o empacotamento (M5); o M1 é estado intermediário de desenvolvimento, não versão publicável.
+
+**Resultados (Node v22.23.5; Chrome for Testing 158 · Playwright 1.63.0):**
+
+| Verificação | Baseline `4fd1ccd` | Candidata M1 |
+|---|---|---|
+| Node (`tests/run-node.js`) | 30/30 (sem os testes novos) | 33/33 |
+| `migracao-rc6.test.js` | 5 passaram, 19 falharam: os dois [R] falham (importação aceitou 1,2 MB; exportação de 1.236.539 bytes recusada) | 25/25 |
+| `caracterizacao-rc6.test.js` · `catalogo-r1.test.js` | 15/15 · 6/6 | 15/15 · 8/8 |
+| Interface Chromium (`run-ui.py`) | 22/23 (`desafio_test.py`, preexistente) | 22/23 (mesma falha, mesmo padrão: 47 verificações e timeout) |
+| Versões reais na mesma origem | 51/51 (rc5 nova) | 62/62 (rc6 nova; rc5, rc4, rc3, rc2, b05 antigas) |
+| Migração no navegador (`migracao_rc6.py`) | — | 16/16 |
+| `save()` com estado de 571 KB (Node, 200 gravações, 3 rodadas) | 4,3 a 6,1 ms | 8,7 a 9,3 ms (serialização extra para conferir o contrato) |
+
+**Achados durante o M1:** a duplicação da cópia com `v1` ilegível foi introduzida e corrigida (M1-REG-1). `progress_storage_test.py` mostrou intermitência preexistente (AMB-2). O conflito entre o adendo F e a poda de cópias sob quota ficou como decisão pendente (D-16).
+
+### Quality Gate · encerramento do M1 (R3 · autorrevisão)
+
+| # | Área | Critérios: resultado | Verificação |
+|---|---|---|---|
+| 3 | Arquitetura | Política de revisão injetada pela aplicação no Store; schema 4 com as mesmas chaves; nenhuma persistência nova: passou | Validado (inspeção) |
+| 4 | Rastreabilidade | Requisitos M1 → implementação → testes → evidência em `MATRIZ-RC6.md`: passou | Validado (inspeção) |
+| 5 | Revisão de código | Diff revisado; 2 problemas achados e corrigidos (M1-REG-1; guarda `hasOwnProperty` em `opcoesStore`): passou | Validado |
+| 6 | Validação funcional | Migração pela interface, cópia, rc.5 em somente leitura, recuperação: passou (16/16) | Validado (Chromium) |
+| 7 | Unitários e integração | Node 33/33: passou | Validado |
+| 8 | Regressão | Caracterização 15/15; versões reais 62/62; UI 22/23 com a falha preexistente idêntica à baseline: passou; `progress_storage_test.py` intermitente nos dois lados: inconclusivo | Parcialmente validado |
+| 9 | Adversariais | v1 ilegível, quota na cópia, quota no envelope, revisão inválida ou desconhecida, estado gigante, combinação acima do limite: passou | Validado |
+| 10 | Segurança | Campos novos validados por formato; sem caminho novo de texto do usuário no DOM; sem comunicação externa (`privacy_test.py` e `csp_test.py` passaram): passou. Revisão de segurança completa: não executada | Parcialmente validado |
+| 11 | Privacidade | Nenhum dado novo coletado; só dados sintéticos: passou | Validado (inspeção) |
+| 12 | Integridade e persistência | Contagens, notas e aprovações iguais antes e depois; interrupção; recuperação: passou | Validado |
+| 13 | Concorrência | Não alterada no M1; R2 e R7 das versões reais passaram no Chromium | Validado (Chromium) |
+| 14 | Dependências | Nenhuma adicionada; `npm ci` com o lockfile da baseline: passou | Validado |
+| 15 | Desempenho | Sem meta definida; números registrados acima | Testado (medição, sem critério) |
+| 16 | Acessibilidade | Suítes axe e teclado existentes passaram; nenhum componente novo | Validado (automático; leitor de tela pendente) |
+| 17 | Compatibilidade | Chromium: passou. **Firefox e WebKit: bloqueados** (indisponíveis; instalar não autorizado). Safari real e aparelhos: não executados | **Bloqueado** em parte |
+| 19 | Documentação | Plano, matriz e checkpoint atualizados: passou | Validado (inspeção) |
+| 20 | Migração e rollback | Ensaiados em Node e no Chromium, incluindo leitores antigos e a exceção b05: passou | Validado (Chromium) |
+| 21 | Checkpoints | Bundle M1 entregue e reconstruído (ver a entrega) | ver arquivo de entrega |
+
+**Parecer M1: INCONCLUSIVO** (regra 2): a compatibilidade em Firefox e WebKit está **bloqueada** e `progress_storage_test.py` é inconclusivo por intermitência preexistente. Não há falha confirmada aberta no M1.
+
+**Critério de avanço interno ao M2** (aprovação 6.5: critérios indispensáveis aprovados no ambiente local aplicável, sem falha de integridade relevante aberta): **atendido** no Node e no Chromium. Isso é avanço interno de desenvolvimento, não prontidão para homologação.
+
+**Riscos residuais:**
+- Firefox e WebKit não executados.
+- Falha preexistente de `desafio_test.py`.
+- D-16 (poda de cópias sob quota).
+- Reset forçado da b05 na mesma origem (D-01, mitigado pela separação de origens e pela cópia "antes-de-apagar").
+- Custo extra de serialização por gravação.
+- Autorrevisão.

@@ -33,7 +33,7 @@ const V1 = Store.KEY_V1, V2 = Store.KEY_V2;
 { const ls = new FakeLS(), st = mk(ls); const r = st.load(); ok('limpo: abre em branco e gravável', r.status.mode === 'rw' && r.status.persisted && r.state.gm.xp === 0);
   const S = r.state; S.labs.lab1 = true; const s = st.save(S);
   const env = JSON.parse(ls.getItem(V2));
-  ok('limpo: grava envelope v2 com esquema, rev e epoch', env.schema === Store.SCHEMA && Store.SCHEMA === 3 && env.rev === 1 && env.app === 'rota-das-redes' && typeof env.epoch === 'string' && env.data.labs.lab1 === true && s.persisted);
+  ok('limpo: grava envelope v2 com esquema, rev e epoch', env.schema === Store.SCHEMA && Store.SCHEMA === 4 && env.rev === 1 && env.app === 'rota-das-redes' && typeof env.epoch === 'string' && env.data.labs.lab1 === true && s.persisted);
   ok('limpo: espelho v1 idêntico aos dados', ls.getItem(V1) === JSON.stringify(S) && env.v1sig === Store.hash(ls.getItem(V1))); }
 
 // 2. migração v1 -> v2 sem perder nada, e v1 continua legível pelo site antigo (rollback)

@@ -1,0 +1,28 @@
+PASS [N] schema2-b05 → 4: a primeira gravação guarda o texto bruto anterior em "antes-de-migrar" e grava o esquema 4
+PASS [N] schema2-rc4 → 4: a primeira gravação guarda o texto bruto anterior em "antes-de-migrar" e grava o esquema 4
+PASS [N] schema3-rc5 → 4: a primeira gravação guarda o texto bruto anterior em "antes-de-migrar" e grava o esquema 4
+PASS [N] 6.2: legados consistentes com a r1 recebem rb=r1; inconsistentes ficam indeterminados (null), guardados e sem nota
+PASS [N] 6.2: no esquema 4, tentativa sem rb fica indeterminada (não vira r1), com cópia do original e alteração registrada
+PASS [N] 6.2: revisão desconhecida é preservada e não corrigida nem retomada; formato inválido de rb é descartado
+PASS [N] 6.2: final da Central sem rc no esquema 4 ou de incidente fora do cenário r1 não aprova
+PASS [N] v1 legado (sem envelope v2): a primeira gravação guarda o v1 bruto em "antes-de-migrar"
+PASS [N] v1 ilegível: só a cópia "v1-ilegivel" do carregamento, sem duplicar como "antes-de-migrar"; o v1 não é sobrescrito
+PASS [N] cópia de migração impossível (quota nas cópias): nada é gravado, somente leitura com aviso, estado anterior intacto
+PASS [N] interrupção entre a cópia e a gravação (quota só no envelope): v2 anterior intacto, cópia guardada, retomada sem duplicar
+PASS [N] recuperação: a cópia "antes-de-migrar" é restaurável pela importação e devolve as mesmas aprovações
+PASS [K] rc5 abre dados do esquema 4 em somente leitura e não grava por cima (save comum)
+PASS [K] rc4 abre dados do esquema 4 em somente leitura e não grava por cima (save comum)
+PASS [K] rc3 abre dados do esquema 4 em somente leitura e não grava por cima (save comum)
+PASS [K] rc2 abre dados do esquema 4 em somente leitura e não grava por cima (save comum)
+PASS [K] b05 abre dados do esquema 4 em somente leitura e não grava por cima (save comum)
+PASS [K] exceção conhecida (D-01): aba da b05 aberta antes da migração apaga com force; a RC.6 recupera pela cópia "antes-de-apagar"
+PASS [R] importação mede bytes UTF-8, não caracteres: arquivo de 1,2 MB com 600 mil caracteres é recusado
+PASS [N] utf8Bytes confere com Buffer.byteLength (ASCII, acentos, emoji, substituto isolado)
+PASS [R] INT-04: histórico grande da Central continua exportável e reimportável; evidências e agregados preservados
+PASS [N] retenção da Central: resumo agregado (sc, rv, r, u, n, a, an) idêntico antes e depois
+PASS [N] combinação cujo resultado passaria do contrato de bytes é recusada e nada muda
+PASS [N] estado gravado acima do contrato: grava, avisa e não apaga nada
+  medida: maior estado orgânico = 837722 bytes (limite 1048576)
+PASS [N] maior estado orgânico gravável cabe no contrato (conteúdo real, históricos no limite)
+
+25 passaram, 0 falharam

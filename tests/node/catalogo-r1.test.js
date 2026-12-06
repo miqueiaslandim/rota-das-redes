@@ -57,5 +57,16 @@ t('ordem histórica: posição exibida da correta é reconstruível e a correç�
   const pos = ids.map(qid => ordem[tid][qid].indexOf(0)); assert.ok(pos.some(p => p !== 0), 'a ordem exibida deveria variar');
 });
 
+/* cenário r1 da Central (tentativas finais do RDR-NT): os três incidentes definidos em js/sim-incidents.js desde 6f79215 */
+t('cenário r1: js/sim-incidents.js igual ao da baseline (1045c525…, inalterado desde 6f79215)', () => {
+  assert.strictEqual(sha(fs.readFileSync(path.join(RAIZ, 'js', 'sim-incidents.js'))), '1045c5257c0ca1d6bafdb5347bec82cc7204dc112d7b3396387cf7798f905f9f',
+    'a definição dos incidentes mudou: uma mudança de cenário exige revisão nova (REVISAO_CENARIO), não edição da r1');
+});
+t('cenário r1: a lista de incidentes do RDR (INCIDENTES_R1) é a do simulador', () => {
+  if (!R.INCIDENTES_R1) { console.log('  (baseline sem INCIDENTES_R1: verificação não aplicável)'); return; }
+  const I = require(path.join(RAIZ, 'js', 'sim-incidents.js'));
+  assert.deepStrictEqual(I.list.map(d => d.id).slice().sort(), R.INCIDENTES_R1.slice().sort());
+});
+
 console.log('\n' + n + ' passaram, ' + f + ' falharam');
 process.exit(f ? 1 : 0);

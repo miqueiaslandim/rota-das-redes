@@ -12,7 +12,7 @@ def ok(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name + ((" :: " + str(extra)[:300]) if extra and not cond else ""))
 
 V1, V2, BK = "rota-das-redes:v1", "rota-das-redes:v2", "rota-das-redes:backup:"
-ESQUEMA = 3   # esquema de armazenamento atual (js/store.js, SCHEMA); o seguinte é tratado como futuro
+ESQUEMA = 4   # esquema de armazenamento atual (js/store.js, SCHEMA); o seguinte é tratado como futuro
 TABS = ["trilha", "treinar", "labs", "recursos", "comandos", "pcap", "metodo", "sobre"]
 
 def seed(pg, key, val):  # grava uma vez so (o init script roda de novo a cada navegacao)
@@ -136,7 +136,7 @@ with sync_playwright() as p:
     ok("Meu progresso mostra o resumo atual", "340 XP" in pg.inner_text("#meu-progresso") and "1 labs" in pg.inner_text("#meu-progresso"), pg.inner_text("#meu-progresso")[:120])
     with pg.expect_download() as d: pg.click("text=Baixar meu progresso")
     import shutil; arq = os.path.join(tempfile.mkdtemp(), 'progresso.json'); shutil.copy(d.value.path(), arq); dl = json.load(open(arq))
-    ok("exporta: arquivo com app, esquema atual (3), verificação e dados", dl["app"] == "rota-das-redes" and dl["schema"] == ESQUEMA == 3 and dl["check"] and dl["data"]["gm"]["xp"] == 340 and dl["data"]["labs"] == {"lab1": True})
+    ok("exporta: arquivo com app, esquema atual (4), verificação e dados", dl["app"] == "rota-das-redes" and dl["schema"] == ESQUEMA == 4 and dl["check"] and dl["data"]["gm"]["xp"] == 340 and dl["data"]["labs"] == {"lab1": True})
     ok("exporta: o nome do arquivo tem a data", d.value.suggested_filename.startswith("rota-das-redes-progresso-") and d.value.suggested_filename.endswith(".json"), d.value.suggested_filename)
     ctx.close()
     ctx, pg, errs = new_page(b)   # navegador novo e vazio

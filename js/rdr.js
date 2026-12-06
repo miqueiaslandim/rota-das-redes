@@ -17,6 +17,13 @@
   /* v1.2 (decisão do mantenedor, 05/12/2026): os critérios da v1.1 viram pré-requisitos de preparação e o
      reconhecimento passa a exigir aprovação num desafio final, numa única tentativa. Histórico em HISTORICO. */
   var VERSAO_CRITERIOS = '1.2', VIGENCIA = '2026-12-05';
+  /* Revisões (rc.6). A versão dos critérios (VERSAO_CRITERIOS) é a regra de aprovação; a revisão do banco é o conteúdo das
+     questões contra o qual uma tentativa é corrigida; a revisão do cenário é a definição dos incidentes da Central em que
+     uma tentativa final foi feita. São coisas diferentes: um banco corrigido não muda o corte de 80%.
+     r1 = banco v1.2 introduzido em 13436c4 (js/data-desafios.js, congelado em tests/fixtures/catalogo-r1) e os três incidentes
+     da Central desde 6f79215. Toda tentativa já gravada foi feita contra a r1 (docs/v0.6/remediation/rc6, EV-03 e EV-05). */
+  var REVISAO_BANCO = 'r1', REVISAO_CENARIO = 'r1';
+  var INCIDENTES_R1 = ['inc-ospf-filial', 'inc-vlan-andar2', 'inc-bgp-parceiro'];
   var HISTORICO = [
     { versao: '1.1', vigencia: '2026-12-03', resumo: 'Critérios acumulativos de prática; na Central, evidência de uma única tentativa.' },
     { versao: '1.2', vigencia: '2026-12-05', resumo: 'Os critérios da 1.1 viram pré-requisitos e o reconhecimento exige aprovação no desafio final.' }];
@@ -124,6 +131,9 @@
   /* corrige uma tentativa encerrada; null quando incompleta, de outra versão ou inconsistente com o banco */
   function corrigir(rec, t, cfg) {
     if (!cfg || !t || t.v !== VERSAO_CRITERIOS || t.fim === undefined || !Array.isArray(t.ids) || !Array.isArray(t.resp)) return null;
+    /* revisão indeterminada (null) ou desconhecida: não há como interpretar as respostas com segurança. Sem o campo, a
+       tentativa é do formato anterior à rc.6, sempre feito contra a r1 (na aplicação, o saneamento decide antes). */
+    if (t.rb !== undefined && t.rb !== REVISAO_BANCO) return null;
     if (t.ids.length !== cfg.perguntas || t.resp.length !== t.ids.length) return null;
     var it = itensDe(cfg), vistos = {}, por = {}, acertos = 0;
     for (var i = 0; i < t.ids.length; i++) {
@@ -137,7 +147,7 @@
     return { acertos: acertos, total: total, nota: Math.floor(acertos * 100 / total), aprovado: acertos * 100 >= cfg.minimo * total, porCompetencia: por };
   }
   function aprovadaCentral(a) {
-    return !!a && a.final === 'rdr-nt' && a.mode === 'avaliacao' && Number.isInteger(a.score) && a.score >= 80 && a.outcome === 'resolvido' &&
+    return !!a && a.final === 'rdr-nt' && (a.rc === undefined || a.rc === REVISAO_CENARIO) && a.mode === 'avaliacao' && Number.isInteger(a.score) && a.score >= 80 && a.outcome === 'resolvido' &&
       a.restored === true && a.rootCorrected === true && a.understood === true && a.validated === true;
   }
   function desafio(rec, ctx) {
@@ -159,7 +169,7 @@
     Object.keys(raw).forEach(function (id) {
       var t = raw[id];
       if (!t || t.v !== VERSAO_CRITERIOS) return;
-      if (t.fim === undefined) { if (!aberta || t.ini > aberta.t.ini) aberta = { id: id, t: t }; return; }
+      if (t.fim === undefined) { if (t.rb !== undefined && t.rb !== REVISAO_BANCO) return; if (!aberta || t.ini > aberta.t.ini) aberta = { id: id, t: t }; return; }
       var c = corrigir(rec, t, cfg); if (c) enc.push({ id: id, t: t, r: c });
     });
     enc.sort(function (x, y) { return x.t.fim - y.t.fim; });
@@ -171,7 +181,7 @@
     if (typeof rec === 'string') rec = get(rec);
     var cfg = bancoDe(rec, ctx); if (!cfg || rec.desafio.tipo !== 'questoes') return null;
     var ids = embaralhar(cfg.banco.map(function (q) { return q.id; })).slice(0, cfg.perguntas);
-    return { v: VERSAO_CRITERIOS, ids: ids, resp: ids.map(function () { return -1; }), at: ids.map(function () { return 0; }), ini: agora };
+    return { v: VERSAO_CRITERIOS, rb: REVISAO_BANCO, ids: ids, resp: ids.map(function () { return -1; }), at: ids.map(function () { return 0; }), ini: agora };
   }
   /* ordem das alternativas: determinística por tentativa e questão (recarregar não muda a ordem) */
   function ordemOpcoes(tid, qid, n) {
@@ -180,6 +190,41 @@
     var o = []; for (var k = 0; k < (n || 4); k++) o.push(k);
     for (var j = o.length - 1; j > 0; j--) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0; var x = h % (j + 1), tmp = o[j]; o[j] = o[x]; o[x] = tmp; }
     return o;
+  }
+
+  /* Opções que a aplicação passa ao Store (js/store.js) para o saneamento:
+     - revisao.tentativa(rec, t): associa à r1 uma tentativa SEM revisão vinda de dados anteriores ao esquema 4, só quando
+       ela é consistente com o banco r1 (critérios v1.2, banco do reconhecimento, todas as questões dele, sem repetição,
+       respostas dentro das alternativas). Caso contrário devolve null (revisão indeterminada: guardada, não corrigida).
+     - revisao.central(inc, a): associa à r1 a tentativa final legada de um incidente do cenário r1.
+     - protegeTentativa(rec, t): a retenção não descarta a primeira tentativa aprovada (recorrigida pela própria revisão).
+     - protegeCentral(inc, a): categorias de evidência da Central que a retenção preserva (uma de cada, a de maior nota).
+     ctx.DESAFIOS = banco ativo, que é a r1 enquanto não houver outra revisão (garantido por tests/node/catalogo-r1.test.js). */
+  function opcoesStore(ctx) {
+    var D = (ctx && ctx.DESAFIOS) || (typeof RDR_DESAFIOS !== 'undefined' ? RDR_DESAFIOS : null); // eslint-disable-line no-undef
+    function banco(rec) { return D && Object.prototype.hasOwnProperty.call(D, rec) ? D[rec] : null; }
+    return {
+      revisao: {
+        tentativa: function (rec, t) {
+          var cfg = banco(rec); if (!cfg || !t || t.v !== VERSAO_CRITERIOS || t.ids.length !== cfg.perguntas || t.ids.length !== cfg.banco.length) return null;
+          var it = itensDe(cfg), vistos = {};
+          for (var i = 0; i < t.ids.length; i++) {
+            var q = it[t.ids[i]]; if (!q || vistos[q.id]) return null; vistos[q.id] = 1;
+            if (t.resp[i] >= q.opts.length) return null;
+          }
+          return REVISAO_BANCO;
+        },
+        central: function (inc, a) { return a && a.final === 'rdr-nt' && INCIDENTES_R1.indexOf(inc) >= 0 ? REVISAO_CENARIO : null; }
+      },
+      protegeTentativa: function (rec, t) { var r = get(rec), cfg = banco(rec); if (!r || !cfg) return false; var c = corrigir(r, t, cfg); return !!(c && c.aprovado); },
+      protegeCentral: function (inc, a) {
+        var cats = [];
+        if (aprovadaCentral(a)) cats.push('final-aprovada');
+        if (a.outcome === 'resolvido' && a.restored && a.rootCorrected && a.understood && a.validated) cats.push('completa');
+        if (a.mode === 'avaliacao' && a.blind) cats.push('cegas');
+        return cats;
+      }
+    };
   }
 
   /* resultado de um reconhecimento: pré-requisitos medidos, desafio final e estado (v1.2) */
@@ -281,5 +326,6 @@
 
   return { CATALOGO: CATALOGO, VERSAO_CRITERIOS: VERSAO_CRITERIOS, VIGENCIA: VIGENCIA, HISTORICO: HISTORICO, AVISO: AVISO, get: get, avaliar: avaliar, medir: medir,
     desafio: desafio, corrigir: corrigir, novaTentativa: novaTentativa, ordemOpcoes: ordemOpcoes, aprovadaCentral: aprovadaCentral,
+    opcoesStore: opcoesStore, REVISAO_BANCO: REVISAO_BANCO, REVISAO_CENARIO: REVISAO_CENARIO, INCIDENTES_R1: INCIDENTES_R1,
     textoCompartilhar: textoCompartilhar, nomeArquivo: nomeArquivo, limparNome: limparNome, desenharSelo: desenharSelo, pdfCom: pdfCom, pdfTexto: pdfTexto };
 });

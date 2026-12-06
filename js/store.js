@@ -28,12 +28,23 @@
   var APP = 'rota-das-redes';
   /* Esquema 3 (0.6.0-rc.5): mesmo envelope e chaves do 2, com desafios finais RDR e a marca final da Central.
      Versões anteriores (beta 0.5, rc.2, rc.3, rc.4) conhecem só o 2 e, ao ver o 3, entram em modo somente leitura
-     em vez de gravar por cima e apagar o que não conhecem. A leitura de dados do esquema 2 continua igual. */
-  var SCHEMA = 3;
+     em vez de gravar por cima e apagar o que não conhecem. A leitura de dados do esquema 2 continua igual.
+     Esquema 4 (0.6.0-rc.6): mesmo envelope e chaves. Cada tentativa de desafio guarda a revisão do banco (rb) e a
+     tentativa final da Central guarda a revisão do cenário (rc). A rc.5 remonta as tentativas campo a campo e
+     descartaria esses campos ao gravar; por isso ela também precisa abrir os dados do esquema 4 em somente leitura.
+     Na primeira gravação do esquema 4 sobre dados mais antigos, o texto bruto anterior fica numa cópia "antes-de-migrar";
+     se a cópia não puder ser guardada, nada é gravado (somente leitura). */
+  var SCHEMA = 4;
   var KEY_V1 = 'rota-das-redes:v1', KEY_V2 = 'rota-das-redes:v2', BACKUP_PREFIX = 'rota-das-redes:backup:', KEY_META = 'rota-das-redes:meta';
   var EPOCH_V1 = 'rotaDasRedesGeracao';
   var MAX_BACKUPS = 3;
+  /* Contrato do arquivo de progresso: até 1 MiB em bytes UTF-8 (o tamanho real do arquivo), não em caracteres JavaScript. */
   var MAX_IMPORT_BYTES = 1024 * 1024;
+  /* Retenção do histórico da Central por incidente (rc.6): as tentativas mais recentes, mais as evidências que valem
+     para reconhecimentos (protegeCentral). As removidas entram no resumo agregado, que continua igual. Junto com os
+     demais limites, mantém todo estado gravável pela aplicação dentro do contrato de exportação e importação. */
+  var MAX_NOC_TENTATIVAS = 500;
+  var REV_RE = /^r\d{1,3}$/;
   var MAX_KEYS = 5000, MAX_KEY_LEN = 80, MAX_NUM = 1e9;
   var FORBIDDEN = { '__proto__': 1, 'constructor': 1, 'prototype': 1 };
 
@@ -44,6 +55,17 @@
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0; }
     return ('00000000' + h.toString(16)).slice(-8);
   }
+  /* tamanho em bytes UTF-8 de um texto (pares substitutos contam 4 bytes; substituto isolado, 3, como o U+FFFD) */
+  function utf8Bytes(s) {
+    var n = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c < 0x80) n += 1; else if (c < 0x800) n += 2;
+      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) { n += 4; i++; }
+      else n += 3;
+    }
+    return n;
+  }
   function num(v, def) { v = typeof v === 'number' ? v : (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : NaN); return isFinite(v) ? Math.max(0, Math.min(MAX_NUM, Math.floor(v))) : def; }
   function okKey(k) { return typeof k === 'string' && k.length > 0 && k.length <= MAX_KEY_LEN && !FORBIDDEN[k]; }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
@@ -51,6 +73,13 @@
     if (Array.isArray(x)) return '[' + x.map(canon).join(',') + ']';
     if (isObj(x)) return '{' + Object.keys(x).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(x[k]); }).join(',') + '}';
     return JSON.stringify(x);
+  }
+  /* cópia sem os campos de revisão associados na leitura (para comparar com o dado bruto de origem) */
+  function semRevisao(d) {
+    var c = clone(d);
+    Object.keys(c.desafios || {}).forEach(function (r) { var ts = (c.desafios[r] && c.desafios[r].tentativas) || {}; Object.keys(ts).forEach(function (id) { delete ts[id].rb; }); });
+    Object.keys(c.noc || {}).forEach(function (i) { var at = (c.noc[i] && c.noc[i].attempts) || {}; Object.keys(at).forEach(function (id) { delete at[id].rc; }); });
+    return c;
   }
   function errKind(e) {
     var n = e && (e.name || ''), c = e && e.code, m = String((e && e.message) || '');
@@ -90,7 +119,10 @@
     if (rubric) out.rv = rubric; else delete out.rv;
   }
 
-  function asAttempt(v) {
+  /* pol: política de revisão injetada pela aplicação (rc.6): { legado, central(inc, a), tentativa(rec, t), changes }.
+     legado = os dados vêm de um esquema anterior ao 4 (envelope, espelho v1 ou backup). Sem política, os campos de
+     revisão só são validados e nada é atribuído (comportamento da rc.5, usado por testes que não montam a aplicação). */
+  function asAttempt(v, inc, pol) {
     if (!isObj(v) || !Number.isInteger(v.score) || v.score < 0 || v.score > 100 ||
         !Number.isInteger(v.rubric) || v.rubric < 1 || v.rubric > 99 ||
         !Number.isSafeInteger(v.closedAt) || v.closedAt < 0 || v.closedAt > 8640000000000000 ||
@@ -100,8 +132,52 @@
       restored: v.restored === true, rootCorrected: v.rootCorrected === true, understood: v.understood === true,
       validated: v.validated === true, closedAt: v.closedAt, outcome: v.outcome };
     /* tentativa iniciada como desafio final do RDR-NT (critérios v1.2), só em modo avaliação */
-    if (v.final === 'rdr-nt' && v.mode === 'avaliacao') a.final = 'rdr-nt';
+    if (v.final === 'rdr-nt' && v.mode === 'avaliacao') {
+      a.final = 'rdr-nt';
+      /* rc: revisão do cenário e da rubrica em que a tentativa final foi feita; null = indeterminada (não conta) */
+      if (v.rc !== undefined) {
+        if (v.rc !== null && !(typeof v.rc === 'string' && REV_RE.test(v.rc))) return undefined;
+        a.rc = v.rc;
+      } else if (pol && typeof pol.central === 'function') {
+        if (pol.legado) a.rc = pol.central(inc, a) || null;
+        else { a.rc = null; if (pol.changes) pol.changes.push('noc.revisao'); }
+      }
+    }
     return a;
+  }
+
+  /* Retenção do histórico de um incidente: as MAX_NOC_TENTATIVAS mais recentes (por closedAt) e, de cada categoria de
+     evidência indicada por protege(inc, a) (ex.: final aprovada, tentativa completa, avaliação às cegas), a de maior nota
+     (empate: a mais antiga). As retiradas entram no resumo agregado (legacy), então n, an, sc, a, r e u não mudam.
+     A ordenação por id só desempata registros de mesmo instante para tornar a retenção determinística. */
+  function reterNoc(inc, legacy, attempts, protege, changes) {
+    var ids = Object.keys(attempts);
+    if (ids.length <= MAX_NOC_TENTATIVAS) return;
+    changes.push('noc.limite');
+    var ord = ids.slice().sort(function (x, y) { return attempts[y].closedAt - attempts[x].closedAt || (x < y ? -1 : 1); });
+    var keep = {}; ord.slice(0, MAX_NOC_TENTATIVAS).forEach(function (id) { keep[id] = 1; });
+    if (typeof protege === 'function') {
+      var melhor = {};
+      ids.forEach(function (id) {
+        var a = attempts[id], cats = protege(inc, a) || [];
+        cats.forEach(function (c) {
+          var m = melhor[c], am = m && attempts[m];
+          if (!m || a.score > am.score || (a.score === am.score && (a.closedAt < am.closedAt || (a.closedAt === am.closedAt && id < m)))) melhor[c] = id;
+        });
+      });
+      Object.keys(melhor).forEach(function (c) { keep[melhor[c]] = 1; });
+    }
+    ids.forEach(function (id) {
+      if (keep[id]) return;
+      var a = attempts[id];
+      bestNocScore(legacy, a.score, a.rubric);
+      if (a.restored) legacy.r = 1;
+      if (a.understood) legacy.u = 1;
+      legacy.n++;
+      if (a.mode === 'avaliacao') legacy.an++;
+      if (a.blind) legacy.a = Math.max(legacy.a, a.score);
+      delete attempts[id];
+    });
   }
 
   function summarizeNoc(legacy, attempts) {
@@ -122,11 +198,23 @@
     return out;
   }
 
-  function asNoc(v, changes) {
+  /* reter: só o saneamento (leitura, importação) aplica a retenção, com a política de proteção da aplicação.
+     mergeInto e recordNocAttempt nunca retêm: sem a política, poderiam descartar uma evidência protegida. */
+  function asNoc(v, changes, inc, opts, reter) {
     if (!isObj(v)) return undefined;
-    var attempts = mapOf(v.attempts, asAttempt, 'noc.attempts', changes || []);
+    changes = changes || [];
+    var attempts = {}, raw = v.attempts, pol = opts && opts.revisao ? { legado: !!opts.legado, central: opts.revisao.central, changes: changes } : null;
+    /* sem o corte de mapOf (que descartaria registros sem critério): a retenção abaixo é quem limita, com proteção */
+    if (raw !== undefined && !isObj(raw)) changes.push('noc.attempts');
+    else if (raw) Object.keys(raw).forEach(function (k) {
+      if (!okKey(k)) { changes.push('noc.attempts.' + String(k).slice(0, 20)); return; }
+      var a = asAttempt(raw[k], inc, pol);
+      if (a === undefined) changes.push('noc.attempts.' + k); else attempts[k] = a;
+    });
     if (!Object.keys(attempts).length) return nocSummary(isObj(v.legacy) ? v.legacy : v);
-    return summarizeNoc(nocSummary(v.legacy || {}), attempts);
+    var legacy = nocSummary(v.legacy || {});
+    if (reter) reterNoc(inc, legacy, attempts, opts && opts.protegeCentral, changes);
+    return summarizeNoc(legacy, attempts);
   }
 
   function mergeNoc(a, b) {
@@ -149,7 +237,10 @@
      Só o necessário para recalcular o resultado: quais questões, quais respostas (índice na ordem canônica,
      -1 = sem resposta), início e fim. A nota e a aprovação NUNCA são guardadas: rdr.js recalcula. */
   var MAX_TENTATIVAS = 50, MAX_QUESTOES = 60;
-  function asTentativa(v) {
+  /* rb: revisão do banco de questões em que a tentativa foi feita (rc.6). null = indeterminada: a tentativa fica guardada,
+     mas não é corrigida nem retomada. A associação de registros antigos (sem rb) à r1 é decidida pela aplicação
+     (pol.tentativa), só para dados de esquema anterior ao 4 e consistentes com o banco r1. */
+  function asTentativa(v, rec, pol) {
     if (!isObj(v) || typeof v.v !== 'string' || !/^\d\.\d{1,2}$/.test(v.v) || !Array.isArray(v.ids) || !Array.isArray(v.resp) ||
         v.ids.length < 1 || v.ids.length > MAX_QUESTOES || v.resp.length !== v.ids.length ||
         !Number.isSafeInteger(v.ini) || v.ini < 0 || v.ini > 8640000000000000) return undefined;
@@ -164,14 +255,22 @@
       if (!Number.isSafeInteger(v.fim) || v.fim < v.ini || v.fim > 8640000000000000) return undefined;
       t.fim = v.fim;
     }
+    if (v.rb !== undefined) {
+      if (v.rb !== null && !(typeof v.rb === 'string' && REV_RE.test(v.rb))) return undefined;
+      t.rb = v.rb;
+    } else if (pol && typeof pol.tentativa === 'function') {
+      if (pol.legado) t.rb = pol.tentativa(rec, t) || null;
+      else { t.rb = null; if (pol.changes) pol.changes.push('desafios.revisao'); }
+    }
     return t;
   }
-  function asDesafio(v, changes, rec, protege) {
+  function asDesafio(v, changes, rec, opts) {
     if (!isObj(v)) { changes.push('desafios'); return undefined; }
-    var out = {}, raw = isObj(v.tentativas) ? v.tentativas : {};
+    var out = {}, raw = isObj(v.tentativas) ? v.tentativas : {}, protege = opts && opts.protegeTentativa;
+    var pol = opts && opts.revisao ? { legado: !!opts.legado, tentativa: opts.revisao.tentativa, changes: changes } : null;
     Object.keys(raw).forEach(function (id) {
       if (!/^[a-z0-9-]{8,40}$/.test(id)) { changes.push('desafios.tentativa'); return; }
-      var t = asTentativa(raw[id]); if (t) out[id] = t; else changes.push('desafios.tentativa');
+      var t = asTentativa(raw[id], rec, pol); if (t) out[id] = t; else changes.push('desafios.tentativa');
     });
     var ids = Object.keys(out).sort(function (a, b) { return out[b].ini - out[a].ini || (a < b ? -1 : 1); });
     if (ids.length > MAX_TENTATIVAS) {
@@ -200,8 +299,9 @@
     var fx = x.fim !== undefined, fy = y.fim !== undefined, jx = JSON.stringify(x), jy = JSON.stringify(y);
     if (fx !== fy) return fy ? y : x;
     if (fx) return (y.fim < x.fim || (y.fim === x.fim && jy < jx)) ? y : x;
-    if (x.v !== y.v || x.ini !== y.ini || x.ids.join(',') !== y.ids.join(',')) return jy < jx ? y : x;
+    if (x.v !== y.v || x.ini !== y.ini || x.rb !== y.rb || x.ids.join(',') !== y.ids.join(',')) return jy < jx ? y : x;
     var r = { v: x.v, ids: x.ids.slice(), resp: [], at: [], ini: x.ini };
+    if (x.rb !== undefined) r.rb = x.rb;
     for (var i = 0; i < x.ids.length; i++) {
       var ax = (x.at && x.at[i]) || 0, ay = (y.at && y.at[i]) || 0, usaY = ay > ax || (ay === ax && y.resp[i] > x.resp[i]);
       r.resp.push(usaY ? y.resp[i] : x.resp[i]); r.at.push(usaY ? ay : ax);
@@ -233,8 +333,8 @@
     d.qh = mapOf(raw.qh, asBit, 'qh', changes);
     d.trlv = mapOf(raw.trlv, asCount, 'trlv', changes);
     d.pcapN = cnt(raw.pcapN, 'pcapN');
-    if ('noc' in base) d.noc = mapOf(raw.noc, function (v) { return asNoc(v, changes); }, 'noc', changes);
-    if ('desafios' in base) d.desafios = mapOf(raw.desafios, function (v, rec) { return asDesafio(v, changes, rec, opts && opts.protegeTentativa); }, 'desafios', changes);
+    if ('noc' in base) d.noc = mapOf(raw.noc, function (v, inc) { return asNoc(v, changes, inc, opts, true); }, 'noc', changes);
+    if ('desafios' in base) d.desafios = mapOf(raw.desafios, function (v, rec) { return asDesafio(v, changes, rec, opts); }, 'desafios', changes);
     var t = isObj(raw.trainer) ? raw.trainer : (raw.trainer === undefined ? {} : (changes.push('trainer'), {}));
     d.trainer = {};
     ['answered', 'correct', 'streak', 'best'].forEach(function (k) { d.trainer[k] = cnt(t[k], 'trainer.' + k); });
@@ -331,7 +431,7 @@
   }
   function parseImport(text, blank, aliases, opts) {
     if (typeof text !== 'string') return { ok: false, error: 'Arquivo vazio ou ilegível.' };
-    if (text.length > MAX_IMPORT_BYTES) return { ok: false, error: 'Arquivo grande demais (limite de 1 MB). Este não parece um arquivo de progresso.' };
+    if (utf8Bytes(text) > MAX_IMPORT_BYTES) return { ok: false, error: 'Arquivo grande demais (limite de 1 MB). Este não parece um arquivo de progresso.' };
     var o;
     try { o = JSON.parse(text); } catch (e) { return { ok: false, error: 'O arquivo não é um JSON válido.' }; }
     if (!isObj(o) || o.app !== APP) return { ok: false, error: 'Este arquivo não é um progresso do Rota das Redes.' };
@@ -339,14 +439,16 @@
     if (o.schema > SCHEMA) return { ok: false, error: 'Este arquivo foi gerado por uma versão mais nova do site (esquema ' + o.schema + '). Atualize a página e tente de novo.' };
     if (!isObj(o.data)) return { ok: false, error: 'O arquivo não traz dados de progresso.' };
     if (o.check !== undefined && o.check !== hash(JSON.stringify(o.data))) return { ok: false, error: 'O arquivo foi alterado ou está corrompido (verificação falhou).' };
-    var s = sanitize(o.data, blank, aliases, opts);
+    var s = sanitize(o.data, blank, aliases, Object.assign({}, opts, { legado: o.schema < SCHEMA }));
     return { ok: true, data: s.data, changes: s.changes, summary: summary(s.data), exportedAt: typeof o.exportedAt === 'string' ? o.exportedAt.slice(0, 30) : '' };
   }
 
   /* ---------- a loja ---------- */
   function create(opts) {
     var ls = opts.storage, blank = opts.blank, aliases = opts.aliases || null, mirror = opts.mirrorV1 !== false;
-    var sopts = { protegeTentativa: opts.protegeTentativa || null };
+    var sopts = { protegeTentativa: opts.protegeTentativa || null, revisao: opts.revisao || null, protegeCentral: opts.protegeCentral || null };
+    /* saneia dados lidos; legado = vieram de um esquema anterior ao 4 (associação de revisão permitida) */
+    function san(data, legado) { return sanitize(data, blank, aliases, Object.assign({}, sopts, { legado: !!legado })); }
     var now = opts.now || function () { return new Date(); };
     var rand = opts.rand || function () { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); };
     var L = { rev: 0, wid: null, epoch: 'genesis', mode: 'rw', reason: null, persisted: true, mirrorOk: true, lastError: null, backupKey: null, onExternal: null, loaded: false };
@@ -371,6 +473,28 @@
       }
       if (!keepExisting) pruneBackups(MAX_BACKUPS);
       return key;
+    }
+    /* Antes da primeira gravação do esquema 4 sobre dados mais antigos (envelope de esquema < 4 ou só o v1 legado), guarda o
+       texto bruto anterior numa cópia "antes-de-migrar", sem descartar as cópias existentes. Uma cópia idêntica já
+       guardada é reaproveitada (não acumula a cada tentativa). Devolve false se não conseguiu: quem chama não grava. */
+    function copiaAntesDeMigrar(cur) {
+      var raw = null;
+      if (cur.env && cur.env.schema < SCHEMA) raw = cur.raw;
+      /* só o v1 que o espelho vai reescrever; um v1 ilegível nunca é sobrescrito (mirrorOk = false) e já tem a própria cópia */
+      else if (!cur.raw && L.rev === 0 && mirror && L.mirrorOk) { try { raw = get(KEY_V1); } catch (e) { raw = null; } }
+      if (raw === null || raw === undefined) return true;
+      var h = hash(raw) + ':' + raw.length;
+      if (L.copiaMigracao === h) return true;
+      /* uma cópia com o mesmo conteúdo, de qualquer motivo, já preserva o texto bruto */
+      var ks = backupKeys();
+      for (var i = 0; i < ks.length; i++) {
+        var v = null; try { v = get(ks[i]); } catch (e) { v = null; }
+        if (v === raw) { L.copiaMigracao = h; return true; }
+      }
+      var k = backup(raw, 'antes-de-migrar', true);
+      if (!k) return false;
+      L.copiaMigracao = h; L.backupKey = k; L.podarDepois = true;
+      return true;
     }
     function setStatus(mode, reason) { L.mode = mode; L.reason = reason; L.persisted = mode === 'rw'; }
     function parseEnvelope(txt) {
@@ -402,14 +526,14 @@
           var bk = backup(raw2, 'v2-ilegivel');
           if (!bk) { setStatus('ro', 'corrupt-no-backup'); fromV1 = v1Valid; }
           else { L.backupKey = bk; setStatus('rw', 'corrupt-backed-up'); fromV1 = v1Valid; /* recupera do espelho v1, se houver */ }
-          if (fromV1) { var rs = sanitize(fromV1, blank, aliases, sopts); state = rs.data; }
+          if (fromV1) { var rs = san(fromV1, true); state = rs.data; }
           L.mirrorOk = v1Valid !== null || raw1 === null || raw1 === undefined;
         } else if (pe.env.schema > SCHEMA) {
-          setStatus('ro', 'future-schema'); state = sanitize(pe.env.data, blank, aliases, sopts).data;
+          setStatus('ro', 'future-schema'); state = san(pe.env.data, false).data;
           L.rev = num(pe.env.rev, 0); L.epoch = epochOf(pe.env); return { state: state, status: status() };
         } else {
           env = pe.env; L.rev = num(env.rev, 0); L.epoch = epochOf(env); L.wid = widOf(env);
-          var sv = sanitize(env.data, blank, aliases, sopts); state = sv.data;
+          var sv = san(env.data, env.schema < SCHEMA); state = sv.data;
           if (sv.changes.length) {
             var bk2 = backup(raw2, 'corrigido');
             if (!bk2) { setStatus('ro', 'sanitize-no-backup'); }
@@ -419,7 +543,7 @@
           // Só aceita escritas de rollback da mesma geração. Um espelho anterior não desfaz a substituição.
           var compatibleMirror = !L.epoch.startsWith('rdr-') || (v1Valid && v1Valid[EPOCH_V1] === L.epoch);
           if (mirror && v1Valid && env.v1sig && hash(raw1) !== env.v1sig && compatibleMirror) {
-            mergeInto(state, sanitize(v1Valid, blank, aliases, sopts).data);
+            mergeInto(state, san(v1Valid, true).data);
           }
           L.mirrorFailed = !!(mirror && env.v1sig && (!raw1 || !compatibleMirror));
         }
@@ -430,9 +554,10 @@
           if (!bk3) setStatus('ro', 'corrupt-no-backup'); else { L.backupKey = bk3; setStatus('rw', 'corrupt-backed-up'); }
           L.mirrorOk = false; // nunca escrever por cima do v1 ilegível
         } else {
-          var s1 = sanitize(v1Valid, blank, aliases, sopts); state = s1.data;
-          // o espelho vai reescrever o v1 já saneado: guarda o original se algo mudou
-          if (s1.changes.length || canon(v1Valid) !== canon(s1.data)) {
+          var s1 = san(v1Valid, true); state = s1.data;
+          // o espelho vai reescrever o v1 já saneado: guarda o original se algo mudou (a revisão associada não conta:
+          // a cópia bruta da migração é feita na primeira gravação, em copiaAntesDeMigrar)
+          if (s1.changes.length || canon(v1Valid) !== canon(semRevisao(s1.data))) {
             var bk4 = backup(raw1, 'v1-original');
             if (!bk4) setStatus('ro', 'sanitize-no-backup'); else { L.backupKey = bk4; if (s1.changes.length) { setStatus('rw', 'sanitized'); L.lastError = s1.changes.slice(0, 8).join(', '); } }
           }
@@ -458,6 +583,8 @@
         }
       } catch (e2) { L.persisted = false; L.reason = L.lastError = errKind(e2); return false; }
       L.epoch = epoch; L.rev = rev; L.wid = wid; L.persisted = true; L.lastError = null;
+      /* o estado foi gravado; se ele não couber mais num arquivo de progresso importável, avisa (não descarta nada) */
+      try { L.excedeLimite = utf8Bytes(exportText(S, now)) > MAX_IMPORT_BYTES; } catch (e) { L.excedeLimite = false; }
       if (L.reason === 'blocked' || L.reason === 'quota' || L.reason === 'changed-elsewhere') L.reason = null;
       L.mirrorFailed = !!(mirror && !L.mirrorOk);
       if (v1text !== null) { try { put(KEY_V1, v1text); } catch (e3) { L.mirrorFailed = true; } }
@@ -494,9 +621,10 @@
         if (env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return status(); }
         if (epochOf(env) !== L.epoch) { absorb(S, env); return status(true); }
         rev = num(env.rev, 0);
-        if (rev !== L.rev || widOf(env) !== L.wid) { mergeInto(S, sanitize(env.data, blank, aliases, sopts).data, o.authoritative); changed = true; }
+        if (rev !== L.rev || widOf(env) !== L.wid) { mergeInto(S, san(env.data, env.schema < SCHEMA).data, o.authoritative); changed = true; }
       }
-      commit(S, L.epoch, rev + 1, false);
+      if (!copiaAntesDeMigrar(cur)) { setStatus('ro', 'migracao-sem-copia'); return status(changed); }
+      if (commit(S, L.epoch, rev + 1, false) && L.podarDepois) { L.podarDepois = false; pruneBackups(MAX_BACKUPS); }
       return status(changed);
     }
 
@@ -511,14 +639,19 @@
         if (cur.env.schema > SCHEMA) { setStatus('ro', 'future-schema'); return failed(message()); }
         if (absorbGeneration(cur.env, S)) return failed('O progresso mudou em outra aba. Revise os dados antes de confirmar novamente.');
         rev = num(cur.env.rev, 0);
-        if (rev !== L.rev || widOf(cur.env) !== L.wid) mergeInto(before, sanitize(cur.env.data, blank, aliases, sopts).data);
+        if (rev !== L.rev || widOf(cur.env) !== L.wid) mergeInto(before, san(cur.env.data, cur.env.schema < SCHEMA).data);
       }
       if (expectedEpoch != null && expectedEpoch !== epoch) return failed('O progresso mudou em outra aba. Revise os dados antes de confirmar novamente.');
       if (cur.bad && !backup(cur.raw, 'v2-ilegivel-durante-uso', true)) return failed('Não consegui guardar o original ilegível. O progresso anterior foi mantido.');
+      if (!copiaAntesDeMigrar(cur)) return failed('Não consegui guardar uma cópia do progresso no formato anterior. O progresso anterior foi mantido.');
       var key = backup(JSON.stringify(envelope(before, epoch, rev)), mode === 'reset' ? 'antes-de-apagar' : 'antes-de-importar', true);
       if (!key) return failed('Não consegui guardar uma cópia do progresso atual. O progresso anterior foi mantido.');
 
       var next = mode === 'merge' ? mergeInto(clone(before), data) : data;
+      /* contrato: o resultado precisa caber num arquivo de progresso importável (1 MiB em UTF-8) */
+      if (utf8Bytes(exportText(next, now)) > MAX_IMPORT_BYTES) {
+        return failed('O resultado ficaria maior que o limite de 1 MB do arquivo de progresso, e não poderia ser restaurado depois. Nada foi alterado.');
+      }
       var nextEpoch = mode === 'merge' ? epoch : 'rdr-' + rand();
       if (!commit(next, nextEpoch, mode === 'merge' ? rev + 1 : 1, true)) {
         return failed('Não consegui gravar a alteração. O progresso anterior foi mantido.');
@@ -537,20 +670,24 @@
     }
 
     function status(changed) {
-      return { mode: L.mode, persisted: L.persisted && L.mode === 'rw', reason: L.reason, rev: L.rev, epoch: L.epoch, mirrorFailed: !!L.mirrorFailed, backupKey: L.backupKey, detail: L.lastError, changedByOthers: !!changed, message: message() };
+      return { mode: L.mode, persisted: L.persisted && L.mode === 'rw', reason: L.reason, rev: L.rev, epoch: L.epoch, mirrorFailed: !!L.mirrorFailed, backupKey: L.backupKey, detail: L.lastError, excedeLimite: !!L.excedeLimite, changedByOthers: !!changed, message: message() };
     }
     function message() {
       if (L.mode === 'memory') return 'Este navegador bloqueou o armazenamento. O progresso vale só enquanto a página estiver aberta. Baixe uma cópia do progresso antes de fechar.';
       if (L.mode === 'ro') {
         if (L.reason === 'future-schema') return 'Seu progresso foi salvo por uma versão mais nova do site. Para não danificá-lo, esta página abriu em modo somente leitura. Atualize a página (Ctrl+F5).';
         if (L.reason === 'storage-cleared') return 'O armazenamento foi limpo em outra aba. Recarregue a página antes de salvar novamente.';
+        if (L.reason === 'migracao-sem-copia') return 'Seu progresso está no formato de uma versão anterior. Antes de convertê-lo, preciso guardar uma cópia do original, e não consegui (o armazenamento pode estar cheio). Para não arriscar nada, esta página não vai gravar. Baixe uma cópia do progresso, libere espaço e recarregue.';
         return 'Encontrei dados de progresso inválidos ou ilegíveis e não consegui guardar uma cópia de segurança. Para não perder nada, não vou gravar por cima. Libere espaço no navegador e recarregue, ou baixe o que está na tela.';
       }
       if (!L.persisted && L.reason === 'quota') return 'O armazenamento do navegador está cheio. O progresso novo ainda não foi salvo. Libere espaço ou baixe uma cópia do progresso.';
       if (!L.persisted) return 'Não consegui salvar agora. Vou tentar de novo na próxima ação. Baixe uma cópia do progresso se isso continuar.';
       var mirrorWarning = L.mirrorFailed ? ' A cópia para versões antigas não foi atualizada. Baixe o progresso antes de voltar para uma versão anterior.' : '';
       if (L.reason === 'corrupt-backed-up') return 'Os dados de progresso estavam ilegíveis. Guardei uma cópia do original e recomecei com o que deu para recuperar. A cópia está em Meu progresso.' + mirrorWarning;
+      if (L.reason === 'sanitized' && /limite/.test(L.lastError || '') && !/revisao|tentativa\b|attempts\./.test(L.lastError || ''))
+        return 'O histórico passou do limite guardado neste navegador. Os registros mais antigos foram resumidos, e as evidências que valem para reconhecimentos foram mantidas. Guardei uma cópia do original em Meu progresso.' + mirrorWarning;
       if (L.reason === 'sanitized') return 'Alguns itens do progresso estavam inválidos e foram corrigidos. Guardei uma cópia do original em Meu progresso.' + mirrorWarning;
+      if (L.excedeLimite) return 'Seu progresso está salvo neste navegador, mas ficou maior que o limite de 1 MB do arquivo de progresso: um arquivo baixado agora não poderia ser restaurado. Nada foi apagado.' + mirrorWarning;
       if (L.mirrorFailed) return 'O progresso atual foi salvo.' + mirrorWarning;
       if (L.reason === 'changed-elsewhere') return 'O progresso foi alterado em outra aba. Esta página foi atualizada com ele.';
       return '';
@@ -570,7 +707,7 @@
     function absorbGeneration(env, S) {
       var epoch = epochOf(env);
       if (epoch === L.epoch) return false;
-      replaceContents(S, sanitize(env.data, blank, aliases, sopts).data);
+      replaceContents(S, san(env.data, env.schema < SCHEMA).data);
       L.epoch = epoch; L.rev = num(env.rev, 0); L.wid = widOf(env); L.persisted = true; L.lastError = null; L.reason = 'changed-elsewhere';
       return true;
     }
@@ -580,11 +717,11 @@
       if (absorbGeneration(env, S)) return true;
       var r = num(env.rev, 0);
       if (r < L.rev || (r === L.rev && widOf(env) === L.wid)) return false;
-      mergeInto(S, sanitize(env.data, blank, aliases, sopts).data); L.rev = r; L.wid = widOf(env); return true;
+      mergeInto(S, san(env.data, env.schema < SCHEMA).data); L.rev = r; L.wid = widOf(env); return true;
     }
 
     function listBackups() {
-      return backupKeys().map(function (k) { var v = ''; try { v = get(k) || ''; } catch (e) { /* */ } var m = k.slice(BACKUP_PREFIX.length).split('|'); return { key: k, when: m[0], why: m[1] || '', bytes: v.length }; });
+      return backupKeys().map(function (k) { var v = ''; try { v = get(k) || ''; } catch (e) { /* */ } var m = k.slice(BACKUP_PREFIX.length).split('|'); return { key: k, when: m[0], why: m[1] || '', bytes: utf8Bytes(v) }; });
     }
     function readBackup(key) { try { return key.indexOf(BACKUP_PREFIX) === 0 ? get(key) : null; } catch (e) { return null; } }
     function meta() { try { var m = JSON.parse(get(KEY_META) || '{}'); return isObj(m) ? m : {}; } catch (e) { return {}; } }
@@ -596,5 +733,6 @@
   }
 
   return { create: create, sanitize: sanitize, mergeInto: mergeInto, recordNocAttempt: recordNocAttempt, parseImport: parseImport, exportText: exportText, hash: hash, summary: summary,
-    KEY_V1: KEY_V1, KEY_V2: KEY_V2, BACKUP_PREFIX: BACKUP_PREFIX, SCHEMA: SCHEMA, MAX_IMPORT_BYTES: MAX_IMPORT_BYTES, MAX_BACKUPS: MAX_BACKUPS };
+    utf8Bytes: utf8Bytes, KEY_V1: KEY_V1, KEY_V2: KEY_V2, BACKUP_PREFIX: BACKUP_PREFIX, SCHEMA: SCHEMA, MAX_IMPORT_BYTES: MAX_IMPORT_BYTES, MAX_BACKUPS: MAX_BACKUPS,
+    MAX_NOC_TENTATIVAS: MAX_NOC_TENTATIVAS };
 });

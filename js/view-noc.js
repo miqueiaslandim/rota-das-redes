@@ -572,7 +572,8 @@
         }
         noc[id] = W.Store.recordNocAttempt(old, attemptId, { score: r.total, rubric: r.rubrica, mode: r.modo,
           blind: r.asCegas, restored: r.resolvido, rootCorrected: r.raizCorrigida, understood: r.compreendeu,
-          validated: SESS.validated(r), closedAt: closedAt, outcome: r.status.real, final: M.final || undefined });
+          validated: SESS.validated(r), closedAt: closedAt, outcome: r.status.real, final: M.final || undefined,
+          rc: M.final && W.RDR ? W.RDR.REVISAO_CENARIO : undefined }); /* rc.6: revisão do cenário da tentativa final */
         var xp = SESS.xpFor(r, S.gm.once || {}).filter(function (x) { return ctx.award(x[0], x[1], true, true) !== null; });
         var saved = ctx.save();
         if (!saved || !saved.persisted || generation() !== epoch) {
