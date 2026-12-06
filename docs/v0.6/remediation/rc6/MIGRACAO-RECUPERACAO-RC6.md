@@ -1,4 +1,4 @@
-# RC.6 · Migração, recuperação, compatibilidade e capacidades (M1, M2 e M3)
+# RC.6 · Migração, recuperação, compatibilidade e capacidades (M1, M2, M3 e E5)
 
 Escopo: o armazenamento local da candidata RC.6 (branch local `claude/v0.6-rc6`), em desenvolvimento. Não é procedimento de publicação. As evidências estão em `evidencias/` e na `MATRIZ-RC6.md`.
 
@@ -8,7 +8,7 @@ Escopo: o armazenamento local da candidata RC.6 (branch local `claude/v0.6-rc6`)
 |---|---|---|
 | Versão da aplicação | `0.6.0-rc.5` (sem mudança até o empacotamento, M5) | rastreio do software |
 | Esquema de armazenamento (`schema`) | **4** | formato do envelope; versões que conhecem só até o 3 abrem em somente leitura |
-| Revisão do banco (`rb` na tentativa) | `r1` | conteúdo das 75 questões contra o qual a tentativa é corrigida (congelado em `tests/fixtures/catalogo-r1`) |
+| Revisão do banco (`rb` na tentativa) | `r1` (histórica) e **`r2` (ativa, E5)** | conteúdo das 75 questões contra o qual a tentativa é corrigida. `r1` congelada em `tests/fixtures/catalogo-r1`; `r2` = `r1` + 14 itens da errata (D-03), congelada em `tests/fixtures/catalogo-r2`. Tentativa sem o campo = `r1`. Cada tentativa é corrigida e retomada pela própria revisão; não há migração de tentativas entre revisões |
 | Revisão do cenário (`rc` na tentativa final do RDR-NT) | `r1` | definição dos três incidentes da Central (`js/sim-incidents.js`, inalterado desde `6f79215`) |
 | Versão dos critérios RDR (`v` na tentativa) | `1.2` | regra de aprovação (corte de 80%, tamanho da forma) |
 | Revisão da forma | não é campo próprio | a forma de uma tentativa é a lista `ids` gravada nela, mais o banco da revisão `rb`; a ordem das alternativas é `ordemOpcoes(id, questão, n)` |
@@ -60,6 +60,8 @@ Não são recuperáveis:
 | 0.6.0-rc.5 (`500d250`) | somente leitura | não grava | recusa | recusa |
 | 0.6.0-rc.4, rc.3, rc.2 | somente leitura | não grava | recusa | recusa |
 | beta 0.5.0-rc.2 (`aaac2e0`) | somente leitura | não grava | **grava** (save com `force`; exceção conhecida, recuperável pela cópia) | recusa |
+
+**Revisão `r2` do banco (E5):** as versões da tabela não conhecem o campo `rb`. Os dados continuam só para leitura nelas, mas o que exibem para uma tentativa `r2` não foi exercitado. Na rc.6, a tentativa `r2` é sempre corrigida pela `r2`.
 
 Fontes: `migracao-rc6.test.js` [K] (Node, Store literal de cada versão), `versoes_reais.py` (62 verificações com as versões reais na mesma origem) e `migracao_rc6.py` M3, no Chromium. **Firefox e WebKit: não executados** (indisponíveis neste ambiente). Compatibilidade integral **não** é declarada por causa da exceção da 0.5 (D-01: a RC.6 não será servida na origem da beta 0.5).
 

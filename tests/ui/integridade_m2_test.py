@@ -152,7 +152,11 @@ with sync_playwright() as pw:
         p1.wait_for_timeout(500)
         ok("CON-02 [R] dois inícios concorrentes resultam numa única tentativa aberta", len(abertas(p1)) == 1, abertas(p1))
         ok("CON-02 as duas abas mostram a mesma prova (mesma primeira questão)", p1.inner_text("#dq") == p2.inner_text("#dq"), (p1.inner_text("#dq")[:60], p2.inner_text("#dq")[:60]))
-        ok("D-02 [N] a tentativa informa a revisão do banco", "banco r1" in p1.inner_text("#rdr-run .eyebrow"), p1.inner_text("#rdr-run .eyebrow"))
+        # E5: tentativa nova é da revisão ativa (r2); o cabeçalho mostra a revisão gravada na própria tentativa
+        e1 = p1.evaluate("k => JSON.parse(localStorage.getItem(k) || 'null')", KEY) or {}
+        rb_aberta = [t.get("rb") for t in (((e1.get("data") or {}).get("desafios") or {}).get("rdr-nf") or {}).get("tentativas", {}).values() if "fim" not in t][:1]
+        rb_aberta = rb_aberta[0] if rb_aberta else None
+        ok("D-02 [N] a tentativa informa a revisão do banco (a gravada nela, que é a ativa)", rb_aberta is not None and rb_aberta == p1.evaluate("RDR.REVISAO_ATIVA") and ("banco " + rb_aberta) in p1.inner_text("#rdr-run .eyebrow"), (rb_aberta, p1.inner_text("#rdr-run .eyebrow")))
         c.close()
 
     rodar('CON-02', cenario_1)

@@ -19,7 +19,9 @@ M1 e M2 foram implementados com commits locais em `claude/v0.6-rc6`. Situação 
 - O **M3 foi autorizado e executado**:
   - E4: NT-01 com AD-C, NT-02 e NT-03, implementados em `4647eeb`;
   - E5: matriz completa da errata em `ERRATA-R2-MATRIZ.md`, **sem integração**, porque D-03 está pendente.
-- M4 e M5 continuam **não autorizados**.
+- **E5 concluída localmente** (D-03 decidido; `r2` integrada em `5bcd8f7`; ver `ERRATA-R2-MATRIZ.md`).
+- **M4 autorizado** (POL-01, PCAP-V6, CQL-01, POL-04), a executar depois do checkpoint da E5; CQL-02 e POL-03 continuam adiados (D-07).
+- M5 continua **não autorizado**.
 
 **Decisões surgidas na execução (resolvidas em 06/12/2026):**
 - **D-16.** Aprovada a correção. Sob quota, nada é apagado; a rotação só ocorre depois da operação concluída. Implementado em `4a10773`.
@@ -708,7 +710,7 @@ Estão nas fichas da seção 6.2. Um item só passa quando **todos** os seus cri
 |---|---|---|---|
 | D-01 | Contrato da beta 0.5 (INT-01): aceitar com mitigação, isolar em chave nova ou retirar da origem | liberação da 2ª beta; não bloqueia E1 | (a) + (c): menor intervenção, com risco declarado; (b) só se o risco não for aceito |
 | D-02 | Política dos resultados históricos com a errata: manter a correção `r1` (sem recorreção) e como rotular | E5 | Manter `r1`, sem recorreção automática; rótulo discreto "corrigida pela revisão 1 do banco" e nota de errata |
-| D-03 | Aprovação item a item da errata (texto proposto) | integração na `r2` | `ERRATA-R2-MATRIZ.md` (textos propostos, referências conferidas, opções dos itens pedagógicos) |
+| D-03 · **decidido (06/12/2026) e integrado na E5** | Aprovação item a item da errata (texto proposto) | integração na `r2` | 14 aprovados: 6 conforme a matriz, 4 com ajustes, 3 na opção B (dnf15, dnp24, dan07) e dan15 reclassificado como inequívoco. Ver `ERRATA-R2-MATRIZ.md` |
 | D-04 · **decidido (4.1) e implementado no M3** | Mecanismo de recuperação de rascunhos: bloco no arquivo atual ou artefato complementar | E4 | Bloco opcional `central` no arquivo existente (`4647eeb`) |
 | D-05 | Incluir PCAP-V6 antes da 2ª beta | E6 | Incluir (o investigador recomenda; correção localizada) |
 | D-06 | Adotar a prevenção CQL-01 na RC.6 e definir os shells suportados | E6 | Adotar, com shells POSIX testados e PowerShell/cmd declarados como não garantidos |

@@ -146,7 +146,7 @@
   function itensDe(cfg) { var m = {}; (cfg ? cfg.banco : []).forEach(function (q) { m[q.id] = q; }); return m; }
   var own = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
   /* Banco de uma revisão. ctx.REVISOES = { r1: { 'rdr-nf': cfg, ... }, ... } permite montar revisões (testes usam revisões
-     fictícias); sem ele, a única disponível é a r1, servida pelo banco carregado. Sem revisão (undefined) = r1 (formato
+     fictícias); sem ele, a r1 é o banco carregado e a r2 é derivada dele (js/data-desafios-r2.js). Sem revisão (undefined) = r1 (formato
      anterior à rc.6); null = indeterminada (sem banco). A revisão ativa (para tentativas novas) é a r2. */
   function revisaoAtiva(ctx) { return (ctx && ctx.REVISAO_ATIVA) || REVISAO_ATIVA; }
   function bancoRevisao(rec, ctx, rb) {

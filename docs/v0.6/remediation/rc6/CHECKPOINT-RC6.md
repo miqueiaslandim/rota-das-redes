@@ -408,8 +408,9 @@ Sem chave canônica nova, sem mudança de esquema (continua 4), sem dependência
 ### E5 · Errata
 
 `ERRATA-R2-MATRIZ.md`: matriz completa dos 14 itens, com 10 candidatos inequívocos e 4 pedagógicos (com opções); referências conferidas na fonte primária, salvo indicação.
-- **Nada integrado:** D-03 está pendente, e o banco `r1` continua byte a byte igual (`5f035b98…`).
+- **Nada integrado no M3:** D-03 estava pendente, e o banco `r1` continuava byte a byte igual (`5f035b98…`).
 - Divergência registrada: o `dan15` tem uma proposta técnica que não muda o gabarito; a reclassificação fica com o mantenedor.
+- **Atualização:** D-03 foi decidido e a errata foi integrada na revisão `r2`. Ver a seção "E5 · Integração da r2" abaixo.
 
 ### Testes (antes e depois)
 
@@ -471,3 +472,90 @@ Sem chave canônica nova, sem mudança de esquema (continua 4), sem dependência
 2. `store.js`: `exportarComCentral` e `parseImport`.
 3. Reproduzir `central_final_test.py` em `aaa4ea1` e em `d03c339`.
 4. Conferir os textos da errata contra as referências.
+
+## E5 · Integração da r2 (D-03)
+
+Autorização de 06/12/2026: concluir a E5 conforme D-03 e, depois do checkpoint da E5, executar o M4.
+- Baseline: `3c58ae51bd04a4f4eb0416d891e9eea8f2f782c1`.
+- Código da E5: `5bcd8f7113b2c18645776e86e8443688750dec41`.
+- Os testes e a documentação da E5 entram no commit seguinte (ver `CHECKPOINT-E5.txt`).
+
+### O que mudou
+
+| Componente | Mudança |
+|---|---|
+| `js/data-desafios-r2.js` (novo) | Só as 14 correções; `derivar(r1)` copia a `r1` e troca `q`, `code`, `why` e alternativas só nesses itens. `id`, `comp`, `dif` e `ref` nunca mudam |
+| `js/rdr.js` | Catálogo de revisões com hash (`REVISOES_BANCO`); revisão ativa `r2` para tentativas novas; `bancoRevisao` serve a `r2` derivada |
+| `js/app.js` | Rótulo "corrigida pela revisão N do banco" nas tentativas encerradas; aviso na tentativa aberta de revisão anterior (D-02) |
+| `index.html` | Carrega `js/data-desafios-r2.js` depois do banco `r1` |
+| `tools/congelar-catalogo-r2.js` e `tests/fixtures/catalogo-r2` | Congelamento e verificação do catálogo `r2` (`6dc16a44…`) |
+
+Sem mudança de esquema (continua 4), sem dependência, sem tela nova. Critérios v1.2, cortes, XP, número de questões, embaralhamento e rubricas inalterados. O banco `r1` (`js/data-desafios.js`) não foi tocado.
+
+### Testes (antes e depois)
+
+| Teste | Baseline `3c58ae5` | Candidata |
+|---|---|---|
+| `errata-r2.test.js` (novo) | módulo `r2` inexistente: as [N] falham | 16/16 |
+| `errata_r2_test.py` (novo) | 8 verificações, 6 falhas, todas [N]; as 2 [K] passam | 8/8 |
+| `integridade_m2_test.py` (asserção D-02 ajustada, ver abaixo) | só a D-02 nova falha (3 de 4 execuções); ver a observação do CON-02 | 25/25 |
+
+**Testes ajustados por mudança legítima de contrato** (tentativas novas passaram a ser `r2`):
+- `desafio_test.py` e `versoes_reais.py` procuravam a questão exibida sempre no banco `r1`; com a `r2`, o texto de um item corrigido não era achado (`TypeError` em `None`). Agora procuram no banco da revisão gravada na tentativa aberta (`r1` sem o campo).
+- `desafio_test.py` também passou a conferir que o resultado não mostra o gabarito da `r1` **nem da `r2`**, e a largura de 320 px **também com tentativas `r2`** (3 verificações novas).
+- `integridade_m2_test.py`: a D-02 esperava "banco r1" numa tentativa nova. Agora exige que o cabeçalho mostre a revisão gravada na tentativa e que ela seja a ativa (`RDR.REVISAO_ATIVA`). Na baseline a asserção nova falha, como deve.
+- A cobertura aumentou; nenhuma verificação foi removida.
+
+### Regressão (Chrome for Testing 158 · Node 22.23.5)
+
+| Validação | Resultado |
+|---|---|
+| Suíte Node | 38/38 (inclui `errata-r2.test.js`) em `5bcd8f7` |
+| Suíte de interface | Rodada ampla em `5bcd8f7`: 23/26. As 3 falhas: `desafio_test.py` e `integridade_m2_test.py` por suposição dos testes (corrigida acima) e `progress_storage_test.py`, a intermitência preexistente (linha 31, predicado sobre `null`; isolado, 2 de 3 falharam). Depois do ajuste: `desafio_test.py` 50 PASS e o mesmo travamento preexistente (o mesmo comando da linha 150 no M3, agora linha 158); `integridade_m2_test.py` 25/25 |
+| Versões reais (rc.6 com rc.5, rc.4, rc.3, rc.2 e b05) | 62/62, depois do ajuste do auxiliar (a rodada ampla falhou no auxiliar, pela mesma suposição) |
+| Migração no navegador | 16/16 |
+| Rollback da Central com a rc.5 real | 10/10 |
+| `central_final_test.py` | 34/34 |
+
+**Falha intermitente no cenário CON-02 de propagação atrasada (preexistente à E5; CON-02 não reaberto):**
+- **Sintoma:** o cenário terminou com uma única tentativa gravada, mas a segunda aba mostrava a mesma questão com **outra ordem de alternativas**. A resposta dada nela não chegou à tentativa gravada em 30 s (espera esgotada). É o sintoma que o CON-02 previne.
+- **Frequência:** 2 em 16 execuções do arquivo completo, sendo 1 de 4 na baseline `3c58ae5` (que já tem a correção do CON-02) e 1 de 12 na candidata. Isolado, o cenário passou 40 de 40: 30 com a aba 1 obtendo a trava primeiro e 10 com a aba 2 primeiro. A hipótese "a aba com propagação atrasada obtém a trava antes" foi refutada.
+- **Causa: não determinada.** O que acontece com a resposta da segunda aba (perda, gravação em outra tentativa ou recusa) não foi observado, porque a divergência não reproduziu com instrumentação.
+- A E5 não toca a convergência (`mergeDesafio`) e a falha existe na baseline: **não é regressão da E5**.
+- **Classificação:** falha preexistente, intermitente, com reprodução concreta no teste automatizado; risco de perda de uma resposta numa corrida entre abas, em ambiente com propagação simulada. A frequência em uso real é desconhecida.
+- **Decisão do mantenedor:** reabrir o CON-02 agora (há defeito concreto, mas a correção de concorrência está fora do escopo E5/M4) ou levar à revisão independente do M5. Não corrigi.
+- **Evidências:** `integridade-m2-na-baseline.log`, `m2-cand-estresse-4.log` e o roteiro de caracterização `carac_con02.py`, com os logs.
+
+### Quality Gate · E5 (R3 · autorrevisão)
+
+**Gatilhos R3:** dados do estudante (tentativas e notas históricas), formato de dados (revisão do banco) e conteúdo de avaliação.
+
+| # | Área | Critérios: resultado | Verificação |
+|---|---|---|---|
+| 3 | Arquitetura | `r2` derivada da `r1` por um módulo de correções; nenhum esquema novo; revisão por tentativa (já existente desde o M2): passou | Validado (inspeção) |
+| 4 | Rastreabilidade | E5-1 a E5-8 em `MATRIZ-RC6.md`; decisões D-03 por item em `ERRATA-R2-MATRIZ.md`: passou | Validado (inspeção) |
+| 5 | Revisão de código | Diff desde `3c58ae5` revisado. Achados meus, corrigidos antes do commit: pista de comprimento em 3 corretas (encurtadas); comentário do `rdr.js` ainda dizendo que só a `r1` existe (corrigido no commit dos testes). Defeitos nos meus ajustes de teste (iteração repetida no mesmo endereço; prova aberta na memória), corrigidos e reverificados: passou | Validado |
+| 6 | Validação funcional | Tentativa histórica, aberta `r1`, nova `r2`, correção por revisão, rótulo e aviso pela interface: passou | Validado (Chromium) |
+| 7 | Unitários e integração | 38/38; `errata-r2` 16/16: passou | Validado |
+| 8 | Regressão | Interface com a falha preexistente idêntica e a intermitência AMB-2; versões reais 62/62; migração 16/16; rollback 10/10: passou | Validado (Chromium) |
+| 9 | Adversariais | Tentativa `r2` corrigida contra a `r1` (recusada); revisão desconhecida (null); importação, combinação, retenção e saneamento com as duas revisões: passou | Validado |
+| 12 | Integridade | Notas e aprovações `r1` preservadas antes e depois de recarregar, exportar, importar e combinar; nenhuma recorreção: passou | Validado |
+| 13 | Concorrência | Sem mudança na convergência. Falha intermitente preexistente no cenário CON-02 (2 de 16 no arquivo completo, baseline e candidata): **falhou** (preexistente) | Testado (falhou, preexistente) |
+| 14 | Dependências | Nenhuma: passou | Validado |
+| 16 | Acessibilidade | Rótulo e aviso em texto, nos componentes existentes; axe na suíte: passou | Validado (automático) |
+| 17 | Compatibilidade | rc.5 a b05 reais: passou. **Firefox e WebKit: bloqueados** | **Bloqueado** em parte |
+| 19 | Documentação | Matriz da errata, matriz RC.6, plano, migração e este checkpoint: passou | Validado (inspeção) |
+| 20 | Migração e rollback | Tentativas `r2` lidas pela rc.6 depois de exportar e importar; versões antigas (sem `r2`) testadas pelo teste de versões reais: passou | Validado (Chromium) |
+| 21 | Checkpoints | Bundle cumulativo desde `4fd1ccd` (ver `CHECKPOINT-E5.txt`) | ver arquivo |
+
+**Parecer E5: INCONCLUSIVO** (regra 2):
+- compatibilidade em Firefox e WebKit bloqueada;
+- revisão humana dos textos pendente (RR-08).
+
+Falha confirmada aberta: a intermitência do CON-02, **preexistente** e de severidade proposta **média** (rara, em corrida entre abas, sem perda demonstrada). Nenhuma falha introduzida pela E5. Os critérios de avanço para o M4 foram atendidos: nenhuma regressão bloqueante, integridade histórica preservada e checkpoint reconstruível. Isto é avanço interno, **não** homologação.
+
+**Riscos residuais:**
+- Versões anteriores à rc.6 abrem os dados do esquema 4 só para leitura, não gravam e recusam importar o backup (tabela 4 de `MIGRACAO-RECUPERACAO-RC6.md`). O que elas **exibem** para uma tentativa `r2` não foi exercitado: elas não conhecem o campo `rb`.
+- Falha intermitente do CON-02 (acima), aberta e preexistente.
+- Redação didática dos 14 itens sem revisão humana (RR-08).
+

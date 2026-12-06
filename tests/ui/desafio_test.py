@@ -32,9 +32,17 @@ def data(pg):
 def tentativas(pg, rec="rdr-nf"):
     return ((data(pg).get("desafios") or {}).get(rec) or {}).get("tentativas") or {}
 
+# E5: a questão é procurada no banco da revisão da tentativa aberta (r1 nas antigas, r2 nas novas); versões sem revisão usam r1.
+BANCO_DA_TENTATIVA = """p => { const D = window.RDR_DESAFIOS; let B = D['rdr-nf'].banco;
+  const e = JSON.parse(localStorage.getItem('rota-das-redes:v2') || 'null'); const ts = (((e || {}).data || {}).desafios || {})['rdr-nf'];
+  const ab = ts ? Object.values(ts.tentativas || {}).filter(t => t.fim === undefined) : [];
+  const rb = ab.length === 1 ? ab[0].rb : undefined;
+  if (rb !== undefined && rb !== 'r1') { const b = window.RDR && RDR.bancoRevisao ? RDR.bancoRevisao('rdr-nf', null, rb) : null; if (!b) return null; B = b.banco; }
+  return B.find(x => x.q === p) || null; }"""
+
 def responder(pg, certo):
     prompt = pg.inner_text("#dq")
-    q = pg.evaluate("p => window.RDR_DESAFIOS['rdr-nf'].banco.find(x => x.q === p)", prompt)
+    q = pg.evaluate(BANCO_DA_TENTATIVA, prompt)
     alvo = q["opts"][0] if certo else q["opts"][1]
     btn = pg.locator("#rdr-run .opt").filter(has_text=alvo).first
     btn.click()
@@ -87,7 +95,7 @@ with sync_playwright() as p:
     res = pg.inner_text("#rdr-desafio")
     ok("aprovado: 19 de 20 (95%) e reconhecimento obtido", "19 de 20 (95%)" in res and "Reconhecimento obtido" in res, res[:300])
     ok("feedback por competência com o que revisar e link para a trilha", "Pontos fortes" in res and pg.locator("#rdr-resultado a[href^='#trilha']").count() >= 1)
-    banco_certas = pg.evaluate("window.RDR_DESAFIOS['rdr-nf'].banco.map(q => q.opts[0])")
+    banco_certas = pg.evaluate("window.RDR_DESAFIOS['rdr-nf'].banco.map(q => q.opts[0]).concat(window.RDR && RDR.bancoRevisao && RDR.bancoRevisao('rdr-nf', null, 'r2') ? RDR.bancoRevisao('rdr-nf', null, 'r2').banco.map(q => q.opts[0]) : [])")  # E5: gabaritos da r1 e da r2
     ok("o resultado não mostra o gabarito das questões", not any(c in res for c in banco_certas if len(c) > 12))
     ok("selo liberado depois da aprovação", pg.locator("#rdr-nome").count() == 1)
     ok("o desafio não deu XP", data(pg)["gm"]["xp"] == xp0, (data(pg)["gm"]["xp"], xp0))
@@ -127,16 +135,16 @@ with sync_playwright() as p:
 
     # ---------- todas as questões dos três bancos cabem em 320 px (sem rolagem lateral da página) ----------
     c = b.new_context(viewport={"width": 320, "height": 800}); q = c.new_page()
-    for rec in ["rdr-nf", "rdr-np", "rdr-an"]:
-        q.goto(_rr.URL + "#conquistas/" + rec); q.wait_for_selector("#rdr-desafio")
-        q.evaluate("""(rec) => { const ids = window.RDR_DESAFIOS[rec].banco.map(x => x.id); const S = { labs: {}, tickets: {}, qh: {}, trlv: {}, pcapN: 0, noc: {}, trainer: { answered: 0, correct: 0, streak: 0, best: 0 }, quiz: { best: {} }, placement: null, gm: { xp: 0, badges: {}, once: {} },
-          desafios: { [rec]: { tentativas: { 'tentativa-larg-1': { v: '1.2', ids, resp: ids.map(() => -1), ini: 1 } } } } }; localStorage.clear(); localStorage.setItem('rota-das-redes:v1', JSON.stringify(S)); }""", rec)
+    for rec, rb in [(r, v) for r in ["rdr-nf", "rdr-np", "rdr-an"] for v in [None, "r2"]]:  # E5: também os textos da r2
+        q.goto(_rr.URL + "#conquistas/" + rec); q.reload(); q.wait_for_selector("#rdr-desafio")  # recarregar: a prova aberta na memória da iteração anterior não volta
+        q.evaluate("""([rec, rb]) => { const ids = window.RDR_DESAFIOS[rec].banco.map(x => x.id); const S = { labs: {}, tickets: {}, qh: {}, trlv: {}, pcapN: 0, noc: {}, trainer: { answered: 0, correct: 0, streak: 0, best: 0 }, quiz: { best: {} }, placement: null, gm: { xp: 0, badges: {}, once: {} },
+          desafios: { [rec]: { tentativas: { 'tentativa-larg-1': Object.assign({ v: '1.2', ids, resp: ids.map(() => -1), ini: 1 }, rb ? { rb } : {}) } } } }; localStorage.clear(); localStorage.setItem('rota-das-redes:v1', JSON.stringify(S)); }""", [rec, rb])
         q.reload(); q.wait_for_selector("#rdr-desafio"); q.get_by_role("button", name="Continuar a tentativa").click(); q.wait_for_selector("#rdr-run")
         largas = []
         for i in range(q.evaluate("r => window.RDR_DESAFIOS[r].perguntas", rec)):
             if q.evaluate("document.documentElement.scrollWidth > window.innerWidth"): largas.append(q.inner_text("#dq")[:40])
             if q.locator("#dq-next").count(): q.click("#dq-next")
-        ok(rec + ": todas as questões cabem em 320 px", not largas, largas)
+        ok(rec + " (" + (rb or "r1") + "): todas as questões cabem em 320 px", not largas, largas)
     c.close()
 
     # ---------- reset em outra aba e falha de gravação ----------

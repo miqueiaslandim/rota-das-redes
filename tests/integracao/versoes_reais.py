@@ -41,8 +41,16 @@ def estado(pg):
     t = pg.locator("#rdr-desafio .tagc").first.inner_text().strip()
     return ROTULOS.get(t, t), pg.inner_text("#rdr-desafio")
 
+# E5: a questão é procurada no banco da revisão da tentativa aberta (r1 nas antigas, r2 nas novas); versões sem revisão usam r1.
+BANCO_DA_TENTATIVA = """p => { const D = window.RDR_DESAFIOS; let B = D['rdr-nf'].banco;
+  const e = JSON.parse(localStorage.getItem('rota-das-redes:v2') || 'null'); const ts = (((e || {}).data || {}).desafios || {})['rdr-nf'];
+  const ab = ts ? Object.values(ts.tentativas || {}).filter(t => t.fim === undefined) : [];
+  const rb = ab.length === 1 ? ab[0].rb : undefined;
+  if (rb !== undefined && rb !== 'r1') { const b = window.RDR && RDR.bancoRevisao ? RDR.bancoRevisao('rdr-nf', null, rb) : null; if (!b) return null; B = b.banco; }
+  return B.find(x => x.q === p) || null; }"""
+
 def opcao(pg, certo=True, idx=None):
-    q = pg.evaluate("p => window.RDR_DESAFIOS['rdr-nf'].banco.find(x => x.q === p)", pg.inner_text("#dq"))
+    q = pg.evaluate(BANCO_DA_TENTATIVA, pg.inner_text("#dq"))
     alvo = q["opts"][0 if certo else (idx or 1)]
     pg.locator("#rdr-run .opt").filter(has_text=alvo).first.click()
     pg.wait_for_function("t => { const s = document.querySelector('#rdr-run .opt.sel'); return s && s.textContent.includes(t); }", arg=alvo)
