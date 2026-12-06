@@ -21,8 +21,14 @@
      questões contra o qual uma tentativa é corrigida; a revisão do cenário é a definição dos incidentes da Central em que
      uma tentativa final foi feita. São coisas diferentes: um banco corrigido não muda o corte de 80%.
      r1 = banco v1.2 introduzido em 13436c4 (js/data-desafios.js, congelado em tests/fixtures/catalogo-r1) e os três incidentes
-     da Central desde 6f79215. Toda tentativa já gravada foi feita contra a r1 (docs/v0.6/remediation/rc6, EV-03 e EV-05). */
-  var REVISAO_BANCO = 'r1', REVISAO_CENARIO = 'r1';
+     da Central desde 6f79215. Toda tentativa já gravada foi feita contra a r1 (docs/v0.6/remediation/rc6, EV-03 e EV-05).
+     r2 = r1 com os 14 itens da errata PED-01 aprovados em D-03 (js/data-desafios-r2.js; catálogo em tests/fixtures/catalogo-r2).
+     REVISAO_BANCO é a revisão das tentativas sem o campo rb (formato anterior à rc.6): sempre r1. REVISAO_ATIVA é a das
+     tentativas novas. Uma tentativa é sempre corrigida e retomada pela revisão em que foi iniciada (D-02). */
+  var REVISAO_BANCO = 'r1', REVISAO_ATIVA = 'r2', REVISAO_CENARIO = 'r1';
+  var REVISOES_BANCO = {
+    r1: { vigencia: '2026-12-05', origem: '13436c4', sha256Catalogo: 'f10673fd6c900bb559b7e2b435d0aa36c95a4a4a5d9858d8f18a8995ebf33ec4' },
+    r2: { vigencia: '2026-12-06', origem: 'r1 + errata PED-01 (D-03)', sha256Catalogo: '6dc16a448e683b167e12747aaf128d18443cb9b7725fc10de02f5d0c0c7cf59c' } };
   var INCIDENTES_R1 = ['inc-ospf-filial', 'inc-vlan-andar2', 'inc-bgp-parceiro'];
   var HISTORICO = [
     { versao: '1.1', vigencia: '2026-12-03', resumo: 'Critérios acumulativos de prática; na Central, evidência de uma única tentativa.' },
@@ -123,21 +129,33 @@
      Tentativas guardadas em S.desafios[rec].tentativas (questões) ou como tentativa da Central marcada final:'rdr-nt'.
      A nota e a aprovação são sempre recalculadas aqui, a partir das questões e respostas guardadas; nenhuma flag
      de aprovação é aceita. Uma tentativa só conta inteira e encerrada; acertos de tentativas diferentes não se somam. */
-  function bancoDe(rec, ctx) {
-    var D = (ctx && ctx.DESAFIOS) || (typeof RDR_DESAFIOS !== 'undefined' ? RDR_DESAFIOS : null); // eslint-disable-line no-undef
-    return (D && D[rec.id]) || null;
+  function desafiosDe(ctx) { return (ctx && ctx.DESAFIOS) || (typeof RDR_DESAFIOS !== 'undefined' ? RDR_DESAFIOS : null); } // eslint-disable-line no-undef
+  function bancoDe(rec, ctx) { var D = desafiosDe(ctx); return (D && D[rec.id]) || null; }
+  /* r2: derivada da r1 carregada pelas correções de js/data-desafios-r2.js (no Node, carregado sob demanda) */
+  function fonteR2() {
+    if (typeof RDR_REVISAO_R2 !== 'undefined') return RDR_REVISAO_R2; // eslint-disable-line no-undef
+    if (typeof module === 'object' && module.exports && typeof require === 'function') { try { return require('./data-desafios-r2.js'); } catch (e) { return null; } }
+    return null;
+  }
+  var cacheR2 = { de: null, banco: null };
+  function bancosR2(ctx) {
+    var D = desafiosDe(ctx), f = fonteR2(); if (!D || !f) return null;
+    if (cacheR2.de !== D) cacheR2 = { de: D, banco: f.derivar(D) };
+    return cacheR2.banco;
   }
   function itensDe(cfg) { var m = {}; (cfg ? cfg.banco : []).forEach(function (q) { m[q.id] = q; }); return m; }
   var own = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
   /* Banco de uma revisão. ctx.REVISOES = { r1: { 'rdr-nf': cfg, ... }, ... } permite montar revisões (testes usam revisões
      fictícias); sem ele, a única disponível é a r1, servida pelo banco carregado. Sem revisão (undefined) = r1 (formato
-     anterior à rc.6); null = indeterminada (sem banco). A revisão ativa (para tentativas novas) continua r1. */
-  function revisaoAtiva(ctx) { return (ctx && ctx.REVISAO_ATIVA) || REVISAO_BANCO; }
+     anterior à rc.6); null = indeterminada (sem banco). A revisão ativa (para tentativas novas) é a r2. */
+  function revisaoAtiva(ctx) { return (ctx && ctx.REVISAO_ATIVA) || REVISAO_ATIVA; }
   function bancoRevisao(rec, ctx, rb) {
     if (typeof rec === 'string') rec = get(rec);
     var rev = rb === undefined ? REVISAO_BANCO : rb; if (!rec || rev === null) return null;
     if (ctx && ctx.REVISOES) { var b = own(ctx.REVISOES, rev) ? ctx.REVISOES[rev] : null; return own(b, rec.id) ? b[rec.id] : null; }
-    return rev === REVISAO_BANCO ? bancoDe(rec, ctx) : null;
+    if (rev === REVISAO_BANCO) return bancoDe(rec, ctx);
+    if (rev === 'r2') { var b2 = bancosR2(ctx); return own(b2, rec.id) ? b2[rec.id] : null; }
+    return null;
   }
   /* corrige uma tentativa encerrada; null quando incompleta, de outra versão ou inconsistente com o banco */
   function corrigir(rec, t, cfg, revCfg) {
@@ -357,6 +375,6 @@
 
   return { CATALOGO: CATALOGO, VERSAO_CRITERIOS: VERSAO_CRITERIOS, VIGENCIA: VIGENCIA, HISTORICO: HISTORICO, AVISO: AVISO, get: get, avaliar: avaliar, medir: medir,
     desafio: desafio, corrigir: corrigir, novaTentativa: novaTentativa, ordemOpcoes: ordemOpcoes, aprovadaCentral: aprovadaCentral,
-    opcoesStore: opcoesStore, bancoRevisao: bancoRevisao, corrigirTentativa: corrigirTentativa, revisaoAtiva: revisaoAtiva, REVISAO_BANCO: REVISAO_BANCO, REVISAO_CENARIO: REVISAO_CENARIO, INCIDENTES_R1: INCIDENTES_R1,
+    opcoesStore: opcoesStore, bancoRevisao: bancoRevisao, corrigirTentativa: corrigirTentativa, revisaoAtiva: revisaoAtiva, REVISAO_BANCO: REVISAO_BANCO, REVISAO_ATIVA: REVISAO_ATIVA, REVISOES_BANCO: REVISOES_BANCO, REVISAO_CENARIO: REVISAO_CENARIO, INCIDENTES_R1: INCIDENTES_R1,
     textoCompartilhar: textoCompartilhar, nomeArquivo: nomeArquivo, limparNome: limparNome, desenharSelo: desenharSelo, pdfCom: pdfCom, pdfTexto: pdfTexto };
 });

@@ -1692,10 +1692,13 @@
     if (ui.focoResultado) { ui.focoResultado = false; setTimeout(function () { var el = document.getElementById('rdr-resultado'); if (el) el.focus(); }, 0); }
     if (d.tentativas.length) sec.append(h('p', { class: 'lbl' }, 'Tentativas encerradas'), h('ul', { class: 'rdr-hist' }, d.tentativas.map(function (x) {
       return h('li', null, new Date(x.t.fim).toLocaleString('pt-BR') + ' · ' + x.r.acertos + ' de ' + x.r.total + ' (' + x.r.nota + '%) · ' + (x.r.aprovado ? 'aprovada' : 'não aprovada') +
+        ' · corrigida pela revisão ' + revNum(x.t.rb) + ' do banco' +
         (x.r.conflito ? ' · em conflito: ' + x.r.conflito + ' cópias diferentes desta tentativa foram encontradas (abas ou arquivos); ela só conta como aprovada se todas aprovam' : ''));
     })));
     return sec;
   }
+  /* D-02: rótulo discreto da revisão do banco (tentativas sem o campo são da r1) */
+  function revNum(rb) { return String(rb || RDR.REVISAO_BANCO).replace(/^r/, ''); }
   function desafioResultado(rec, x, cfg) {
     var r = x.r, fortes = [], revisar = [];
     Object.keys(r.porCompetencia).forEach(function (k) { var c = r.porCompetencia[k]; (c.acertos * 100 >= 80 * c.total ? fortes : revisar).push(c); });
@@ -1714,6 +1717,7 @@
     var wrap = h('div', { class: 'stack', id: 'rdr-run' });
     var emConflito = (t.cq || []).some(function (e) { return e[0] === i; });
     wrap.append(h('p', { class: 'eyebrow' }, rec.sigla + ' · desafio final · critérios v' + RDR.VERSAO_CRITERIOS + ' · banco ' + (t.rb || RDR.REVISAO_BANCO)),
+      (t.rb || RDR.REVISAO_BANCO) !== RDR.revisaoAtiva(rdrCtx()) ? h('p', { class: 'muted', id: 'rdr-rev-aviso' }, 'Esta tentativa começou na revisão ' + revNum(t.rb) + ' do banco de questões e continua nela até o fim. Tentativas novas usam a revisão ' + revNum(RDR.revisaoAtiva(rdrCtx())) + '.') : null,
       h('div', { class: 'row' }, h('strong', null, 'Questão ' + (i + 1) + ' de ' + t.ids.length), h('span', { class: 'muted' }, respondidas + ' respondidas')),
       h('div', { class: 'qbar', role: 'progressbar', 'aria-label': 'Progresso no desafio', 'aria-valuemin': '0', 'aria-valuemax': String(t.ids.length), 'aria-valuenow': String(respondidas) }, h('i', { style: 'width:' + Math.round(respondidas * 100 / t.ids.length) + '%' })));
     var card = h('div', { class: 'card stack' }, h('p', { class: 'qprompt', id: 'dq', tabindex: '-1' }, q.q), q.code ? h('pre', { class: 'code', tabindex: '0' }, q.code) : null);
