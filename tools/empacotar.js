@@ -121,10 +121,11 @@ const politica = url ? url + '/SECURITY.md' :
   'https://github.com/miqueiaslandim/rota-das-redes/blob/' + git('log', '-1', '--format=%H', '--', 'SECURITY.md') + '/SECURITY.md';
 fs.writeFileSync(path.join(OUT, '.well-known', 'security.txt'), [
   '# Rota das Redes: como relatar um problema de segurança (RFC 9116).',
-  '# Não envie dados pessoais, capturas reais nem segredos no primeiro contato.',
-  '# Enquanto o relato privado do GitHub estiver desativado, o contato abaixo serve só para pedir um canal privado:',
-  '# não publique detalhes da vulnerabilidade na issue.',
-  'Contact: https://github.com/miqueiaslandim/rota-das-redes/issues/new?title=%5BSeguran%C3%A7a%5D%20pedido%20de%20contato%20privado',
+  '# Canal preferencial: relato privado do GitHub, na página Security do repositório ("Report a vulnerability";',
+  '# é preciso entrar com uma conta do GitHub). Veja a política (Policy) para o caso de ele estar indisponível.',
+  '# Não envie dados pessoais, capturas reais nem segredos no primeiro contato, e não publique detalhes da vulnerabilidade',
+  '# em issues ou outros canais públicos.',
+  'Contact: https://github.com/miqueiaslandim/rota-das-redes/security',
   'Policy: ' + politica,
   'Preferred-Languages: pt, en',
   'Expires: ' + expira].concat(url ? ['Canonical: ' + url + '/.well-known/security.txt'] : []).join('\n') + '\n');

@@ -45,7 +45,7 @@ Não dá para fazer por código. Nada disso foi alterado:
 
 1. **Pages via Actions:** Settings > Pages > Source = *GitHub Actions*, depois criar a variável de repositório `PAGES_VIA_ACTIONS` = `true` (Settings > Secrets and variables > Actions > Variables). Faça os dois juntos; só o primeiro tira o site do ar até o próximo deploy.
 2. **Proteção da `main`:** Settings > Branches > regra para `main` exigindo os checks `Node (dados, logica, PCAP)` e `Interface (chromium|firefox|webkit)` antes do merge.
-3. **Relato privado de vulnerabilidade:** Settings > Code security > *Private vulnerability reporting*. **Em 02/12/2026 estava desativado** (API do GitHub); o `SECURITY.md` diz isso e indica o caminho alternativo.
+3. **Relato privado de vulnerabilidade:** Settings > Code security > *Private vulnerability reporting*. Em 02/12/2026 estava desativado (API do GitHub). Em 06/12/2026, a página Security pública já mostrava *Report a vulnerability*, e o `SECURITY.md` e o `security.txt` passaram a indicá-lo como canal preferencial. Falta o mantenedor confirmar, com login, que o formulário abre e que as notificações chegam.
 
 ## Limites conhecidos da validação
 

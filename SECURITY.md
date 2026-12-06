@@ -27,6 +27,10 @@ O texto vindo da captura entra na página por `textContent` e nós de DOM via `h
 
 ## Relatar uma vulnerabilidade
 
-O relato privado do GitHub (*Security > Report a vulnerability*) **continuava desativado na consulta de 05/12/2026**; quando o mantenedor ativá-lo, use-o. Até lá, abra uma issue pedindo **apenas** um contato privado (o `/.well-known/security.txt` dos pacotes aponta para isso). **Não publique detalhes da vulnerabilidade na issue**, nem capturas reais, dados pessoais, senhas ou tokens.
+Use o **relato privado do GitHub**: na [página Security do repositório](https://github.com/miqueiaslandim/rota-das-redes/security), escolha *Report a vulnerability*. É preciso entrar com uma conta do GitHub. O `/.well-known/security.txt` dos pacotes aponta para a mesma página.
 
-Relatório da última auditoria (automatizada e assistida por IA, não é pentest independente): [`docs/seguranca/relatorio-0.6.md`](docs/seguranca/relatorio-0.6.md). Modelo de ameaças: [`docs/seguranca/modelo-de-ameacas.md`](docs/seguranca/modelo-de-ameacas.md).
+**Não publique detalhes da vulnerabilidade** em issues, discussões ou pull requests, nem capturas reais, dados pessoais, senhas ou tokens. Issues públicas servem para problemas comuns e sugestões. Se o relato privado estiver indisponível, abra uma issue pedindo **apenas** um contato privado, sem descrever o problema.
+
+Situação do canal: em 06/12/2026, a página Security pública mostrava o botão *Report a vulnerability*, que leva ao formulário em `/security/advisories/new`. O mantenedor ainda precisa confirmar que o formulário abre com login e que as notificações chegam.
+
+Relatório da última auditoria (automatizada e assistida por IA, não é pentest independente): [`docs/seguranca/relatorio-0.6.md`](https://github.com/miqueiaslandim/rota-das-redes/blob/06f4abb865b39b2ed48c5e6f42a0feeae301a892/docs/seguranca/relatorio-0.6.md). Modelo de ameaças: [`docs/seguranca/modelo-de-ameacas.md`](https://github.com/miqueiaslandim/rota-das-redes/blob/06f4abb865b39b2ed48c5e6f42a0feeae301a892/docs/seguranca/modelo-de-ameacas.md). Os dois links apontam para a versão desses documentos no repositório (commit `06f4abb`), porque eles não vão nos pacotes do site.
