@@ -64,6 +64,7 @@ Fontes: `migracao-rc6.test.js` [K] (Node, Store literal de cada versão), `verso
 | Cópias de segurança | 3 na rotação, feita só depois da operação concluída; sob quota, nenhuma é apagada (D-16) | `store.test.js`, `quota-d16.test.js` |
 | Maior estado orgânico medido | 837.722 bytes (conteúdo real, todos os históricos no limite, 5.000 eventos de XP) | `migracao-rc6.test.js` |
 | Combinação cujo resultado passaria de 1 MiB | recusada; nada muda | `migracao-rc6.test.js` |
+| Tentativas abertas concorrentes da mesma prova (CON-02) | as abertas **sem nenhuma resposta** convergem para uma (com resposta: as vazias saem; todas vazias: a mais antiga); respostas, entregas, conflitos e abertas não retomáveis nunca saem | `con02-corrida.test.js`, `integridade_m2_test.py` |
 | Estado gravado acima de 1 MiB (só por dados criados à mão) | gravado, com aviso; nada é apagado | `migracao-rc6.test.js` |
 
 A quota do navegador não é presumida.

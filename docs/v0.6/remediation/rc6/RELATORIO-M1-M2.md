@@ -1,6 +1,6 @@
 # RC.6 · Relatório de encerramento dos marcos M1 e M2
 
-Branch local `claude/v0.6-rc6`, a partir de `4fd1ccd54429d8925214c7dbbf70646ce54d3840`. Commits só locais, sem push, merge, PR ou publicação. **Autorrevisão:** Claude implementou e verificou, o que não equivale a revisão independente. Os SHAs de cada checkpoint e os SHA-256 dos bundles estão nos arquivos de entrega (`CHECKPOINT-m1.txt`, `CHECKPOINT-m2.txt`, `CHECKPOINT-d16-d17.txt`), porque um commit não contém o próprio SHA.
+Branch local `claude/v0.6-rc6`, a partir de `4fd1ccd54429d8925214c7dbbf70646ce54d3840`. Commits só locais, sem push, merge, PR ou publicação. **Autorrevisão:** Claude implementou e verificou, o que não equivale a revisão independente. Os SHAs de cada checkpoint e os SHA-256 dos bundles estão nos arquivos de entrega (`CHECKPOINT-m1.txt`, `CHECKPOINT-m2.txt`, `CHECKPOINT-d16-d17.txt`, `CHECKPOINT-con02.txt`), porque um commit não contém o próprio SHA.
 
 ## 1. Pareceres
 
@@ -10,6 +10,7 @@ Branch local `claude/v0.6-rc6`, a partir de `4fd1ccd54429d8925214c7dbbf70646ce54
 | M1 | **INCONCLUSIVO** | regra 2: compatibilidade Firefox/WebKit bloqueada; intermitência preexistente de `progress_storage_test.py` | atendido no ambiente local aplicável (Node + Chromium) |
 | M2 | **INCONCLUSIVO** | regra 2: Firefox/WebKit bloqueados; T-ALT-4/5 aguardavam confirmação (resolvido por D-17) | atendido no ambiente local aplicável |
 | D-16/D-17 (encerramento do M1 e M2) | **INCONCLUSIVO** | regra 2: Firefox/WebKit bloqueados; nenhuma falha aberta introduzida | atendido no ambiente local aplicável |
+| CON-02 (correção pontual após a revisão independente) | **INCONCLUSIVO** | regra 2: Firefox/WebKit bloqueados; defeito reproduzido e corrigido no Chromium | atendido no ambiente local aplicável |
 
 Nenhum dos pareceres declara a RC.6 consolidada, homologada ou pronta para a segunda beta ou para o lançamento.
 
@@ -30,6 +31,7 @@ Nenhum dos pareceres declara a RC.6 consolidada, homologada ou pronta para a seg
 - M1-REG-1 e M2-REG-1: defeitos introduzidos e corrigidos.
 - D-16: quota não apaga cópias; rotação só depois da operação; cópia só vale relida (`4a10773`).
 - D-17: testes de XP confirmado contra o valor gravado.
+- CON-02 (reaberto pela revisão independente): abertas concorrentes vazias da mesma prova convergem para uma (`87db4ca`).
 
 **Corrigidos com validação externa pendente:**
 - Todos os itens acima em Firefox, WebKit, Safari real, aparelhos e leitor de tela.
@@ -80,5 +82,5 @@ Firefox e WebKit (Playwright 1.65.3 do CI); CI remoto; Safari real; aparelhos f�
 
 ## 5. Próximo passo recomendado
 
-1. Mandar o bundle D-16/D-17 para revisão independente (o Codex reconstrói com a baseline `4fd1ccd`).
+1. Revisão independente direcionada da correção do CON-02 (bundle `con02`, reconstruído com a baseline `4fd1ccd`).
 2. Se autorizado pelo mantenedor, iniciar o M3: NT-01 com AD-C (rascunhos pelo mecanismo de exportação, D-04), NT-02 (nenhum XP no final), NT-03 e a matriz completa da errata (D-03).

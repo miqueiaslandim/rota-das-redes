@@ -19,3 +19,9 @@ O backlog preserva os IDs da auditoria anterior. As correções de código abaix
 | P3 | **PRIV-07 e DOC-01** · Controle de emissão e limites tipográficos. | Preservar PDF público desligado. Qualquer habilitação posterior exige aprovação, teste de nome largo e Unicode e conferência do texto extraído. |
 | P3 | **Ícones profissionais** · Aprovar proposta visual depois dos bloqueadores. | Usar SVG original ou com licença compatível e verificar legibilidade, temas e equivalência de interação/conectividade. Ver [proposta](PROPOSTA-ICONES.md). |
 | P4 | **RDR Credentials** · Completar o estudo de viabilidade. | Modelagem de ameaça, custo, capacidade, política de sessão/identidade, governança de chaves, revogação e LGPD. Backend e serviços externos dependem de autorização própria. |
+
+## Pós-lançamento (registrado na RC.6)
+
+| Prioridade | Achado e próximo marco | Critério de aceite / efeito residual |
+| --- | --- | --- |
+| P3 | **RC6-BKL-01 · Rotação com quatro cópias de segurança** (apontado na revisão independente de 06/12/2026; registrado por decisão do mantenedor, sem correção na RC.6). Pela política D-16, a cópia criada no carregamento só entra na rotação depois da próxima gravação bem-sucedida; até lá podem existir 4 cópias (`MATRIZ-RC6.md`, D16-3). | Definir se o limite de 3 vale também nesse intervalo sem reintroduzir exclusão antes da operação concluída (D-16). Teste: carregar, não gravar, recarregar; contar as cópias gravadas. Efeito residual até lá: uma cópia a mais, por tempo limitado; nada é perdido. |

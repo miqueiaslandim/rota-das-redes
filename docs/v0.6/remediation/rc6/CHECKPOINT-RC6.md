@@ -303,3 +303,82 @@ Nenhuma espera genérica foi introduzida: as esperas existentes aguardam a condi
 ### Retomada a partir do bundle D-16/D-17
 
 Mesmos passos da retomada do M2, com `rota-das-redes-rc6-d16-d17.bundle` no lugar do bundle M2. Próximo marco (M3): decisão do mantenedor.
+
+## CON-02 · Correção pontual após a revisão independente
+
+Autorização de 06/12/2026: somente o CON-02, bloqueador único apontado pela revisão funcional independente (Codex). O relatório do Codex não estava anexado nesta sessão. O trabalho partiu da descrição do mantenedor: duas abas que iniciam o mesmo desafio ao mesmo tempo podem gravar duas tentativas abertas, mesmo com Web Locks.
+
+Referências: checkpoint preservado `4d3d1fbd0cb91bfb3a1838faddc4127bff2db2b8` (baseline desta correção); código testado `87db4ca2c346d55985b28865a29172e858324ec7`.
+
+### Causa raiz (confirmada por execução)
+
+Medição com uma sonda instrumentada no Chrome for Testing 158 (`con02-sonda-instrumentada-4d3d1fb.log`), que registra a ordem real dos eventos em cada aba. A aba A obtém a trava, grava `rev=1` e libera a trava. A aba B obtém a trava **depois** disso e ainda lê `v2 = null`: a gravação de A ainda não chegou ao `localStorage` de B. B não vê a tentativa de A e grava a sua por cima. A recebe o evento, combina os dois estados e grava as duas abertas.
+
+O Web Locks serializa a execução, mas não garante que a gravação de uma aba já esteja visível na outra. O teste do M2 só cobria o caso enfileirado, em que a espera dá tempo para a propagação. Frequência sem intercalação controlada, em `4d3d1fb`: 1/10, 1/30 e 5/60 rodadas com 2 abertas.
+
+Correções descartadas: esperar tempo fixo (frágil); criar outro canal entre abas ou mudar a arquitetura de armazenamento (fora da autorização).
+
+### Correção mínima
+
+- **`store.js` · `mergeDesafio`:** abertas da mesma prova retomável (mesmos `v` e `rb` definidos) sem nenhuma resposta convergem para uma só.
+  - Se existe uma aberta com resposta, as vazias saem.
+  - Se todas estão vazias, fica a iniciada primeiro (`ini`; empate pelo `id`).
+  - Nunca saem respostas, entregas, conflitos (`cf`) nem abertas não retomáveis.
+- **`app.js` · `rdrPage`:** a aba cuja tentativa recém-iniciada foi unificada, na mesma geração, passa a seguir a tentativa que ficou, com o aviso que já existe ("Já havia uma tentativa em andamento…").
+- Sem chave nova, sem mudança de formato, sem dependência, sem mudança de interface além do aviso existente.
+
+### Testes de regressão (concorrência controlada)
+
+- **`con02-corrida.test.js`** (novo; 11 testes: 5 [R], 1 [N], 5 [K]). Reproduz a intercalação de forma determinística: a vista de B fica congelada durante a sua seção crítica, e o teste segue os passos do app (absorção, decisão na trava, gravação, evento `storage`, regravação). Cobre os dois sentidos da disputa, o empate, as duas ordens de chegada dos eventos e a recarga.
+  - Em `4d3d1fb`: 6 falham (2 abertas gravadas). Na candidata: 11/11.
+- **`integridade_m2_test.py`, cenário "propagação atrasada"** (novo). Um script instalado antes do app faz a próxima seção crítica da aba B ler o `v2` anterior e retém os eventos `storage` até ela terminar. Isso reproduz a intercalação observada sem depender de tempo. Uma pré-condição confirma que B gravou a própria tentativa, ou seja, que a corrida foi de fato reproduzida.
+  - Verifica, no estado gravado: uma aberta; mesma questão e mesmas alternativas nas duas abas; a resposta dada em B fica na tentativa única; após recarregar, as duas abas oferecem continuar a mesma tentativa.
+  - Em `4d3d1fb`: 5/5 execuções reprovadas, sempre com 2 abertas. Na candidata: 10/10 aprovadas.
+- **Complementar (não é prova):** sonda sem controle de intercalação, 100/100 rodadas com uma aberta na candidata.
+
+### Validação (código `87db4ca`; Chrome for Testing 158; Node 22.23.5)
+
+| Validação | Resultado | Evidência |
+|---|---|---|
+| Suíte Node completa | 36/36 arquivos | `con02-node-candidata-87db4ca.log` |
+| `con02-corrida` | 11/11 (em `4d3d1fb`: 5/11) | `con02-node-na-baseline-4d3d1fb.log` |
+| `versionamento-rc6`, `store`, `quota-d16`, `migracao-rc6`, `caracterizacao-rc6`, `integridade-rc5`, `desafio` | 19/19, 81/81, 11/11, 25/25, 15/15, 29/29, 26/26 | idem (suíte) |
+| `integridade_m2_test.py` | 25/25 (em `4d3d1fb`: 2 falhas); cenário controlado 10/10 | `con02-ui-integridade-m2-*`, `con02-controlado-*` |
+| `desafio_test.py` | **falha preexistente**: 47 PASS e depois timeout, igual à baseline | `con02-desafio-candidata-87db4ca.log` |
+
+**Não executados:**
+- Suíte completa de interface, versões reais e migração no navegador. Fora do escopo autorizado; as áreas não foram tocadas.
+- Firefox e WebKit (bloqueados); Safari real; aparelhos físicos; CI remoto.
+
+**Não verificado:** se o atraso de propagação existe com a mesma forma em outros motores.
+
+### Quality Gate · CON-02 (R3 · autorrevisão)
+
+**Gatilhos R3:** combinação de dados do estudante e concorrência entre abas.
+
+| # | Área | Critérios: resultado | Verificação |
+|---|---|---|---|
+| 3 | Arquitetura | Sem canal, chave ou formato novo; regra só na combinação existente: passou | Validado (inspeção) |
+| 4 | Rastreabilidade | CON02-1 a CON02-5 e RC6-BKL-01 em `MATRIZ-RC6.md`: passou | Validado (inspeção) |
+| 5 | Revisão de código | Diff revisado. Defeito meu achado e corrigido antes do commit: a primeira versão da regra apagaria uma tentativa nova diante de uma aberta antiga não retomável. Passou. | Validado |
+| 6 | Validação funcional | Uma aberta gravada; as duas abas na mesma prova; resposta preservada; recarga: passou | Validado (Chromium) |
+| 7 | Unitários e integração | 36/36: passou | Validado |
+| 8 | Regressão | Suíte Node; cenários do M2 em `integridade_m2_test.py`; `desafio_test.py` idêntico: passou | Validado |
+| 9 | Adversariais | Empate; ordem dos eventos; abertas com resposta; encerradas; conflito; não retomáveis: passou | Validado |
+| 12 | Integridade | Nenhuma resposta, entrega ou conflito removido; só abertas vazias da mesma prova: passou | Validado |
+| 13 | Concorrência | Intercalação observada reproduzida de forma controlada e corrigida: passou no Chromium | Validado (Chromium) |
+| 14 | Dependências | Nenhuma: passou | Validado |
+| 17 | Compatibilidade | Chromium: passou. **Firefox e WebKit: bloqueados** | **Bloqueado** em parte |
+| 19 | Documentação | Matriz, migração e recuperação, backlog e este checkpoint: passou | Validado (inspeção) |
+| 21 | Checkpoints | Bundle cumulativo desde `4fd1ccd` (ver a entrega) | ver arquivo de entrega |
+
+**Parecer CON-02: INCONCLUSIVO** (regra 2): a compatibilidade em Firefox e WebKit está bloqueada. No Chromium, o defeito foi reproduzido, corrigido e não reproduz mais na intercalação controlada. Não há falha confirmada aberta introduzida por esta correção. Isto **não** é homologação nem prontidão para publicação; essa decisão é do mantenedor.
+
+**Riscos residuais:**
+- Se as duas abas **responderem** antes de a sincronização chegar (por exemplo, sem Web Locks), as duas abertas ficam. Nenhuma resposta é descartada, mas o requisito "uma aberta" não vale nesse caso (CON02-5).
+- Uma aberta vazia descartada não volta se a escolhida for encerrada depois, por dependência de ordem; nenhuma resposta envolvida.
+- A mesma propagação atrasada afeta as outras gravações sob trava. Elas convergem pela combinação existente (rc.5/M2); não foi reinvestigado, porque está fora do escopo.
+- Firefox e WebKit não executados.
+- Autorrevisão.
+
+**Backlog pós-lançamento:** RC6-BKL-01 (rotação com 4 cópias), registrado em `BACKLOG.md`, sem correção.
