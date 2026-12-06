@@ -260,10 +260,14 @@
         d.why.length ? h('div', null, h('p', { class: 'lbl' }, 'Por que eu penso assim'), h('ul', { class: 'why' }, d.why.map(function (x) { return h('li', null, x); }))) : null,
         h('div', null, h('p', { class: 'lbl' }, 'O que fazer, em ordem'), h('ol', { class: 'steps' }, d.steps.map(function (x) { return h('li', null, x); }))),
         (d.confirm.length || d.filter) ? h('details', null, h('summary', null, 'Comandos e filtro para confirmar'),
-          h('div', { class: 'stack', style: 'margin-top:8px' }, d.confirm.map(function (c) { return ctx.codeBlock(c); }), d.filter ? h('div', null, h('p', { class: 'lbl' }, 'Filtro no Wireshark (cole na barra de filtro de exibição)'), ctx.codeBlock(d.filter), h('p', { class: 'lbl' }, 'Mesmo filtro no tshark (linha de comando do Wireshark)'), ctx.codeBlock(tsharkCmd(d.filter))) : null)) : null,
+          h('div', { class: 'stack', style: 'margin-top:8px' }, d.confirm.map(function (c) { return ctx.codeBlock(c); }), d.filter ? h('div', null, h('p', { class: 'lbl' }, 'Filtro no Wireshark (cole na barra de filtro de exibição)'), ctx.codeBlock(d.filter), tsharkBloco(d.filter, function (c) { return [h('p', { class: 'lbl' }, 'Mesmo filtro no tshark (linha de comando do Wireshark, em shell POSIX)'), ctx.codeBlock(c)]; })) : null)) : null,
         d.caution ? h('p', { class: 'callout' }, h('b', null, 'Atenção: '), d.caution) : null);
     }
-    function tsharkCmd(f) { return 'tshark -r captura.pcap -Y "' + String(f).replace(/"/g, '\\"') + '"'; }
+    /* CQL-01: a linha do tshark só aparece quando o filtro cabe no contrato de Pcap.comandoTshark; senão, um aviso curto. */
+    function tsharkBloco(f, montar) {
+      var c = W.Pcap.comandoTshark(f);
+      return c ? montar(c) : h('p', { class: 'muted tshark-omitido' }, 'Linha do tshark omitida: este filtro tem um termo fora do formato que a página passa ao terminal com segurança. Use o filtro acima no Wireshark.');
+    }
     function kv(v, l) { return h('div', null, h('b', null, v), h('span', null, l)); }
     function sevChip(k, n) { var L = { alta: 'Alta', media: 'Média', baixa: 'Baixa', info: 'Info' }[k]; return h('span', { class: 'sev ' + k }, n + ' ' + L); }
 
@@ -274,7 +278,7 @@
         h('p', null, f.detail),
         f.evidence && f.evidence.length ? h('ul', { class: 'ev' }, f.evidence.map(function (e) { return h('li', null, e); })) : null,
         f.action ? h('p', { class: 'act' }, h('b', null, 'O que fazer: '), f.action) : null,
-        f.filter ? h('div', { class: 'copyline' }, h('span', { class: 'muted' }, 'Filtro no Wireshark'), ctx.codeBlock(f.filter), h('span', { class: 'muted' }, 'ou no tshark'), ctx.codeBlock(tsharkCmd(f.filter))) : null);
+        f.filter ? h('div', { class: 'copyline' }, h('span', { class: 'muted' }, 'Filtro no Wireshark'), ctx.codeBlock(f.filter), tsharkBloco(f.filter, function (c) { return [h('span', { class: 'muted' }, 'ou no tshark (shell POSIX)'), ctx.codeBlock(c)]; })) : null);
     }
 
     function bars(rows, total) {
@@ -324,7 +328,7 @@
           h('p', { class: 'muted' }, 'Dica: depois de filtrar, use File > Export Specified Packets para salvar só o trecho relevante e enviar para cá.'),
           h('p', null, h('b', null, 'Pela linha de comando do Wireshark (tshark):')),
           ctx.codeBlock('tshark -D\ntshark -i 1 -f "host 10.0.0.5" -w captura.pcap\ntshark -r captura.pcap -Y "tcp.analysis.retransmission"\ntshark -r captura.pcap -Y "dns" -w so-dns.pcap'),
-          h('p', { class: 'muted' }, 'tshark -D lista as interfaces e seus números. -f é o filtro de captura, -Y é o filtro de exibição e -w grava o arquivo. Para capturas longas, use -b filesize:100000 -b files:10 e fique com os últimos 10 arquivos de 100 MB.'),
+          h('p', { class: 'muted' }, 'tshark -D lista as interfaces e seus números. -f é o filtro de captura, -Y é o filtro de exibição e -w grava o arquivo. Para capturas longas, use -b filesize:100000 -b files:10 e fique com os últimos 10 arquivos de 100 MB. As linhas de tshark que esta página monta a partir da captura são testadas em shells POSIX (bash e dash); no PowerShell e no cmd do Windows, as aspas podem precisar de ajuste.'),
           h('p', null, h('b', null, 'No Linux ou no servidor (tcpdump):')),
           ctx.codeBlock('sudo tcpdump -i eth0 -s 0 -w captura.pcap\nsudo tcpdump -i eth0 -s 0 -w captura.pcap host 10.0.0.5 and port 443'),
           h('p', { class: 'muted' }, 'Pare com Ctrl+C. Para limitar o tamanho, acrescente -c 100000 (100 mil pacotes). O filtro vai no fim do comando, na sintaxe de captura.'),

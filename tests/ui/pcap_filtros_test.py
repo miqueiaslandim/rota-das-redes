@@ -4,6 +4,10 @@
   PCAP-V6 [N]  captura mista: o achado e o diagnóstico IPv6 mostram ipv6.src, e a linha do tshark usa o mesmo filtro
   PCAP-V6 [K]  captura mista: os filtros IPv4 continuam os mesmos, no achado e na linha do tshark
   PCAP-V6 [N]  Copiar a linha do tshark copia exatamente o comando com o filtro IPv6
+  CQL-01  [N]  filtro fora do contrato (achado sintético injetado no resultado; texto nunca executado): o filtro do Wireshark
+               aparece e é copiado intacto, a linha do tshark é omitida com aviso, no achado e no diagnóstico
+  CQL-01  [K]  os demais achados continuam com a linha do tshark
+  D-06    [N]  rótulos indicam shell POSIX; o guia diz que PowerShell e cmd podem exigir ajuste
 Isto confere o texto exibido e copiado; não executa Wireshark nem TShark.
 """
 import os, subprocess, tempfile
@@ -58,6 +62,43 @@ with sync_playwright() as p:
         pg.wait_for_function("async () => (await navigator.clipboard.readText()) !== ''", timeout=5000)
         copiado = pg.evaluate("navigator.clipboard.readText()")
     ok("PCAP-V6 [N] Copiar envia exatamente a linha do tshark com o filtro IPv6", copiado == 'tshark -r captura.pcap -Y "' + f6 + '"', copiado)
+    c.close()
+
+    # ---------- CQL-01: filtro fora do contrato ----------
+    HOSTIL = 'ip.src == 10.0.0.66" ; touch rdr-nao-execute ; "'   # sintético: só exibido e copiado, nunca executado
+    INJETA = """h => { const P = window.Pcap, abrir = P.open;
+      P.open = function (u8) { const r = abrir.call(P, u8); if (r && typeof r.finish === 'function') { const fim = r.finish;
+        r.finish = function (A) { const R = fim.call(r, A); if (R && R.findings) R.findings.unshift({ sev: 'alta', id: 'portscan-sintetico-cql01',
+          title: 'Achado sintético CQL-01', detail: 'Achado injetado pelo teste.', evidence: [], action: '', filter: h }); return R; }; } return r; }; }"""
+    c = b.new_context(permissions=["clipboard-read", "clipboard-write"]); pg = c.new_page()
+    pg.goto(_rr.URL + "#pcap"); pg.wait_for_selector("#pc-file", state="attached")
+    pg.evaluate(INJETA, HOSTIL)
+    carregar(pg, "c1-v4-portscan")
+    card = pg.locator("#pc-result .finding").filter(has_text="Achado sintético CQL-01").first
+    cb = [x.inner_text() for x in card.locator("pre.code").all()]
+    ok("CQL-01 [N] achado: filtro do Wireshark intacto e nenhuma linha do tshark", cb == [HOSTIL], cb)
+    ok("CQL-01 [N] achado: aviso de linha omitida", card.locator(".tshark-omitido").count() == 1 and "omitida" in card.inner_text(), card.inner_text()[:200])
+    copiado = None
+    if card.locator(".codewrap button").count():
+        pg.evaluate("navigator.clipboard.writeText('')"); card.locator(".codewrap button").first.click()
+        pg.wait_for_function("async () => (await navigator.clipboard.readText()) !== ''", timeout=5000)
+        copiado = pg.evaluate("navigator.clipboard.readText()")
+    ok("CQL-01 [K] Copiar o filtro do Wireshark copia o texto intacto", copiado == HOSTIL, copiado)
+    for d in pg.locator("#pc-result .card.dx details").all():
+        d.evaluate("e => e.open = true")
+    dx = pg.locator("#pc-result .card.dx").filter(has_text=HOSTIL)
+    dxb = [x.inner_text() for x in dx.locator("pre.code").all()] if dx.count() else []
+    ok("CQL-01 [N] diagnóstico: o mesmo filtro aparece sem linha do tshark e com o aviso",
+       dx.count() >= 1 and HOSTIL in dxb and not any(x.startswith("tshark ") for x in dxb) and dx.first.locator(".tshark-omitido").count() == 1, dxb[:4])
+    legit = "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+    todos = blocos(pg, "#pc-result .finding")
+    ok("CQL-01 [K] o achado legítimo continua com a linha do tshark", ('tshark -r captura.pcap -Y "' + legit + '"') in todos, [x for x in todos if x.startswith("tshark")][:3])
+    ok("CQL-01 [N] nenhum bloco exibido monta linha do tshark com o texto fora do contrato", not any(x.startswith("tshark") and "touch" in x for x in todos + dxb))
+    leg = pg.locator("#pc-result .finding").filter(has_text=legit).first.inner_text()
+    ok("D-06 [N] o rótulo da linha do tshark indica shell POSIX", "ou no tshark (shell POSIX)" in leg, leg[-200:])
+    pg.locator("summary").filter(has_text="Como capturar tráfego para analisar").first.click()
+    guia = pg.locator("details").filter(has_text="Como capturar tráfego para analisar").first.inner_text()
+    ok("D-06 [N] o guia diz onde as linhas são testadas e que PowerShell e cmd podem exigir ajuste", "shells POSIX (bash e dash)" in guia and "PowerShell" in guia and "cmd" in guia, guia[-300:])
     c.close()
     b.close()
 

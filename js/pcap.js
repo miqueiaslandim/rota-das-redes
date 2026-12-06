@@ -356,9 +356,66 @@
 
   function ipPart(ep) { var i = String(ep).lastIndexOf(':'); return i > 0 ? String(ep).slice(0, i) : String(ep); }
   function portPart(ep) { var i = String(ep).lastIndexOf(':'); return i > 0 ? String(ep).slice(i + 1) : ''; }
-  /* PCAP-V6: o campo do filtro segue a família do endereço. ip4() nunca produz ':' e ip6() sempre produz. */
-  function isV6(a) { return String(a).indexOf(':') >= 0; }
-  function ipField(a, campo) { return (isV6(a) ? 'ipv6.' : 'ip.') + campo; }
+  /* CQL-01 (e PCAP-V6): valores tipados na origem dos filtros e contrato estreito da linha de comando do tshark.
+     Endereço IPv4 em decimal pontuado, IPv6 em hexadecimal minúsculo com no máximo um '::' (formas de ip4() e ip6()),
+     porta inteira de 0 a 65535. Um valor fora desses formatos não entra em filtro. O campo segue a família do endereço
+     (ip.* para IPv4, ipv6.* para IPv6; PCAP-V6). */
+  var OCT = '(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])';
+  var RE_V4 = new RegExp('^' + OCT + '(\\.' + OCT + '){3}$');
+  function ehV4(a) { return typeof a === 'string' && RE_V4.test(a); }
+  function ehV6(a) {
+    if (typeof a !== 'string' || !/^[0-9a-f:]{2,39}$/.test(a)) return false;
+    var partes = a.split('::');
+    if (partes.length > 2) return false;
+    var grupos = function (x) { return x === '' ? [] : x.split(':'); };
+    var gs = partes.length === 2 ? grupos(partes[0]).concat(grupos(partes[1])) : grupos(a);
+    if (!gs.every(function (g) { return /^[0-9a-f]{1,4}$/.test(g); })) return false;
+    return partes.length === 2 ? gs.length <= 7 : gs.length === 8;
+  }
+  function ehPorta(p) { var s = String(p); return /^(0|[1-9][0-9]{0,4})$/.test(s) && Number(s) <= 65535; }
+  /* Termo de endereço com o campo da família; null se o valor não for IPv4 nem IPv6 válido. */
+  function termoIP(a, campo) { return ehV4(a) ? 'ip.' + campo + ' == ' + a : ehV6(a) ? 'ipv6.' + campo + ' == ' + a : null; }
+  function termoPorta(campo, p) { return ehPorta(p) ? campo + ' == ' + String(p) : null; }
+  /* Junta termos com &&; se algum valor não passou na validação, não há filtro (o achado continua, sem filtro). */
+  function filtroE(termos) { return termos.every(function (x) { return typeof x === 'string'; }) ? termos.join(' && ') : ''; }
+
+  var CAMPOS_TERMINAL = {
+    'ip.src': 'v4', 'ip.addr': 'v4', 'ipv6.src': 'v6', 'ipv6.addr': 'v6', 'tcp.dstport': 'porta', 'tcp.port': 'porta', 'eth.dst': 'mac',
+    'tcp.flags.syn': 'int', 'tcp.flags.ack': 'int', 'tcp.flags.reset': 'int', 'icmp.type': 'int', 'icmp.code': 'int', 'icmpv6.type': 'int',
+    'dns.flags.rcode': 'int', 'dns.qry.type': 'int', 'dns.qry.name.len': 'int', 'dhcp.option.dhcp': 'int', 'arp.isgratuitous': 'int',
+    'arp.opcode': 'int', 'ip.proto': 'int', 'ip.flags.mf': 'int', 'ip.frag_offset': 'int', 'stp.flags.tc': 'int', 'tcp.options.mss_val': 'int',
+    'tcp.analysis.initial_rtt': 'num', 'http.time': 'num', 'tcp.time_delta': 'num', 'frame.time_delta_displayed': 'num',
+    'arp.duplicate-address-detected': 'nu', 'dns': 'nu', 'gre': 'nu', 'vxlan': 'nu', 'geneve': 'nu', 'stp': 'nu', 'tcp': 'nu', 'vlan': 'nu',
+    'telnet': 'nu', 'ftp': 'nu', 'tftp': 'nu', 'tcp.analysis.duplicate_ack': 'nu', 'tcp.analysis.fast_retransmission': 'nu',
+    'tcp.analysis.lost_segment': 'nu', 'tcp.analysis.out_of_order': 'nu', 'tcp.analysis.retransmission': 'nu',
+    'tcp.analysis.spurious_retransmission': 'nu', 'tcp.analysis.zero_window': 'nu'
+  };
+  var VALOR_TERMINAL = {
+    v4: ehV4, v6: ehV6, porta: ehPorta,
+    mac: function (v) { return /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(v); },
+    int: function (v) { return /^(0|[1-9][0-9]{0,9})$/.test(v); },
+    num: function (v) { return /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,6})?$/.test(v); }
+  };
+  var OPS_TERMINAL = { '==': 1, '!=': 1, '<': 1, '>': 1 };
+  /* O filtro só vai para a linha de comando se cada termo for "campo" (sem valor) ou "campo op valor" do contrato,
+     ligados todos por ' && ' ou todos por ' || '. Nada de aspas, barra invertida, '$', crase, ';' ou espaço solto. */
+  function filtroTerminalOk(f) {
+    if (typeof f !== 'string' || !f || f.length > 256) return false;
+    var lig = f.indexOf(' || ') >= 0 ? ' || ' : ' && ';
+    if (lig === ' || ' && f.indexOf(' && ') >= 0) return false;
+    var termos = f.split(lig);
+    if (termos.length > 12) return false;
+    return termos.every(function (x) {
+      var p = x.split(' ');
+      var tipo = Object.prototype.hasOwnProperty.call(CAMPOS_TERMINAL, p[0]) ? CAMPOS_TERMINAL[p[0]] : null;
+      if (!tipo) return false;
+      if (p.length === 1) return tipo === 'nu';
+      return p.length === 3 && tipo !== 'nu' && OPS_TERMINAL[p[1]] === 1 && VALOR_TERMINAL[tipo](p[2]);
+    });
+  }
+  /* Linha do tshark testada em shells POSIX (bash, dash). Sem escape: o contrato já exclui o que o shell interpretaria
+     entre aspas duplas. Devolve null quando o filtro não cabe; a tela mostra só o filtro do Wireshark. */
+  function comandoTshark(f) { return filtroTerminalOk(f) ? 'tshark -r captura.pcap -Y "' + f + '"' : null; }
 
   function createAnalyzer() {
     var A = {
@@ -835,12 +892,12 @@
           find(maxPorts >= 100 ? 'alta' : 'media', 'portscan-' + src, 'Possível varredura de portas vinda de ' + src,
             src + ' enviou SYN para ' + maxPorts + ' portas diferentes de ' + tgt + ', e só ' + sc.ok + ' tentativa(s) foi(ram) aceita(s) no total. Esse padrão é típico de varredura de portas (nmap, por exemplo). Também pode ser uma ferramenta de inventário ou de monitoramento autorizada.',
             ['Origem: ' + src, 'Alvo: ' + tgt, 'Portas distintas: ' + maxPorts + (maxPorts >= MAX_SET ? ' ou mais' : ''), 'SYN enviados: ' + sc.syn],
-            'Confirme se a origem é um scanner autorizado. Se não for, isole o host e revise as regras de ACL e de firewall de entrada.', 'tcp.flags.syn == 1 && tcp.flags.ack == 0 && ' + ipField(src, 'src') + ' == ' + src);
+            'Confirme se a origem é um scanner autorizado. Se não for, isole o host e revise as regras de ACL e de firewall de entrada.', filtroE(['tcp.flags.syn == 1', 'tcp.flags.ack == 0', termoIP(src, 'src')]));
         } else if (maxHosts >= 15) {
           find(maxHosts >= 100 ? 'alta' : 'media', 'sweep-' + src, 'Possível varredura de hosts vinda de ' + src,
             src + ' tentou a porta ' + port + ' em ' + maxHosts + ' destinos diferentes. É o padrão de busca por um serviço específico em toda uma faixa de endereços, comum em movimento lateral e em worms. Também pode ser inventário autorizado.',
             ['Origem: ' + src, 'Porta: ' + port, 'Destinos distintos: ' + maxHosts + (maxHosts >= MAX_SET ? ' ou mais' : '')],
-            'Confirme a origem. Se for inesperada, isole o host e verifique se ele está comprometido.', 'tcp.dstport == ' + port + ' && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ' + ipField(src, 'src') + ' == ' + src);
+            'Confirme a origem. Se for inesperada, isole o host e verifique se ele está comprometido.', filtroE([termoPorta('tcp.dstport', port), 'tcp.flags.syn == 1', 'tcp.flags.ack == 0', termoIP(src, 'src')]));
         }
       });
       /* SYN flood */
@@ -849,7 +906,7 @@
         if (ho >= 100 && fd.srcs.size >= 20) {
           find('alta', 'synflood-' + key, 'Possível SYN flood contra ' + key,
             fd.syn + ' SYN chegaram a ' + key + ' vindos de ' + (fd.srcs.size >= MAX_SET ? 'mais de ' + MAX_SET : fd.srcs.size) + ' origens, e ' + ho + ' conexões nunca completaram o handshake. Isso esgota a tabela de conexões do servidor. Origens muito numerosas e conexões sem conclusão sugerem ataque ou um serviço que parou de responder.',
-            ['Destino: ' + key, 'Conexões incompletas: ' + ho], 'Ative SYN cookies no servidor, aplique limite de taxa de SYN e use proteção contra DoS no firewall ou no provedor.', 'tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == ' + key.split(':').pop());
+            ['Destino: ' + key, 'Conexões incompletas: ' + ho], 'Ative SYN cookies no servidor, aplique limite de taxa de SYN e use proteção contra DoS no firewall ou no provedor.', filtroE(['tcp.flags.syn == 1', 'tcp.flags.ack == 0', termoPorta('tcp.dstport', portPart(key))]));
         }
       });
       /* handshake lento */
@@ -881,7 +938,7 @@
         find(sx.rate < 3e5 ? 'media' : 'baixa', 'slowxfer', 'Transferência lenta' + (reg ? ' e com ritmo regular' : ''),
           'Um fluxo enviou ' + Math.round(sx.bytes / 1000) + ' KB em ' + r1(sx.dur) + ' s, cerca de ' + Math.round(sx.rate / 1000) + ' kbps, sem retransmissão e sem janela zero.' + (reg ? ' Os segmentos saem em intervalos quase iguais (cerca de ' + Math.round(sx.gap * 1000) + ' ms), o que lembra limitação de taxa (shaping/policing), um servidor entregando aos poucos ou um serviço com banda reservada.' : ' Sem perda, o limite está na banda disponível, no servidor ou em uma limitação de taxa.') + ' Em streaming ou em cliente com enlace fraco isso pode ser normal.',
           slowX.slice(0, 3).map(function (x) { return x.f + ': ' + Math.round(x.bytes / 1000) + ' KB em ' + r1(x.dur) + ' s (' + Math.round(x.rate / 1000) + ' kbps)'; }),
-          'Compare com um teste de banda fora da aplicação (iperf3). Se o iperf3 é rápido, o limite é do serviço ou de uma política por aplicação (QoS, shaping). Se também é lento, é o enlace.', ipField(ipPart(sx.a), 'addr') + ' == ' + ipPart(sx.a) + ' && ' + ipField(ipPart(sx.b), 'addr') + ' == ' + ipPart(sx.b) + ' && tcp.port == ' + portPart(sx.a) + ' && tcp.port == ' + portPart(sx.b));
+          'Compare com um teste de banda fora da aplicação (iperf3). Se o iperf3 é rápido, o limite é do serviço ou de uma política por aplicação (QoS, shaping). Se também é lento, é o enlace.', filtroE([termoIP(ipPart(sx.a), 'addr'), termoIP(ipPart(sx.b), 'addr'), termoPorta('tcp.port', portPart(sx.a)), termoPorta('tcp.port', portPart(sx.b))]));
       }
       if (A.synRetr >= 5) {
         find('media', 'synretr', 'SYN retransmitidos sem resposta', A.synRetr + ' SYN foram reenviados com o mesmo número de sequência. O destino não respondeu (host fora do ar, rota ausente, ACL descartando ou firewall sem regra).', [], 'Teste a alcançabilidade do destino e verifique ACLs e rotas de ida e de volta.', 'tcp.analysis.retransmission && tcp.flags.syn == 1');
@@ -958,7 +1015,7 @@
         find('baixa', 'redirect', 'ICMP Redirect visto (' + I.redirect + ')', 'Um roteador avisou que existe um caminho melhor. Em rede bem desenhada isso é raro e pode ser abusado para desviar tráfego.', [], 'Confirme o gateway dos hosts e desative o envio de redirects se não forem necessários (no ip redirects).', 'icmp.type == 5');
       }
       I.sweeps.forEach(function (s, src) {
-        if (s.size >= 10) find(s.size >= 100 ? 'media' : 'baixa', 'pingsweep-' + src, 'Possível varredura de ping vinda de ' + src, src + ' enviou echo request para ' + (s.size >= MAX_SET ? 'mais de ' + MAX_SET : s.size) + ' destinos. Típico de reconhecimento de rede, mas também de ferramentas de monitoramento.', [], 'Confirme se a origem é um sistema de monitoramento autorizado.', (isV6(src) ? 'icmpv6.type == 128' : 'icmp.type == 8') + ' && ' + ipField(src, 'src') + ' == ' + src);
+        if (s.size >= 10) find(s.size >= 100 ? 'media' : 'baixa', 'pingsweep-' + src, 'Possível varredura de ping vinda de ' + src, src + ' enviou echo request para ' + (s.size >= MAX_SET ? 'mais de ' + MAX_SET : s.size) + ' destinos. Típico de reconhecimento de rede, mas também de ferramentas de monitoramento.', [], 'Confirme se a origem é um sistema de monitoramento autorizado.', filtroE([ehV6(src) ? 'icmpv6.type == 128' : 'icmp.type == 8', termoIP(src, 'src')]));
       });
       if (A.raSrc.size >= 2) {
         find('media', 'rogue-ra', 'Router Advertisement IPv6 de mais de uma origem', 'Mais de um dispositivo anunciou ser roteador IPv6 neste segmento: ' + Array.from(A.raSrc.keys()).slice(0, 4).join('; ') + '. Com redundância esperada isso é normal. Se algum é inesperado (um notebook com compartilhamento de rede, por exemplo), ele pode desviar o tráfego dos hosts.', [], 'Habilite RA Guard nas portas de acesso e valide quem são os roteadores legítimos.', 'icmpv6.type == 134');
@@ -1381,5 +1438,6 @@
     return L.join('\n');
   }
 
-  return { MAX_CAPTURE_BYTES: MAX_CAPTURE_BYTES, open: open, decode: decode, createAnalyzer: createAnalyzer, analyze: analyze, toText: toText, diagnose: diagnose, SYMPTOMS: SYMPTOMS, LINK_NAMES: LINK_NAMES };
+  return { MAX_CAPTURE_BYTES: MAX_CAPTURE_BYTES, open: open, decode: decode, createAnalyzer: createAnalyzer, analyze: analyze, toText: toText, diagnose: diagnose, SYMPTOMS: SYMPTOMS, LINK_NAMES: LINK_NAMES,
+    comandoTshark: comandoTshark, filtroTerminalOk: filtroTerminalOk, _filtroTipado: { ehV4: ehV4, ehV6: ehV6, ehPorta: ehPorta, termoIP: termoIP, termoPorta: termoPorta, filtroE: filtroE } };
 });
