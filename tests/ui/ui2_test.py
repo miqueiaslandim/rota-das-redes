@@ -10,11 +10,18 @@ def ok(name, cond, extra=""):
 def watch(pg):
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: errors.append("console." + m.type + ": " + m.text) if m.type == "error" and "fonts.g" not in m.text and "net::ERR" not in m.text and "Failed to load resource" not in m.text else None)
-# rc.6 (TEC-01, aprovação 7.5): o cabeçalho mostra o XP GRAVADO, e a gravação passa pela trava (assíncrona). Antes de ler,
-# espera não haver XP pendente ("não salvo"); se a gravação não acontecer, a espera expira e o teste falha.
+# rc.6 (TEC-01; contrato aprovado em D-17): o cabeçalho mostra o XP CONFIRMADO, isto é, o efetivamente gravado. A gravação
+# passa pela trava (assíncrona): a espera cobre só essa confirmação, e a asserção abaixo confronta o cabeçalho com o valor
+# gravado (envelope v2 ou, antes da primeira gravação, o v1). A ausência de "não salvo" sozinha não basta.
+# Se a gravação não ocorrer, o cabeçalho não alcança o valor esperado e a verificação falha.
+XP_GRAVADO_JS = """() => { const v2 = localStorage.getItem('rota-das-redes:v2'); if (v2) return JSON.parse(v2).data.gm.xp;
+  const v1 = localStorage.getItem('rota-das-redes:v1'); return v1 ? ((JSON.parse(v1).gm || {}).xp || 0) : 0; }"""
 def xp(pg):
-    pg.wait_for_function("() => !document.querySelector('#xp .xp-pend')")
-    return int(pg.inner_text(".xp-n").split()[0])
+    pg.wait_for_function("() => { const h = document.querySelector('#xp .xp-n'); return !!h && !document.querySelector('#xp .xp-pend') && parseInt(h.textContent, 10) === (" + XP_GRAVADO_JS + ")(); }")
+    shown, stored = int(pg.inner_text(".xp-n").split()[0]), pg.evaluate(XP_GRAVADO_JS)
+    if shown != stored or pg.locator("#xp .xp-pend").count():
+        raise AssertionError("XP do cabeçalho (%s) difere do gravado (%s) ou há XP pendente" % (shown, stored))
+    return shown
 def saved(pg):  # progresso gravado: envelope v2 ou, antes da primeira gravação, o v1 que será migrado
     v2 = pg.evaluate("localStorage.getItem('rota-das-redes:v2')")
     if v2: return json.loads(v2)["data"]
@@ -116,6 +123,9 @@ with sync_playwright() as p:
     xt = xp(pg); ok("ticket +25 XP (mais 30 se a estação passar de 80%)", xt in (x0 + 25, x0 + 55), (x0, xt))
     pg.click("text=Tentar de novo"); click_opt(pg, tk["opts"][0], ".acc-b .opt"); fb_wait(".fb.ok")
     ok("ticket repetido não dá XP", xp(pg) == xt)
+    # D-17: o valor confirmado sobrevive à recarga (cabeçalho = gravado = xt)
+    pg.reload(); pg.wait_for_selector(".xp-n")
+    ok("XP confirmado do ticket persiste após recarregar (cabeçalho = gravado)", xp(pg) == xt and pg.evaluate(XP_GRAVADO_JS) == xt, (xt, pg.evaluate(XP_GRAVADO_JS)))
 
     # ---- labs com diagrama ----
     pg.goto(URL + "#labs"); pg.wait_for_selector(".acc")

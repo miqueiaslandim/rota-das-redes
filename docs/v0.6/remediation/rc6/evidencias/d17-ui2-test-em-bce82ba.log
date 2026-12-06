@@ -1,0 +1,7 @@
+# D-17 · tests/ui/ui2_test.py reforçado sobre bce82ba (fluxo normal; esperado passar)
+PASS XP sobe na faixa
+PASS XP 10+12+2=24
+PASS XP persiste no reload
+PASS XP confirmado do ticket persiste após recarregar (cabeçalho = gravado)
+PASS NIC.br: certificado sim, voucher não confirmado
+total: 102 PASS, 0 FAIL

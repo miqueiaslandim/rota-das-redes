@@ -533,7 +533,7 @@
     function san(data, legado) { return sanitize(data, blank, aliases, Object.assign({}, sopts, { legado: !!legado })); }
     var now = opts.now || function () { return new Date(); };
     var rand = opts.rand || function () { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); };
-    var L = { rev: 0, wid: null, epoch: 'genesis', mode: 'rw', reason: null, persisted: true, mirrorOk: true, lastError: null, backupKey: null, onExternal: null, loaded: false };
+    var L = { rev: 0, wid: null, epoch: 'genesis', mode: 'rw', reason: null, persisted: true, mirrorOk: true, lastError: null, backupKey: null, onExternal: null, loaded: false, protegidas: {}, podarDepois: false };
 
     function get(k) { return ls.getItem(k); }
     function put(k, v) { ls.setItem(k, v); }
@@ -544,16 +544,33 @@
       try { for (var i = 0; i < ls.length; i++) { var k = ls.key(i); if (k && k.indexOf(BACKUP_PREFIX) === 0) ks.push(k); } } catch (e) { return ks; }
       return ks.sort();
     }
-    function pruneBackups(keep) { var ks = backupKeys(); while (ks.length > keep) { try { del(ks.shift()); } catch (e) { break; } } }
-    /* devolve a chave da cópia ou null se NÃO conseguiu guardar. Quem chama deve parar se for null. */
-    function backup(rawText, why, keepExisting) {
-      var key = BACKUP_PREFIX + now().toISOString() + (why ? '|' + why : '');
-      try { put(key, rawText); }
-      catch (e1) {
-        if (keepExisting || errKind(e1) !== 'quota') return null;
-        try { pruneBackups(1); put(key, rawText); } catch (e2) { return null; }
+    /* Rotação normal (D-16, adendo F): mantém as MAX_BACKUPS cópias mais novas e nunca apaga as protegidas, isto é, as que
+       garantem a operação recém-concluída ou ainda pendente. Só é chamada depois de uma gravação bem-sucedida (commit). */
+    function pruneBackups(keep) {
+      var ks = backupKeys(), sobra = ks.length - keep;
+      for (var i = 0; i < ks.length && sobra > 0; i++) {
+        if (L.protegidas[ks[i]]) continue;
+        try { del(ks[i]); sobra--; } catch (e) { break; }
       }
-      if (!keepExisting) pruneBackups(MAX_BACKUPS);
+    }
+    function rotacionar() { pruneBackups(MAX_BACKUPS); L.protegidas = {}; L.podarDepois = false; }
+    /* Cópia de segurança (D-16). Nunca apaga cópias para conseguir espaço: sem espaço, devolve null e quem chama para.
+       A cópia só vale se, relida, for idêntica ao texto. Uma cópia idêntica já guardada é reaproveitada (recarregar sem
+       gravar não acumula cópias). A cópia fica protegida até a próxima rotação. Quando a cópia protege uma sobrescrita
+       ainda pendente (corrigido, v1-original, v2-ilegivel, migração, antes de apagar/importar), a rotação espera a gravação
+       bem-sucedida; quando não há sobrescrita associada (semSobrescrita: o v1 ilegível nunca é reescrito), a rotação ocorre
+       logo depois da criação confirmada, sem apagar cópias protegidas. Devolve a chave ou null. */
+    function backup(rawText, why, semSobrescrita) {
+      var ks = backupKeys(), key, lida;
+      for (var i = ks.length - 1; i >= 0; i--) {
+        var v = null; try { v = get(ks[i]); } catch (e) { v = null; }
+        if (v === rawText) { L.protegidas[ks[i]] = 1; return ks[i]; }
+      }
+      key = BACKUP_PREFIX + now().toISOString() + (why ? '|' + why : '');
+      try { put(key, rawText); lida = get(key); } catch (e1) { lida = null; }
+      if (lida !== rawText) { try { del(key); } catch (e2) { /* nada a desfazer */ } return null; }
+      L.protegidas[key] = 1;
+      if (semSobrescrita) pruneBackups(MAX_BACKUPS); else L.podarDepois = true;
       return key;
     }
     /* Antes da primeira gravação do esquema 4 sobre dados mais antigos (envelope de esquema < 4 ou só o v1 legado), guarda o
@@ -573,9 +590,9 @@
         var v = null; try { v = get(ks[i]); } catch (e) { v = null; }
         if (v === raw) { L.copiaMigracao = h; return true; }
       }
-      var k = backup(raw, 'antes-de-migrar', true);
+      var k = backup(raw, 'antes-de-migrar');
       if (!k) return false;
-      L.copiaMigracao = h; L.backupKey = k; L.podarDepois = true;
+      L.copiaMigracao = h; L.backupKey = k;
       return true;
     }
     function setStatus(mode, reason) { L.mode = mode; L.reason = reason; L.persisted = mode === 'rw'; }
@@ -632,7 +649,7 @@
       } else if (raw1 !== null && raw1 !== undefined) {
         // migração v1 -> v2. O v1 original fica intacto até a primeira gravação do espelho.
         if (!v1Valid) {
-          var bk3 = backup(raw1, 'v1-ilegivel');
+          var bk3 = backup(raw1, 'v1-ilegivel', true);
           if (!bk3) setStatus('ro', 'corrupt-no-backup'); else { L.backupKey = bk3; setStatus('rw', 'corrupt-backed-up'); }
           L.mirrorOk = false; // nunca escrever por cima do v1 ilegível
         } else {
@@ -649,7 +666,7 @@
     }
 
     /* A gravação do envelope é o ponto de confirmação. A cópia v1 pode falhar separadamente. */
-    function commit(S, epoch, rev, keepBackups) {
+    function commit(S, epoch, rev) {
       var v1text = null, envText;
       try {
         if (mirror && L.mirrorOk) {
@@ -657,12 +674,7 @@
         }
         var wid = 'w' + rand();
         envText = JSON.stringify(envelope(S, epoch, rev, v1text && hash(v1text), wid));
-        try { put(KEY_V2, envText); }
-        catch (e1) {
-          if (keepBackups || errKind(e1) !== 'quota') throw e1;
-          pruneBackups(1);
-          put(KEY_V2, envText);
-        }
+        put(KEY_V2, envText); /* D-16: sob quota, falha e preserva o envelope anterior e TODAS as cópias */
       } catch (e2) { L.persisted = false; L.reason = L.lastError = errKind(e2); return false; }
       L.epoch = epoch; L.rev = rev; L.wid = wid; L.persisted = true; L.lastError = null;
       /* o estado foi gravado; se ele não couber mais num arquivo de progresso importável, avisa (não descarta nada) */
@@ -706,7 +718,7 @@
         if (rev !== L.rev || widOf(env) !== L.wid) { mergeInto(S, san(env.data, env.schema < SCHEMA).data, o.authoritative); changed = true; }
       }
       if (!copiaAntesDeMigrar(cur)) { setStatus('ro', 'migracao-sem-copia'); return status(changed); }
-      if (commit(S, L.epoch, rev + 1, false) && L.podarDepois) { L.podarDepois = false; pruneBackups(MAX_BACKUPS); }
+      if (commit(S, L.epoch, rev + 1) && L.podarDepois) rotacionar();
       return status(changed);
     }
 
@@ -724,9 +736,9 @@
         if (rev !== L.rev || widOf(cur.env) !== L.wid) mergeInto(before, san(cur.env.data, cur.env.schema < SCHEMA).data);
       }
       if (expectedEpoch != null && expectedEpoch !== epoch) return failed('O progresso mudou em outra aba. Revise os dados antes de confirmar novamente.');
-      if (cur.bad && !backup(cur.raw, 'v2-ilegivel-durante-uso', true)) return failed('Não consegui guardar o original ilegível. O progresso anterior foi mantido.');
+      if (cur.bad && !backup(cur.raw, 'v2-ilegivel-durante-uso')) return failed('Não consegui guardar o original ilegível. O progresso anterior foi mantido.');
       if (!copiaAntesDeMigrar(cur)) return failed('Não consegui guardar uma cópia do progresso no formato anterior. O progresso anterior foi mantido.');
-      var key = backup(JSON.stringify(envelope(before, epoch, rev)), mode === 'reset' ? 'antes-de-apagar' : 'antes-de-importar', true);
+      var key = backup(JSON.stringify(envelope(before, epoch, rev)), mode === 'reset' ? 'antes-de-apagar' : 'antes-de-importar');
       if (!key) return failed('Não consegui guardar uma cópia do progresso atual. O progresso anterior foi mantido.');
 
       var next = mode === 'merge' ? mergeInto(clone(before), data) : data;
@@ -735,12 +747,12 @@
         return failed('O resultado ficaria maior que o limite de 1 MB do arquivo de progresso, e não poderia ser restaurado depois. Nada foi alterado.');
       }
       var nextEpoch = mode === 'merge' ? epoch : 'rdr-' + rand();
-      if (!commit(next, nextEpoch, mode === 'merge' ? rev + 1 : 1, true)) {
+      if (!commit(next, nextEpoch, mode === 'merge' ? rev + 1 : 1)) {
         return failed('Não consegui gravar a alteração. O progresso anterior foi mantido.');
       }
       replaceContents(S, next);
       L.backupKey = key;
-      pruneBackups(MAX_BACKUPS);
+      rotacionar(); /* rotação normal só depois da cópia confirmada e da gravação concluída; a cópia desta operação fica */
       return { ok: true, status: status() };
     }
 

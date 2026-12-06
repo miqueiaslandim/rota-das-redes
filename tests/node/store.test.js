@@ -112,8 +112,16 @@ const V1 = Store.KEY_V1, V2 = Store.KEY_V2;
   for (let i = 0; i < 3; i++) ls.setItem(Store.BACKUP_PREFIX + 'x' + i, 'y'.repeat(300));
   const usado = [...ls.m].reduce((acc, [k, v]) => acc + k.length + v.length, 0); ls.quota = usado + 40;
   for (let i = 0; i < 12; i++) r.state.labs['lab-extra-' + i] = true;
+  /* D-16 (adendo F, aprovado em 06/12/2026): sob quota, NENHUMA cópia é apagada para forçar a gravação. Antes (até o checkpoint
+     M2): "cota: libera cópias antigas (mas não a primária) antes de desistir" — exigia gravar apagando cópias. */
+  const copiasAntes = JSON.stringify(ls.keysWith(Store.BACKUP_PREFIX).map(k => [k, ls.getItem(k)])), v2Antes = ls.getItem(V2);
   const s = st.save(r.state), env = JSON.parse(ls.getItem(V2));
-  ok('cota: libera cópias antigas (mas não a primária) antes de desistir', s.persisted && env.data.labs['lab-extra-11'] === true && ls.keysWith(Store.BACKUP_PREFIX).length < 3, { s, b: ls.keysWith(Store.BACKUP_PREFIX).length }); }
+  ok('cota: não apaga cópias para gravar; falha, mantém o envelope anterior e as 3 cópias intactas', !s.persisted && s.reason === 'quota' && /cheio/.test(s.message) &&
+    ls.getItem(V2) === v2Antes && env.data.labs['lab-extra-11'] === undefined &&
+    JSON.stringify(ls.keysWith(Store.BACKUP_PREFIX).map(k => [k, ls.getItem(k)])) === copiasAntes, { s, b: ls.keysWith(Store.BACKUP_PREFIX).length });
+  ls.quota = Infinity; const s2 = st.save(r.state);
+  ok('cota liberada depois: grava o estado pendente e as cópias continuam', s2.persisted && JSON.parse(ls.getItem(V2)).data.labs['lab-extra-11'] === true &&
+    ls.keysWith(Store.BACKUP_PREFIX).length === 3, { s2, b: ls.keysWith(Store.BACKUP_PREFIX).length }); }
 { const ls = new FakeLS(); ls.failGet = () => secErr(); const st = mk(ls); let r, e = null; try { r = st.load(); r.state.labs.a = true; st.save(r.state); } catch (x) { e = x; }
   ok('bloqueado: não lança, funciona em memória e explica', !e && r.status.mode === 'memory' && !r.status.persisted && /bloqueou/.test(r.status.message) && r.state.labs.a === true); }
 { const ls = new FakeLS(); ls.failSet = () => secErr(); const st = mk(ls), r = st.load(); r.state.labs.a = true; const s = st.save(r.state);

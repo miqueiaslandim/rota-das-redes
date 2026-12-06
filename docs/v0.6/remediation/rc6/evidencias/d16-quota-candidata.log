@@ -1,0 +1,13 @@
+PASS [R] quota na gravação: nenhuma cópia é apagada; a gravação falha e o envelope anterior fica intacto
+PASS [R] quota na gravação: o estado em memória continua e, liberado espaço, grava uma vez só (sem duplicar XP, tentativas ou aprovações)
+PASS [R] quota na cópia do carregamento: nenhuma cópia existente é apagada; somente leitura com aviso
+PASS [R] rotação só depois da operação concluída: carregar cria a cópia sem apagar nenhuma; a gravação bem-sucedida faz a rotação
+PASS [N] recarregar sem gravar não acumula cópias idênticas (crescimento limitado)
+PASS [R] cópia não confirmada (gravação aceita sem ficar guardada) não autoriza Reset
+PASS [K] falha da cópia obrigatória antes de Reset ou de Replace: operação recusada; envelope, cópias e memória intactos
+PASS [N] quota na gravação do Reset (depois da cópia): recusado; envelope e cópias antigas intactos; a cópia nova fica
+PASS [K] rotação normal: Reset bem-sucedido mantém as 3 cópias mais novas, incluindo a "antes-de-apagar"
+PASS [K] falha da cópia anterior à migração: nada é gravado, nenhuma cópia apagada, somente leitura
+PASS [R] quota depois da cópia de migração e antes da gravação: envelope anterior e as 4 cópias intactos; depois, migra uma vez e faz a rotação
+
+11 passaram, 0 falharam

@@ -42,6 +42,9 @@ def quiz_acertar(pg):
     return pg.evaluate("window.QUIZ.find(x=>x.q===%s).id" % json.dumps(prompt))
 
 def xp_text(pg): return pg.inner_text("#xp .xp-n") if pg.locator("#xp .xp-n").count() else ""
+def pend_n(pg):  # XP pendente ("+N não salvo") exibido à parte no cabeçalho; 0 se não houver
+    t = pg.inner_text("#xp .xp-pend") if pg.locator("#xp .xp-pend").count() else ""
+    return int(t.split()[0].lstrip("+")) if t else 0
 
 PROG = {"labs": {"lab1": True}, "tickets": {"t1": True}, "qh": {"q101": 1, "q102": 0}, "trlv": {"1": 5}, "pcapN": 2,
         "trainer": {"answered": 10, "correct": 7, "streak": 2, "best": 4}, "quiz": {"best": {"1": 80}}, "placement": None,
@@ -125,12 +128,22 @@ with sync_playwright() as p:
     with pg.expect_download() as d: pg.click("text=Baixar meu progresso")
     dl = json.load(open(d.value.path()))
     ok("bloqueado: ainda dá para baixar o progresso da memória", dl["schema"] == ESQUEMA and dl["data"]["gm"]["xp"] > 0)
+    # D-17: o XP "não salvo" exibido é exatamente o XP em memória (o do arquivo baixado); nada aparece como confirmado
+    ok("bloqueado: XP não salvo = XP em memória; confirmado = 0", pend_n(pg) == dl["data"]["gm"]["xp"] and xp_text(pg).startswith("0 "), (pend_n(pg), dl["data"]["gm"]["xp"], xp_text(pg)))
     ctx.close()
     cheio = "(function(){var o=Storage.prototype.setItem;Storage.prototype.setItem=function(){var e=new Error('The quota has been exceeded.');e.name='QuotaExceededError';throw e}})();"
     ctx, pg, errs = new_page(b, init=cheio)
     quiz_acertar(pg); pg.evaluate("location.hash='#trilha'"); pg.wait_for_selector("#store-notice")
     # rc.6 (TEC-01, aprovação 7.5): mantém o XP na tela, como "não salvo"; o saldo gravado continua 0
     ok("cota excedida: avisa 'cheio', mantém XP na tela e não quebra", "cheio" in pg.inner_text("#store-notice") and not errs and xp_text(pg).startswith("0 ") and "não salvo" in pg.inner_text("#xp"), (pg.inner_text("#store-notice"), errs, pg.inner_text("#xp")))
+    # D-17: o armazenamento confirma que nada foi gravado; o "não salvo" é o XP em memória; após recarregar, nada aparece como confirmado
+    gravado = pg.evaluate("() => localStorage.getItem('rota-das-redes:v2')")
+    pg.evaluate("location.hash='#progresso'"); pg.wait_for_selector("#meu-progresso")
+    with pg.expect_download() as d: pg.click("text=Baixar meu progresso")
+    mem = json.load(open(d.value.path()))["data"]["gm"]["xp"]
+    ok("cota excedida: nada gravado; XP não salvo = XP em memória (%d)" % mem, gravado is None and mem > 0 and pend_n(pg) == mem, (gravado is None, mem, pend_n(pg)))
+    pg.reload(); pg.wait_for_selector("#xp .xp-n")
+    ok("cota excedida: após recarregar, o XP não gravado não aparece como confirmado nem como pendente", xp_text(pg).startswith("0 ") and pg.locator("#xp .xp-pend").count() == 0, pg.inner_text("#xp"))
     ctx.close()
 
     # ---------- 6. exportar e importar pela interface ----------
