@@ -382,3 +382,92 @@ Correções descartadas: esperar tempo fixo (frágil); criar outro canal entre a
 - Autorrevisão.
 
 **Backlog pós-lançamento:** RC6-BKL-01 (rotação com 4 cópias), registrado em `BACKLOG.md`, sem correção.
+
+## Decisão sobre o CON-02 (06/12/2026)
+
+O mantenedor aprovou o encerramento operacional da correção do CON-02, para continuidade do desenvolvimento, com referência no checkpoint `aaa4ea1251f97f9ab89e425e59cc4b03e8e62ed3`. Não é homologação nem autorização de publicação. A revisão independente da correção entra no M5, com a consolidação final. Os riscos residuais ficam preservados (`MATRIZ-RC6.md`, CON02-D).
+
+## M3 · Central (E4) e matriz da errata (E5)
+
+Autorização de 06/12/2026: executar o M3 conforme o plano mestre.
+- Baseline: `aaa4ea1251f97f9ab89e425e59cc4b03e8e62ed3`.
+- Código testado: `d03c339460161c42c0071ac7980ca0aa218bb060`.
+- Rodada ampla de regressão: sobre `4647eeb8d1307a2fb15f859a587e9d6f2f012f54`. O commit seguinte (`d03c339`) só muda o texto de um aviso e acrescenta um teste, revalidados pelos testes diretamente afetados.
+
+### E4 · Causas e correções
+
+| Item | Causa (reproduzida em `aaa4ea1`) | Correção mínima |
+|---|---|---|
+| NT-01 | O rascunho do final usava o mesmo endereço do atendimento comum em avaliação (`avaliacao:<id>`); iniciar o final sobrescrevia o rascunho comum, e um final antigo aparecia como comum | Endereço próprio `final:<id>`; migração do endereço antigo na leitura; lobby do final com "Continuar" e "Recomeçar o desafio final" (`view-noc.js`) |
+| NT-02 | `closeIncident` aplicava `SESS.xpFor` também ao final: 500 → 555, com o crédito "uma vez" da Central consumido | O final não chama o crédito de XP; o relatório diz que o final não dá XP. Os demais modos ficam inalterados (DC-01) |
+| NT-03 | Escolher e iniciar o final não revalidavam pré-requisitos nem geração: depois de reset em outra aba, o final abria e gravava rascunho na nova geração | Revalidação na trava, sobre o progresso absorvido, ao escolher, iniciar, retomar e registrar; a geração conferida é a usada na gravação. Sem armazenamento, recusa com a causa real |
+| AD-C | Rascunhos não entravam em nenhuma cópia (EV-09) | Bloco opcional `central` no arquivo existente (D-04), verificado e dentro de 1 MiB; restaurar só torna retomável; avisos nas áreas existentes (D-12) |
+
+Sem chave canônica nova, sem mudança de esquema (continua 4), sem dependência e sem tela nova. Questões, gabaritos, critérios RDR, rubricas, incidentes e valores de XP dos demais modos ficaram inalterados.
+
+### E5 · Errata
+
+`ERRATA-R2-MATRIZ.md`: matriz completa dos 14 itens, com 10 candidatos inequívocos e 4 pedagógicos (com opções); referências conferidas na fonte primária, salvo indicação.
+- **Nada integrado:** D-03 está pendente, e o banco `r1` continua byte a byte igual (`5f035b98…`).
+- Divergência registrada: o `dan15` tem uma proposta técnica que não muda o gabarito; a reclassificação fica com o mantenedor.
+
+### Testes (antes e depois)
+
+| Teste | Baseline `aaa4ea1` | Candidata |
+|---|---|---|
+| `central_final_test.py` (novo) | 30 verificações, 23 falhas; todas as [K] passam | 34/34 em `d03c339` |
+| `m3-central.test.js` (novo, contrato do arquivo) | 0/7 (função inexistente) | 7/7 |
+| `central_rollback_m3.py` (novo; rc.5 real nos dois sentidos) | — | 10/10 |
+
+### Regressão (Chrome for Testing 158 · Node 22.23.5)
+
+| Validação | Resultado | Evidência |
+|---|---|---|
+| Suíte Node | 37/37 (em `4647eeb` e em `d03c339`) | `m3-node-*.log` |
+| Suíte de interface completa | 24/25 em `4647eeb`; só `desafio_test.py` falha (**preexistente**, 47 PASS e timeout, idêntico); `progress_storage_test.py` passou nesta rodada (a intermitência continua registrada, sem reclassificação) | `m3-ui-4647eeb.log`, `m3-desafio-direto-4647eeb.log` |
+| Versões reais | 62/62 | `m3-versoes-reais-4647eeb.log` |
+| Migração no navegador | 16/16 | `m3-migracao-navegador-4647eeb.log` |
+
+**Não executados:** Firefox e WebKit (bloqueados); Safari real; aparelhos físicos; leitor de tela; CI remoto; teste entre origens (E7).
+
+### Quality Gate · M3 (R3 · autorrevisão)
+
+**Gatilhos R3:** dados do estudante (rascunhos, tentativas finais, XP), importação de arquivo externo e concorrência entre abas.
+
+| # | Área | Critérios: resultado | Verificação |
+|---|---|---|---|
+| 3 | Arquitetura | Sem chave canônica nova, sem esquema novo; bloco opcional no arquivo existente; regra na própria Central: passou | Validado (inspeção) |
+| 4 | Rastreabilidade | NT-01, NT-01-RB, NT-02, NT-03, NT-03-pre, AD-C, AD-C-K, PED-01 e CON02-D em `MATRIZ-RC6.md`: passou | Validado (inspeção) |
+| 5 | Revisão de código | Diff desde `aaa4ea1` revisado; 1 defeito meu achado e corrigido (aviso errado sem armazenamento, `d03c339`); defeitos nos meus próprios testes, corrigidos antes do commit: checks que passavam na baseline pela razão errada (XP do modo comum; rascunho comum "retomável"); rótulos [R], [N] e [K] trocados; esperas fixas trocadas por desfechos; um seletor que pulava um check em silêncio; uma aba aberta antes da preparação; e um cenário do NT-03 que não exercitava a revalidação na trava: passou | Validado |
+| 6 | Validação funcional | NT-01, NT-02, NT-03 e AD-C pela interface: passou | Validado (Chromium) |
+| 7 | Unitários e integração | 37/37; `m3-central` 7/7: passou | Validado |
+| 8 | Regressão | Interface 24/25 (falha preexistente idêntica); versões reais 62/62; migração 16/16: passou | Validado (Chromium) |
+| 9 | Adversariais | Bloco adulterado; versão desconhecida; arquivo grande; aba sem o evento do reset; duas abas no mesmo final; armazenamento indisponível: passou | Validado |
+| 10 | Segurança | Bloco importado validado inteiro (verificação) e por registro (chave, `checkRecord`, modo, finalidade); retomada pelo mesmo motor que já reconstrói os rascunhos locais; sem comunicação externa (`privacy_test.py`, `csp_test.py` na suíte): passou. A verificação do bloco detecta corrupção, não adulteração intencional (limite declarado, como o `check` existente) | Parcialmente validado |
+| 12 | Integridade | Rascunho comum preservado; nenhum XP no final; crédito regular intacto; restaurar não cria tentativa nem XP; Combinar mantém o local: passou | Validado |
+| 13 | Concorrência | Revalidação na trava; aba sem o evento; duas abas encerrando o mesmo final (uma tentativa): passou no Chromium | Validado (Chromium) |
+| 14 | Dependências | Nenhuma: passou | Validado |
+| 16 | Acessibilidade | Botões e avisos nos componentes existentes; axe e teclado na suíte: passou | Validado (automático) |
+| 17 | Compatibilidade | rc.5 real nos dois sentidos: passou. **Firefox e WebKit: bloqueados** | **Bloqueado** em parte |
+| 19 | Documentação | Matriz, migração e recuperação, plano, errata e este checkpoint: passou | Validado (inspeção) |
+| 20 | Migração e rollback | Rascunhos no endereço antigo migrados; rollback com a rc.5 real: passou | Validado (Chromium) |
+| 21 | Checkpoints | Bundle cumulativo desde `4fd1ccd` (ver a entrega) | ver arquivo de entrega |
+
+**Parecer M3: INCONCLUSIVO** (regra 2): compatibilidade em Firefox e WebKit bloqueada; errata dependente de D-03. Não há falha confirmada aberta introduzida pelo M3. Isto é avanço interno, **não** homologação nem prontidão para a segunda beta ou para o lançamento.
+
+**Defeitos confirmados:** nenhum aberto. O defeito encontrado na revisão crítica foi corrigido em `d03c339` e reverificado.
+
+**Riscos residuais:**
+- `historyError = 'pre'` verificado só por inspeção: não há caminho de interface conhecido que o exercite.
+- Um rascunho final antigo mais velho que o novo do mesmo incidente (duas versões abertas ao mesmo tempo) é descartado na migração.
+- A verificação do bloco `central` não impede adulteração intencional, como no restante do arquivo.
+- A errata depende de revisão humana dos textos (RR-08).
+- O risco do CON-02 continua como registrado.
+
+**Limitações ambientais:** Firefox, WebKit, Safari real, aparelhos e leitor de tela indisponíveis; CI remoto não executado; Playwright 1.63.0 local (CI 1.65.3).
+
+**Pendências para a revisão independente (M5):**
+1. `view-noc.js`: `keyOf`, `migrarFinais`, `comFinalPermitido`, `closeIncident`, `restaurarRascunhos`.
+2. `store.js`: `exportarComCentral` e `parseImport`.
+3. Reproduzir `central_final_test.py` em `aaa4ea1` e em `d03c339`.
+4. Conferir os textos da errata contra as referências.

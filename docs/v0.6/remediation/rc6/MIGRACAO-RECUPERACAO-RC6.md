@@ -1,4 +1,4 @@
-# RC.6 · Migração, recuperação, compatibilidade e capacidades (M1 e M2)
+# RC.6 · Migração, recuperação, compatibilidade e capacidades (M1, M2 e M3)
 
 Escopo: o armazenamento local da candidata RC.6 (branch local `claude/v0.6-rc6`), em desenvolvimento. Não é procedimento de publicação. As evidências estão em `evidencias/` e na `MATRIZ-RC6.md`.
 
@@ -15,6 +15,13 @@ Escopo: o armazenamento local da candidata RC.6 (branch local `claude/v0.6-rc6`)
 | Revisão da rubrica | `rubric` (já gravado pela Central) | rubrica com que a nota da Central foi dada |
 
 As chaves continuam as mesmas: `rota-das-redes:v2` (envelope), `rota-das-redes:v1` (espelho), `rota-das-redes:backup:*` (cópias, no máximo 3 na rotação) e `rota-das-redes:noc:*` (rascunhos e preferências da Central, fora do envelope). Não há chave canônica nova (D-01).
+
+**Rascunhos da Central (M3, NT-01):** dentro de `rota-das-redes:noc:atendimentos`, o rascunho do desafio final RDR-NT tem endereço próprio, `final:<incidente>`; antes usava `avaliacao:<incidente>`, o mesmo do atendimento comum. Um rascunho final no endereço antigo (gravado pela rc.5) passa ao novo na leitura. Se houver um em cada endereço, fica o mais recente. A rc.5 ignora o endereço novo e, com o esquema 4, não grava atendimentos (`central_rollback_m3.py`).
+
+**Arquivo de progresso (M3, AD-C, D-04):** bloco **opcional** `central` (`{ v: 1, itens }`) com os atendimentos em andamento, fora de `data` e com verificação própria (`checkCentral`). A verificação detecta corrupção; não é controle de segurança. Regras:
+- Sem atendimentos em andamento, o arquivo é idêntico ao formato anterior.
+- O bloco entra só se o arquivo continuar dentro de 1 MiB; se não couber, fica de fora, com aviso.
+- Um bloco inválido é recusado inteiro, e o progresso continua importável.
 
 ## 2. Migração para o esquema 4
 
@@ -39,8 +46,12 @@ As chaves continuam as mesmas: `rota-das-redes:v2` (envelope), `rota-das-redes:v
 | Desfazer um "Apagar" ou um "Substituir" | cópia "antes-de-apagar" ou "antes-de-importar" → Baixar → Restaurar de arquivo | `caracterizacao-rc6.test.js` (Reset e recuperação) |
 | Aba da beta 0.5 aberta na mesma origem apagou (exceção D-01) | cópia "antes-de-apagar" gravada pela própria 0.5 → Restaurar | `migracao-rc6.test.js` [K] |
 | Arquivo maior que 1 MB | recusado; nada é alterado | `migracao-rc6.test.js` |
+| Atendimentos da Central em andamento (M3, AD-C) | **Baixar meu progresso** (inclui o bloco `central`, quando cabe) → **Restaurar de arquivo**. Substituir: os atendimentos passam a ser os do arquivo, na nova geração. Combinar: entram os que não existem no navegador; o local do mesmo endereço é mantido. Restaurar só torna retomável: não encerra, não corrige, não aprova e não dá XP. O final restaurado só é retomado com os pré-requisitos (NT-03). | `m3-central.test.js`; `central_final_test.py` (AD-C) |
 
-Não são recuperáveis: dados que nunca estiveram numa cópia (por exemplo, aprovações perdidas na rc.4) e rascunhos da Central, que não entram no backup (M3, D-04).
+
+Não são recuperáveis:
+- dados que nunca estiveram numa cópia (por exemplo, aprovações perdidas na rc.4);
+- atendimentos em andamento que não estão num arquivo baixado: as cópias de segurança internas e os arquivos baixados antes do M3 não os contêm. A interface avisa isso em Meu progresso.
 
 ## 4. Compatibilidade (dados gravados pela RC.6, esquema 4)
 

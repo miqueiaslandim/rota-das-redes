@@ -12,7 +12,14 @@
 
 ## 0. Situação após a execução de M1 e M2 (06/12/2026)
 
-M1 e M2 foram implementados com commits locais em `claude/v0.6-rc6`. Situação por requisito: `MATRIZ-RC6.md`. Evidências, compatibilidade e limites: `MIGRACAO-RECUPERACAO-RC6.md`. Pareceres e checkpoints: `CHECKPOINT-RC6.md` e `RELATORIO-M1-M2.md`. M3, M4 e M5 continuam **não autorizados**.
+M1 e M2 foram implementados com commits locais em `claude/v0.6-rc6`. Situação por requisito: `MATRIZ-RC6.md`. Evidências, compatibilidade e limites: `MIGRACAO-RECUPERACAO-RC6.md`. Pareceres e checkpoints: `CHECKPOINT-RC6.md` e `RELATORIO-M1-M2.md`.
+
+**Atualização de 06/12/2026:**
+- O CON-02 teve o encerramento operacional aprovado; a revisão independente da correção entra no M5.
+- O **M3 foi autorizado e executado**:
+  - E4: NT-01 com AD-C, NT-02 e NT-03, implementados em `4647eeb`;
+  - E5: matriz completa da errata em `ERRATA-R2-MATRIZ.md`, **sem integração**, porque D-03 está pendente.
+- M4 e M5 continuam **não autorizados**.
 
 **Decisões surgidas na execução (resolvidas em 06/12/2026):**
 - **D-16.** Aprovada a correção. Sob quota, nada é apagado; a rotação só ocorre depois da operação concluída. Implementado em `4a10773`.
@@ -701,8 +708,8 @@ Estão nas fichas da seção 6.2. Um item só passa quando **todos** os seus cri
 |---|---|---|---|
 | D-01 | Contrato da beta 0.5 (INT-01): aceitar com mitigação, isolar em chave nova ou retirar da origem | liberação da 2ª beta; não bloqueia E1 | (a) + (c): menor intervenção, com risco declarado; (b) só se o risco não for aceito |
 | D-02 | Política dos resultados históricos com a errata: manter a correção `r1` (sem recorreção) e como rotular | E5 | Manter `r1`, sem recorreção automática; rótulo discreto "corrigida pela revisão 1 do banco" e nota de errata |
-| D-03 | Aprovação item a item da errata (texto proposto) | integração na `r2` | Seção 6.3 |
-| D-04 | Mecanismo de recuperação de rascunhos: bloco no arquivo atual ou artefato complementar | E4 | Decidir depois de uma prova de conceito em E4, pelo critério do adendo C (menor intervenção compatível) |
+| D-03 | Aprovação item a item da errata (texto proposto) | integração na `r2` | `ERRATA-R2-MATRIZ.md` (textos propostos, referências conferidas, opções dos itens pedagógicos) |
+| D-04 · **decidido (4.1) e implementado no M3** | Mecanismo de recuperação de rascunhos: bloco no arquivo atual ou artefato complementar | E4 | Bloco opcional `central` no arquivo existente (`4647eeb`) |
 | D-05 | Incluir PCAP-V6 antes da 2ª beta | E6 | Incluir (o investigador recomenda; correção localizada) |
 | D-06 | Adotar a prevenção CQL-01 na RC.6 e definir os shells suportados | E6 | Adotar, com shells POSIX testados e PowerShell/cmd declarados como não garantidos |
 | D-07 | Adotar CQL-02, POL-03, POL-04 (opcionais) | E6 | POL-04 sim (trivial); CQL-02 e POL-03 a critério |

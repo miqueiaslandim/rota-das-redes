@@ -1,0 +1,13 @@
+FAIL [K] sem atendimentos em andamento, o arquivo é igual ao formato anterior (sem campos novos) :: Store.exportarComCentral is not a function
+FAIL [N] ida e volta: o bloco volta inteiro e o progresso não muda :: Store.exportarComCentral is not a function
+FAIL [N] bloco adulterado ou de versão desconhecida: recusado inteiro, o progresso continua importável :: Store.exportarComCentral is not a function
+FAIL [K] arquivo sem o bloco (versões anteriores): nada a restaurar, sem aviso :: Expected values to be strictly equal:
++ actual - expected
+
++ undefined
+- null
+
+FAIL [N] o arquivo nunca passa de 1 MiB: atendimentos que não cabem saem do arquivo (contados), o progresso fica :: Store.exportarComCentral is not a function
+FAIL [K] versões anteriores (rc.5) continuam recusando o arquivo de esquema 4, com ou sem o bloco :: Store.exportarComCentral is not a function
+FAIL [N] os registros exportados continuam válidos para a retomada (checkRecord) :: Store.exportarComCentral is not a function
+0 passaram, 7 falharam
