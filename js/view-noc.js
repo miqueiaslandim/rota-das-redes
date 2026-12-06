@@ -28,19 +28,34 @@
   var P = (function () { var p = readJSON(PKEY) || {}; return { font: Math.min(20, Math.max(11, +p.font || 13)), h: p.h > 150 && p.h < 3000 ? +p.h : null, guia: p.guia !== false, mode: p.mode === 'avaliacao' ? 'avaliacao' : 'treino' }; })();
   M.mode = P.mode;
   function savePrefs() { writeJSON(PKEY, P); }
-  function keyOf(mode, id) { return mode + ':' + id; }
+  /* NT-01 (rc.6): o rascunho do desafio final tem endereço próprio ("final:<id>"); antes ele usava o mesmo do atendimento
+     comum em avaliação ("avaliacao:<id>") e iniciar o final apagava o rascunho comum sem perguntar. */
+  function keyOf(mode, id, final) { return final === 'rdr-nt' ? 'final:' + id : mode + ':' + id; }
+  var KEY_RE = /^(treino|avaliacao|final):[a-z0-9-]{1,60}$/;
+  /* rascunho final gravado no endereço antigo (versões anteriores): passa para o endereço próprio. Se já existir um no
+     endereço novo (duas versões abertas ao mesmo tempo), fica o mais recente. */
+  function migrarFinais(o) {
+    Object.keys(o.items).forEach(function (k) {
+      var rec = o.items[k], m = /^avaliacao:(.+)$/.exec(k);
+      if (!m || !rec || rec.final !== 'rdr-nt') return;
+      var nk = 'final:' + m[1], cur = o.items[nk];
+      if (!cur || (rec.upd || 0) > (cur.upd || 0)) o.items[nk] = rec;
+      delete o.items[k];
+    });
+    return o;
+  }
   function generation() { return M.generation ? M.generation() : null; }
   function sameGeneration(record, epoch) {
     return epoch !== null && (record.epoch === epoch || (!record.epoch && epoch.indexOf('rdr-') !== 0));
   }
   function loadAll(epoch) {
     var o = readJSON(SKEY);
-    if (o && o.v === 1 && o.items && typeof o.items === 'object' && sameGeneration(o, epoch)) return o;
+    if (o && o.v === 1 && o.items && typeof o.items === 'object' && sameGeneration(o, epoch)) return migrarFinais(o);
     return { v: 1, epoch: epoch, items: {} };
   }
-  function listSaved() { var all = loadAll(generation()).items, out = {}; Object.keys(all).forEach(function (k) { if (/^(treino|avaliacao):[a-z0-9-]{1,60}$/.test(k) && !SESS.checkRecord(all[k])) out[k] = all[k]; }); return out; }
-  function forget(mode, id, epoch, attemptId) {
-    var all = loadAll(epoch), k = keyOf(mode, id), candidate = all.items[k];
+  function listSaved() { var all = loadAll(generation()).items, out = {}; Object.keys(all).forEach(function (k) { if (KEY_RE.test(k) && !SESS.checkRecord(all[k])) out[k] = all[k]; }); return out; }
+  function forget(mode, id, epoch, attemptId, final) {
+    var all = loadAll(epoch), k = keyOf(mode, id, final), candidate = all.items[k];
     if (candidate && (!attemptId || attemptId === savedAttemptId(candidate))) {
       delete all.items[k]; writeJSON(SKEY, all);
     }
@@ -51,7 +66,7 @@
     M.withLock(function () {
       if (M.sess !== s || s.closed) return;
       if (epoch === null || generation() !== epoch) { M.saveErr = 'geracao'; showSave(); return; }
-      var all = loadAll(epoch), k = keyOf(s.mode, s.def.id), cur = all.items[k];
+      var all = loadAll(epoch), k = keyOf(s.mode, s.def.id, M.final), cur = all.items[k];
       /* Preserva a tentativa gravada em outra aba depois de abrir esta. */
       if (cur && cur.tab && cur.tab !== TAB && cur.upd > M.savedAt) { M.saveErr = 'outra-aba'; showSave(); return; }
       var rec = s.toRecord(); rec.upd = Date.now(); rec.tab = TAB; rec.attemptId = M.attemptId; rec.ui = { dev: M.dev, panel: M.panel }; if (M.final) rec.final = M.final;
@@ -72,6 +87,7 @@
   function ago(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'agora há pouco' : m < 60 ? 'há ' + m + ' min' : m < 1440 ? 'há ' + Math.round(m / 60) + ' h' : 'há ' + Math.round(m / 1440) + ' dia(s)'; }
   var KIND = { router: 'roteador', l3switch: 'switch multicamada', switch: 'switch', host: 'estação' };
   var IC = W.Icones;
+  var SEM_PRE = 'O desafio final do RDR-NT não está disponível: os pré-requisitos não estão cumpridos no progresso atual (ele pode ter sido apagado ou substituído em outra aba).';
   var PRIV = /^(conf|configure|debug|undebug|clear|write|copy|reload|sh(o|ow)?\s+(run|running|start|startup))/i;
 
   W.RR_VIEWS.noc = function (ctx) {
@@ -88,20 +104,24 @@
     function lobby() {
       /* desafio final do RDR-NT (critérios v1.2): iniciado pela página do reconhecimento; só em modo avaliação */
       var finalRdr = ctx.ui.nocFinal === 'rdr-nt';
+      /* NT-03: a escolha do incidente final só aparece com os pré-requisitos (ou o final já aprovado) no progresso atual */
+      if (finalRdr && !ctx.finalPermitido()) { ctx.ui.nocFinal = null; finalRdr = false; ctx.toast(SEM_PRE); }
       if (finalRdr) M.mode = 'avaliacao';
       var noc = S.noc || {}, saved = listSaved(), aval = M.mode === 'avaliacao';
       var modeBtns = h('div', { class: 'row noc-mode', role: 'group', 'aria-label': 'Modo de atendimento' }, [['treino', 'Treino'], ['avaliacao', 'Avaliação às cegas']].map(function (m) {
         return h('button', { type: 'button', class: 'chip', 'aria-pressed': M.mode === m[0] ? 'true' : 'false', onClick: function () { M.mode = m[0]; P.mode = m[0]; savePrefs(); ctx.rerender(false); } }, m[1]);
       }));
       var rows = INC.list.map(function (d) {
-        var r = noc[d.id], k = keyOf(M.mode, d.id), rec = saved[k], st;
+        var r = noc[d.id], k = finalRdr ? keyOf('avaliacao', d.id, 'rdr-nt') : keyOf(M.mode, d.id), rec = saved[k], st;
         if (aval) st = r && r.an ? 'Avaliado ' + r.an + 'x' + (r.a ? ' · melhor nota às cegas ' + r.a : '') : 'Não avaliado';
         else if (r) {
           var attempts = Object.values(r.attempts || {});
           var complete = attempts.some(function (a) { return a.outcome === 'resolvido' && a.understood && a.validated; });
           st = (complete ? 'Resolvido e compreendido' : r.r ? 'Serviço restaurado em atendimento anterior' : 'Atendido, sem resolver') + ' · melhor nota ' + r.sc;
         } else st = rec ? 'Em andamento' : 'Novo';
-        var actions = finalRdr ? [btn('Atender como desafio final', function () { ctx.ui.nocFinal = null; open(d.id, 'avaliacao', 'rdr-nt'); }, 'primary small')]
+        var actions = finalRdr ? (rec ? [btn('Continuar o desafio final', function () { resume(k); }, 'primary small'),
+              confirmBtn('rec-' + k, 'Recomeçar o desafio final', 'Confirmar: descartar e recomeçar', function () { open(d.id, 'avaliacao', 'rdr-nt'); })]
+            : [btn('Atender como desafio final', function () { open(d.id, 'avaliacao', 'rdr-nt'); }, 'primary small')])
           : rec ? [btn('Continuar', function () { resume(k); }, 'primary small'), confirmBtn('rec-' + k, 'Recomeçar', 'Confirmar: descartar e recomeçar', function () { open(d.id, M.mode); })]
           : [btn(r ? 'Atender de novo' : 'Atender', function () { open(d.id, M.mode); }, 'primary small')];
         return h('li', { class: 'noc-q' },
@@ -119,7 +139,7 @@
         h('div', null, h('h1', { class: 'page-title' }, 'Central de Operações'),
           h('p', { class: 'lvinfo' }, 'Atenda chamados em uma rede simulada: investigue com o terminal, registre evidências e hipóteses, corrija, valide e documente. A causa não é revelada: você descobre.')),
         finalRdr ? h('section', { class: 'card', id: 'noc-final', 'aria-labelledby': 'noc-final-h' }, h('h2', { id: 'noc-final-h', class: 'h-sm' }, 'Desafio final RDR-NT'),
-          h('p', null, 'Escolha um incidente. O atendimento será em modo avaliação (sem dicas nem guia) e ficará registrado como desafio final. Aprovação na mesma tentativa: nota 80 ou mais, serviço restaurado, causa raiz corrigida, compreensão e validação.'),
+          h('p', null, 'Escolha um incidente. O atendimento será em modo avaliação (sem dicas nem guia) e ficará registrado como desafio final. Aprovação na mesma tentativa: nota 80 ou mais, serviço restaurado, causa raiz corrigida, compreensão e validação. O desafio final não dá XP: a recompensa é a elegibilidade ao RDR-NT. Um atendimento comum em andamento no mesmo chamado continua guardado.'),
           h('div', { class: 'row' }, btn('Cancelar o desafio final', function () { ctx.ui.nocFinal = null; ctx.rerender(false); }, 'small'))) : null,
         finalRdr ? null : h('section', { class: 'card noc-modes', 'aria-labelledby': 'noc-modo' }, h('h2', { id: 'noc-modo', class: 'h-sm' }, 'Modo'), modeBtns,
           h('p', { class: 'muted' }, aval
@@ -144,18 +164,30 @@
     }
     function reset0() { stop(); M.dev = null; M.outs = {}; M.hist = {}; M.hevOpen = {}; M.panel = 'evid'; M.report = null; M.xp = []; M.confirm = null; M.logFilter = { dev: '', q: '' }; M.zoom = { k: 1, x: 0, y: 0 }; M.max = null; M.warn = []; M.saveErr = null; M.closedAt = null; M.historySaved = false; M.historyError = null; M.savedAt = 0; M.lastAct = Date.now(); M.layer = { addr: false, proto: false }; }
     function attach(s) { s.onChange = function () { M.lastAct = Date.now(); schedule(); }; }
-    function open(id, mode, final) {
+    /* NT-03: iniciar ou retomar o final revalida, dentro da trava e sobre o progresso já absorvido das outras abas, os
+       pré-requisitos e a geração; a geração conferida é a que o atendimento usa para gravar. */
+    function comFinalPermitido(fn) {
+      M.withLock(function () { ctx.refreshSavedProgress(); return ctx.finalPermitido() ? { epoch: generation() } : null; }).then(function (ok) {
+        if (ok && ok.epoch !== null) { fn(ok.epoch); return; }
+        ctx.ui.nocFinal = null; ctx.toast(SEM_PRE); ctx.rerender(false);
+      }, function () { ctx.toast('Não consegui confirmar os pré-requisitos do desafio final. Tente de novo.'); });
+    }
+    function open(id, mode, final, epochFinal) {
+      if (final === 'rdr-nt' && epochFinal === undefined) { comFinalPermitido(function (ep) { open(id, mode, final, ep); }); return; }
+      ctx.ui.nocFinal = null;
       reset0(); var aval = mode === 'avaliacao';
       M.final = aval && final === 'rdr-nt' ? 'rdr-nt' : null;
-      M.epoch = generation(); M.attemptId = newAttemptId();
+      M.epoch = M.final ? epochFinal : generation(); M.attemptId = newAttemptId();
       M.sess = SESS.create(id, { mode: mode, blind: aval && isBlind(id) }); attach(M.sess);
       M.savedAt = Date.now();
       persist(); ctx.rerender(false);
     }
-    function resume(k) {
-      var epoch = generation(), rec = loadAll(epoch).items[k], r = SESS.restore(rec);
+    function resume(k, epochFinal) {
+      if (/^final:/.test(k) && epochFinal === undefined) { comFinalPermitido(function (ep) { resume(k, ep); }); return; }
+      ctx.ui.nocFinal = null;
+      var epoch = epochFinal !== undefined ? epochFinal : generation(), rec = loadAll(epoch).items[k], r = SESS.restore(rec);
       if (r.error) { ctx.toast('Não foi possível retomar o atendimento (' + r.error + '). Use Recomeçar para abrir outra tentativa.'); ctx.rerender(false); return; }
-      reset0(); M.epoch = epoch; M.attemptId = savedAttemptId(rec); M.final = rec.final === 'rdr-nt' && rec.mode === 'avaliacao' ? 'rdr-nt' : null;
+      reset0(); M.epoch = epoch; M.attemptId = savedAttemptId(rec); M.final = /^final:/.test(k) && rec.final === 'rdr-nt' && rec.mode === 'avaliacao' ? 'rdr-nt' : null;
       M.sess = r.sess; attach(M.sess); M.warn = r.warn; M.savedAt = rec.upd || 0;
       var ui = rec.ui || {}; if (ui.dev && M.sess.lab.devices[ui.dev]) M.dev = ui.dev; if (/^(evid|hip|logs|mud|dicas|fech)$/.test(ui.panel || '')) M.panel = ui.panel;
       if (M.sess.mode === 'avaliacao' && M.panel === 'dicas') M.panel = 'evid';
@@ -563,6 +595,7 @@
         M.historyError = null;
         ctx.refreshSavedProgress();
         if (epoch === null || generation() !== epoch) { M.historyError = 'geracao'; return; }
+        if (M.final && !ctx.finalPermitido()) { M.historyError = 'pre'; return; } /* NT-03 */
         var noc = S.noc = S.noc || {}, old = noc[id], oldGm = Sim.clone(S.gm);
         var existing = old && old.attempts && old.attempts[attemptId];
         if (existing) {
@@ -574,7 +607,8 @@
           blind: r.asCegas, restored: r.resolvido, rootCorrected: r.raizCorrigida, understood: r.compreendeu,
           validated: SESS.validated(r), closedAt: closedAt, outcome: r.status.real, final: M.final || undefined,
           rc: M.final && W.RDR ? W.RDR.REVISAO_CENARIO : undefined }); /* rc.6: revisão do cenário da tentativa final */
-        var xp = SESS.xpFor(r, S.gm.once || {}).filter(function (x) { return ctx.award(x[0], x[1], true, true) !== null; });
+        /* NT-02 (DC-01): o desafio final RDR-NT não dá XP algum, por nenhum caminho; o crédito da Central fica intacto */
+        var xp = M.final ? [] : SESS.xpFor(r, S.gm.once || {}).filter(function (x) { return ctx.award(x[0], x[1], true, true) !== null; });
         var saved = ctx.save();
         if (!saved || !saved.persisted || generation() !== epoch) {
           if (generation() === epoch && S.noc === noc) {
@@ -585,7 +619,7 @@
           return;
         }
         M.historySaved = true; M.xp = xp;
-        forget(s.mode, id, epoch, attemptId);
+        forget(s.mode, id, epoch, attemptId, M.final);
       }).catch(function () {
         if (M.sess === s) M.historyError = 'falha';
       }).finally(function () {
@@ -617,10 +651,11 @@
           h('div', { class: 'noc-total' }, h('strong', null, String(r.total)), h('span', null, 'de 100')),
           h('div', null, h('p', { class: 'h-sm' }, r.quadrante),
             h('p', { class: 'muted' }, (r.resolvido ? 'Serviço restaurado' : 'Serviço não restaurado') + ' · ' + (r.raizCorrigida ? 'causa raiz corrigida' : 'causa raiz ainda presente') + ' · ' + r.numeros.comandos + ' comandos (' + r.numeros.investigacao + ' de investigação) · ' + r.numeros.mudancas + ' mudanças · ' + (r.modo === 'avaliacao' ? '' : r.numeros.dicas + ' dicas · ') + Math.round(r.numeros.tempo / 60) + ' min simulados'),
-            h('p', { class: 'muted noc-small' }, M.xp.length ? 'XP ganho: ' + M.xp.map(function (x) { return '+' + x[0] + ' (' + x[2] + ')'; }).join(', ') + '.' : 'Nenhum XP novo neste atendimento. Por chamado: +5 por atendimento válido (investigação, evidência registrada e comentário) e +50 pela resolução correta, compreendida e validada, uma vez só; você recebe apenas o que ainda não tinha ganhado.'))),
+            h('p', { class: 'muted noc-small' }, M.final ? 'O desafio final não dá XP: a recompensa é a elegibilidade ao RDR-NT, pelos critérios vigentes.' : M.xp.length ? 'XP ganho: ' + M.xp.map(function (x) { return '+' + x[0] + ' (' + x[2] + ')'; }).join(', ') + '.' : 'Nenhum XP novo neste atendimento. Por chamado: +5 por atendimento válido (investigação, evidência registrada e comentário) e +50 pela resolução correta, compreendida e validada, uma vez só; você recebe apenas o que ainda não tinha ganhado.'))),
         M.historyError ? h('div', { class: 'card', role: 'status' },
           h('p', null, M.historyError === 'geracao' ? 'Esta avaliação ficou apenas nesta tela. O progresso disponível mudou desde que o atendimento foi aberto.'
             : M.historyError === 'duplicado' ? 'Outra aba já registrou esta tentativa. O histórico mantém aquele resultado.'
+            : M.historyError === 'pre' ? 'Os pré-requisitos do RDR-NT não estão cumpridos no progresso atual (ele pode ter sido apagado ou substituído em outra aba). Esta tentativa não foi registrada como desafio final.'
             : 'A avaliação e o XP ainda não foram salvos neste navegador.'),
           M.historyError === 'falha' ? btn('Tentar salvar avaliação', closeIncident, 'small') : null) : null,
         resultadoBox(r),
@@ -683,6 +718,39 @@
       if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
       desc.focus();
     }
+  };
+
+  /* AD-C (D-04): atendimentos em andamento no arquivo de progresso, pelo mecanismo de exportação existente.
+     Exportar: os registros válidos da geração atual. Restaurar: só os torna retomáveis; nunca encerra, corrige, aprova ou
+     credita nada (isso só acontece ao encerrar, pelas regras normais e, no final, com os pré-requisitos revalidados).
+     Substituir: os atendimentos passam a ser os do arquivo (os da geração anterior já não são retomáveis).
+     Combinar: entra só o que não existe neste navegador; o atendimento local do mesmo endereço é mantido. */
+  W.RR_VIEWS.noc.rascunhosParaExportar = function (epoch) {
+    if (epoch === null || epoch === undefined) return {};
+    var all = loadAll(epoch).items, out = {};
+    Object.keys(all).forEach(function (k) { if (KEY_RE.test(k) && !SESS.checkRecord(all[k])) out[k] = all[k]; });
+    return out;
+  };
+  function rascunhoValido(k, rec) {
+    var m = /^(treino|avaliacao|final):([a-z0-9-]{1,60})$/.exec(k);
+    if (!m || !rec || typeof rec !== 'object' || SESS.checkRecord(rec) || rec.id !== m[2]) return false;
+    if (m[1] === 'final') return rec.mode === 'avaliacao' && rec.final === 'rdr-nt';
+    return rec.mode === m[1] && rec.final === undefined;
+  }
+  W.RR_VIEWS.noc.restaurarRascunhos = function (itens, epoch, modo) {
+    var res = { restaurados: 0, mantidos: 0, invalidos: 0, erro: null };
+    if (!itens || typeof itens !== 'object' || epoch === null || epoch === undefined) return res;
+    var all = modo === 'merge' ? loadAll(epoch) : { v: 1, epoch: epoch, items: {} };
+    migrarFinais({ items: itens });
+    Object.keys(itens).forEach(function (k) {
+      var rec = itens[k];
+      if (!rascunhoValido(k, rec)) { res.invalidos++; return; }
+      if (all.items[k]) { res.mantidos++; return; }
+      rec = Sim.clone(rec); delete rec.tab; all.items[k] = rec; res.restaurados++;
+    });
+    all.epoch = epoch;
+    if (res.restaurados || modo !== 'merge') { res.erro = writeJSON(SKEY, all); if (res.erro) res.restaurados = 0; }
+    return res;
   };
 
   /* apagar progresso (aba Trilha) também apaga atendimentos em andamento */

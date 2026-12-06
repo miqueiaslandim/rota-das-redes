@@ -527,9 +527,19 @@
   }
 
   /* ---------- exportação e importação ---------- */
-  function exportText(data, now) {
-    var body = JSON.stringify(data);
-    return JSON.stringify({ app: APP, schema: SCHEMA, exportedAt: (now ? now() : new Date()).toISOString(), check: hash(body), data: data }, null, 1);
+  /* central (AD-C, rc.6): bloco OPCIONAL com os atendimentos da Central em andamento ({ v: 1, itens }), fora de "data" e com
+     verificação própria (checkCentral; detecta corrupção, não é controle de segurança). O progresso não depende dele. */
+  function exportText(data, now, central) {
+    var body = JSON.stringify(data), o = { app: APP, schema: SCHEMA, exportedAt: (now ? now() : new Date()).toISOString(), check: hash(body), data: data };
+    if (central) { o.central = central; o.checkCentral = hash(JSON.stringify(central)); }
+    return JSON.stringify(o, null, 1);
+  }
+  /* o arquivo nunca passa do contrato de importação: se os atendimentos em andamento não couberem, saem do arquivo (com aviso) */
+  function exportarComCentral(data, now, itens) {
+    var n = itens ? Object.keys(itens).length : 0, t0 = exportText(data, now);
+    if (!n) return { texto: t0, incluidos: 0, fora: 0 };
+    var t1 = exportText(data, now, { v: 1, itens: itens });
+    return utf8Bytes(t1) <= MAX_IMPORT_BYTES ? { texto: t1, incluidos: n, fora: 0 } : { texto: t0, incluidos: 0, fora: n };
   }
   function parseImport(text, blank, aliases, opts) {
     if (typeof text !== 'string') return { ok: false, error: 'Arquivo vazio ou ilegível.' };
@@ -542,7 +552,14 @@
     if (!isObj(o.data)) return { ok: false, error: 'O arquivo não traz dados de progresso.' };
     if (o.check !== undefined && o.check !== hash(JSON.stringify(o.data))) return { ok: false, error: 'O arquivo foi alterado ou está corrompido (verificação falhou).' };
     var s = sanitize(o.data, blank, aliases, Object.assign({}, opts, { legado: o.schema < SCHEMA }));
-    return { ok: true, data: s.data, changes: s.changes, summary: summary(s.data), exportedAt: typeof o.exportedAt === 'string' ? o.exportedAt.slice(0, 30) : '' };
+    /* AD-C: o bloco da Central é aceito inteiro ou recusado inteiro (verificação); a validação de cada registro é da Central */
+    var central = null, centralInvalida = false;
+    if (o.central !== undefined) {
+      if (isObj(o.central) && o.central.v === 1 && isObj(o.central.itens) && o.checkCentral === hash(JSON.stringify(o.central))) central = o.central.itens;
+      else centralInvalida = true;
+    }
+    return { ok: true, data: s.data, changes: s.changes, summary: summary(s.data), exportedAt: typeof o.exportedAt === 'string' ? o.exportedAt.slice(0, 30) : '',
+      central: central, centralInvalida: centralInvalida };
   }
 
   /* ---------- a loja ---------- */
@@ -843,10 +860,11 @@
 
     return { load: load, save: save, reset: reset, applyImport: applyImport, status: status, generation: generation, exportText: function (S) { return exportText(S, now); },
       parseImport: function (t) { return parseImport(t, blank, aliases, sopts); }, onStorage: onStorage, absorb: absorb,
+      exportarComCentral: function (S, itens) { return exportarComCentral(S, now, itens); },
       listBackups: listBackups, readBackup: readBackup, meta: meta, setMeta: setMeta, summary: summary, _L: L };
   }
 
-  return { create: create, sanitize: sanitize, mergeInto: mergeInto, recordNocAttempt: recordNocAttempt, parseImport: parseImport, exportText: exportText, hash: hash, summary: summary,
+  return { create: create, sanitize: sanitize, mergeInto: mergeInto, recordNocAttempt: recordNocAttempt, parseImport: parseImport, exportText: exportText, exportarComCentral: exportarComCentral, hash: hash, summary: summary,
     utf8Bytes: utf8Bytes, KEY_V1: KEY_V1, KEY_V2: KEY_V2, BACKUP_PREFIX: BACKUP_PREFIX, SCHEMA: SCHEMA, MAX_IMPORT_BYTES: MAX_IMPORT_BYTES, MAX_BACKUPS: MAX_BACKUPS,
     MAX_NOC_TENTATIVAS: MAX_NOC_TENTATIVAS };
 });
