@@ -184,6 +184,19 @@ with sync_playwright() as pw:
         ok("NT-03 [R] (%s) nenhum rascunho final gravado na nova geração" % acao, not any(v.get("final") == "rdr-nt" for v in rascunhos(a).values()), sorted(rascunhos(a).keys()))
         c.close()
     rodar("NT-03 iniciar sem evento", lambda: nt03_sem_evento("iniciar"))
+
+    def nt03_sem_armazenamento():
+        c = b.new_context(); a = c.new_page()
+        a.add_init_script("""window.__semV2 = false; (function () { const g = Storage.prototype.getItem;
+          Storage.prototype.getItem = function (k) { if (window.__semV2 && k === 'rota-das-redes:v2') throw new DOMException('bloqueado', 'SecurityError'); return g.call(this, k); }; })();""")
+        a.goto(_rr.URL + "#sobre"); a.wait_for_selector("#app"); preparar(a, None); a.reload(); a.wait_for_selector("#app"); lobby_final(a)
+        a.evaluate("window.__semV2 = true")
+        linha(a).get_by_role("button", name="Atender como desafio final").click()
+        a.wait_for_function("() => !!document.querySelector('#noc-cmd') || /não pode ser iniciado|não está disponível/.test((document.querySelector('#toasts') || {}).textContent || '')", timeout=10000)
+        ok("NT-03 [N] armazenamento indisponível: o final não abre e o aviso diz a causa real (não os pré-requisitos)",
+           a.locator("#noc-cmd").count() == 0 and "armazenamento deste navegador está indisponível" in a.inner_text("#toasts") and "pré-requisitos não estão cumpridos" not in a.inner_text("#toasts"), a.inner_text("#toasts")[:200])
+        c.close()
+    rodar("NT-03 sem armazenamento", nt03_sem_armazenamento)
     rodar("NT-03 continuar sem evento", lambda: nt03_sem_evento("continuar"))
 
     def adc():

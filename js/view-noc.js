@@ -87,6 +87,7 @@
   function ago(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'agora há pouco' : m < 60 ? 'há ' + m + ' min' : m < 1440 ? 'há ' + Math.round(m / 60) + ' h' : 'há ' + Math.round(m / 1440) + ' dia(s)'; }
   var KIND = { router: 'roteador', l3switch: 'switch multicamada', switch: 'switch', host: 'estação' };
   var IC = W.Icones;
+  var SEM_ARMAZENAMENTO = 'O desafio final do RDR-NT não pode ser iniciado agora: o armazenamento deste navegador está indisponível, e a tentativa não poderia ser registrada.';
   var SEM_PRE = 'O desafio final do RDR-NT não está disponível: os pré-requisitos não estão cumpridos no progresso atual (ele pode ter sido apagado ou substituído em outra aba).';
   var PRIV = /^(conf|configure|debug|undebug|clear|write|copy|reload|sh(o|ow)?\s+(run|running|start|startup))/i;
 
@@ -169,7 +170,8 @@
     function comFinalPermitido(fn) {
       M.withLock(function () { ctx.refreshSavedProgress(); return ctx.finalPermitido() ? { epoch: generation() } : null; }).then(function (ok) {
         if (ok && ok.epoch !== null) { fn(ok.epoch); return; }
-        ctx.ui.nocFinal = null; ctx.toast(SEM_PRE); ctx.rerender(false);
+        /* sem geração válida (armazenamento indisponível), o final não poderia ser registrado: a causa é dita como é */
+        ctx.ui.nocFinal = null; ctx.toast(ok ? SEM_ARMAZENAMENTO : SEM_PRE); ctx.rerender(false);
       }, function () { ctx.toast('Não consegui confirmar os pré-requisitos do desafio final. Tente de novo.'); });
     }
     function open(id, mode, final, epochFinal) {
