@@ -48,13 +48,24 @@ t('[N] POL-04 · os links do SECURITY.md são absolutos (nenhum relativo que que
   assert.ok(links.length >= 3, 'links: ' + links.length);
   links.forEach(l => assert.ok(/^https:\/\//.test(l), 'link relativo: ' + l));
 });
-t('[N] POL-04 · os permalinks dos documentos apontam para um commit já publicado, e o conteúdo lá é o atual', () => {
-  const perma = [...POLITICA.matchAll(/https:\/\/github\.com\/miqueiaslandim\/rota-das-redes\/blob\/([0-9a-f]{40})\/([^)\s]+)/g)];
-  assert.strictEqual(perma.length, 2, 'permalinks: ' + perma.length);
-  perma.forEach(([, sha, arq]) => {
-    assert.ok(/^docs\/seguranca\/(relatorio-0\.6|modelo-de-ameacas)\.md$/.test(arq), arq);
-    cp.execFileSync('git', ['merge-base', '--is-ancestor', sha, BASE_PUBLICA], { cwd: ROOT }); // lança se não for ancestral
-    assert.strictEqual(git('rev-parse', sha + ':' + arq), git('rev-parse', 'HEAD:' + arq), arq + ' mudou depois do commit do link');
+/* Blobs dos documentos no commit dos permalinks (06f4abb), conferidos ao escrever o teste com o histórico completo. */
+const BLOB_NO_LINK = { 'docs/seguranca/relatorio-0.6.md': '49704e3fcd2920556f03d2b392d2295f78c310df', 'docs/seguranca/modelo-de-ameacas.md': '5cd87b0224fdac6827a8321b9455e18d66309689' };
+const PERMA = [...POLITICA.matchAll(/https:\/\/github\.com\/miqueiaslandim\/rota-das-redes\/blob\/([0-9a-f]{40})\/([^)\s]+)/g)];
+t('[N] POL-04 · os dois permalinks apontam para os documentos, e o conteúdo atual é o do commit do link', () => {
+  assert.strictEqual(PERMA.length, 2, 'permalinks: ' + PERMA.length);
+  PERMA.forEach(([, sha, arq]) => {
+    assert.ok(Object.prototype.hasOwnProperty.call(BLOB_NO_LINK, arq), arq);
+    assert.strictEqual(sha, '06f4abb865b39b2ed48c5e6f42a0feeae301a892', arq);
+    assert.strictEqual(git('rev-parse', 'HEAD:' + arq), BLOB_NO_LINK[arq], arq + ' mudou depois do commit do link');
+  });
+});
+/* Ancestralidade em relação à baseline publicada: só verificável com o histórico completo (clones rasos não têm 06f4abb). */
+const temHistorico = PERMA.length > 0 && cp.spawnSync('git', ['cat-file', '-e', PERMA[0][1] + '^{commit}'], { cwd: ROOT }).status === 0;
+if (!temHistorico) console.log('SKIP POL-04 · ancestralidade do commit dos permalinks: ' + (PERMA.length ? 'clone sem o histórico (raso)' : 'não há permalinks (ver a falha acima)') + '; não verificado aqui');
+else t('[N] POL-04 · o commit dos permalinks é ancestral da baseline já publicada, e o conteúdo lá é o registrado', () => {
+  PERMA.forEach(([, sha, arq]) => {
+    assert.strictEqual(cp.spawnSync('git', ['merge-base', '--is-ancestor', sha, BASE_PUBLICA], { cwd: ROOT }).status, 0, sha + ' não é ancestral de ' + BASE_PUBLICA);
+    assert.strictEqual(git('rev-parse', sha + ':' + arq), BLOB_NO_LINK[arq], arq);
   });
 });
 fs.rmSync(DIR, { recursive: true, force: true });

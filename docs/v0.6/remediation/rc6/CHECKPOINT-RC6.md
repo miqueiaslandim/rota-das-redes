@@ -580,7 +580,7 @@ Sem dependência nova, sem backend, sem telemetria, sem mudança de esquema, ide
 | `pcap-ipv6.test.js` (novo) | em `3c58ae5`: 7 falhas, todas [N]; as 4 [K] passam | 11/11 |
 | `pcap-cql01.test.js` (novo) | em `0eb812d` (sem o contrato): 5 [N] falham; as 5 [K] passam | 10/10 |
 | `pcap_filtros_test.py` (novo, interface) | em `3c58ae5`: 4 falhas [N] do PCAP-V6; em `0eb812d`: 6 falhas [N] do CQL-01 e da D-06 | 14/14 |
-| `politica-seguranca.test.js` (novo) | em `742f2a9`: 4 [N] falham; as 2 [K] passam | 6/6 |
+| `politica-seguranca.test.js` (novo) | em `742f2a9`: 4 [N] falham; as 2 [K] passam | 7/7 com o histórico completo; num clone raso, 6/6 e a ancestralidade dos permalinks fica como SKIP explícito |
 | `empacotar.test.js` | — | 15/15 |
 
 As 12 capturas sintéticas da investigação são geradas em memória (`tests/gen/pcap_ipv6.js`), com bytes iguais aos do pacote da investigação (SHA-256 conferido). O inventário de filtros da baseline (`tests/fixtures/pcap-ipv6/filtros-baseline-3c58ae5.json`) cobre 62 capturas: 50 versionadas e as 12 sintéticas, com achados, diagnósticos para todos os sintomas e texto exportado. As `saudavel.*` ficam fora, porque não são versionadas.
@@ -613,7 +613,7 @@ As 12 capturas sintéticas da investigação são geradas em memória (`tests/ge
 |---|---|---|---|
 | 3 | Arquitetura | Funções puras no analisador e um auxiliar na tela; sem estrutura de dados nova; sem rede: passou | Validado (inspeção) |
 | 4 | Rastreabilidade | PCAP-V6 CA-1 a CA-10, CQL-01-a a f, POL-01 e POL-04 em `MATRIZ-RC6.md`: passou | Validado (inspeção) |
-| 5 | Revisão de código | Diff desde `c57a548` revisado. O auxiliar do PCAP-V6 virou código morto com o CQL-01 e foi removido no mesmo commit. Defeitos nos meus testes, corrigidos antes dos commits: dependência das capturas não versionadas; prefixo do texto exportado na expectativa; teste de shell que dependia da API nova na baseline; um [N] que era [K]: passou | Validado |
+| 5 | Revisão de código | Diff desde `c57a548` revisado. O auxiliar do PCAP-V6 virou código morto com o CQL-01 e foi removido no mesmo commit. Defeitos nos meus testes, corrigidos antes dos commits: dependência das capturas não versionadas; prefixo do texto exportado na expectativa; teste de shell que dependia da API nova na baseline; um [N] que era [K]. Depois do primeiro checkpoint, a reconstrução isolada (clone raso) mostrou que o `politica-seguranca.test.js` supunha o histórico completo. Corrigido: o conteúdo é conferido pelo hash do blob e a ancestralidade vira SKIP explícito sem histórico. O checkpoint foi refeito: passou | Validado |
 | 6 | Validação funcional | Filtros IPv6 corretos na tela, no diagnóstico, no texto e na cópia; filtro fora do contrato só como filtro do Wireshark, com aviso: passou | Validado (Chromium) |
 | 7 | Unitários e integração | 41/41: passou | Validado |
 | 8 | Regressão | Inventário de filtros igual ao da baseline, salvo os IPv6; linhas do tshark iguais às anteriores; interface com só a falha preexistente: passou | Validado (Chromium) |
