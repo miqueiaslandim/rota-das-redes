@@ -559,3 +559,77 @@ Falha confirmada aberta: a intermitência do CON-02, **preexistente** e de sever
 - Falha intermitente do CON-02 (acima), aberta e preexistente.
 - Redação didática dos 14 itens sem revisão humana (RR-08).
 
+
+## M4 · PCAP e segurança (PCAP-V6, CQL-01, POL-01, POL-04)
+
+Autorização de 06/12/2026, depois do checkpoint da E5 (`c57a548`). CQL-02 e POL-03 continuam adiados (D-07).
+
+| Item | Commit | Causa e correção |
+|---|---|---|
+| PCAP-V6 | `0eb812d` | Varredura de portas, de hosts, de ping e transferência lenta montavam filtros com `ip.*` e `icmp.type == 8` também para IPv6. O campo passou a seguir a família do endereço (`ipv6.src`, `ipv6.addr`, `icmpv6.type == 128`). Diagnósticos e exportação em texto herdam o filtro. |
+| CQL-01 | `742f2a9` | A linha do tshark trocava `"` por `\"` sem tratar `\`, `$`, crase e `!` (alerta `js/incomplete-sanitization`). Agora: valores tipados na origem (`termoIP`, `termoPorta`, `filtroE`) e contrato estreito (`filtroTerminalOk`). `comandoTshark` devolve a mesma linha de antes para todo filtro emitido; fora do contrato, a tela mostra só o filtro do Wireshark e um aviso. Rótulos e guia indicam shell POSIX (D-06). |
+| POL-01 | `314c9a7` | O `Contact` do `security.txt` era uma issue pública e o `SECURITY.md` dizia que o relato privado estava desativado. Agora os dois perfis apontam para a página Security do repositório (D-09), coerente com o `SECURITY.md`, mantido o aviso de não publicar detalhes. |
+| POL-04 | `314c9a7` | Os links relativos do `SECURITY.md` quebravam nos pacotes. Agora são permalinks do commit `06f4abb`, já publicado, com conteúdo igual ao atual. Em 06/12/2026, o do modelo de ameaças abriu publicamente; o do relatório não foi consultado. |
+
+Sem dependência nova, sem backend, sem telemetria, sem mudança de esquema, identidade visual, heurísticas ou protocolos do analisador. Critérios RDR, XP, avaliações e rubricas não mudaram.
+
+### Testes (antes e depois)
+
+| Teste | Antes | Candidata |
+|---|---|---|
+| `pcap-ipv6.test.js` (novo) | em `3c58ae5`: 7 falhas, todas [N]; as 4 [K] passam | 11/11 |
+| `pcap-cql01.test.js` (novo) | em `0eb812d` (sem o contrato): 5 [N] falham; as 5 [K] passam | 10/10 |
+| `pcap_filtros_test.py` (novo, interface) | em `3c58ae5`: 4 falhas [N] do PCAP-V6; em `0eb812d`: 6 falhas [N] do CQL-01 e da D-06 | 14/14 |
+| `politica-seguranca.test.js` (novo) | em `742f2a9`: 4 [N] falham; as 2 [K] passam | 6/6 |
+| `empacotar.test.js` | — | 15/15 |
+
+As 12 capturas sintéticas da investigação são geradas em memória (`tests/gen/pcap_ipv6.js`), com bytes iguais aos do pacote da investigação (SHA-256 conferido). O inventário de filtros da baseline (`tests/fixtures/pcap-ipv6/filtros-baseline-3c58ae5.json`) cobre 62 capturas: 50 versionadas e as 12 sintéticas, com achados, diagnósticos para todos os sintomas e texto exportado. As `saudavel.*` ficam fora, porque não são versionadas.
+
+**Shells (D-06):** bash 5.2.21 e dash 0.5.12, não interativos e interativos. No bash, com expansão de histórico ligada e controle positivo (`x!!y` vira `xtruey`). Uma função `tshark` local confere os 4 argumentos; o binário não é chamado. O zsh não está instalado neste ambiente: **não executado**. PowerShell e cmd: **não garantidos**, como D-06 prevê, e não testados.
+
+**Pacotes reconstruídos (versão ainda `0.6.0-rc.5`; a troca de versão é do M5):**
+- beta (`--url https://rota-das-redes-beta.pages.dev`): SHA-256 `7bef9588f2a62ca4f932b253ab84ee234495831f073540fd1b936ae651a8d3a7`, 49 arquivos;
+- produção (`--url https://rotadasredes.com.br`): SHA-256 `09fe007b0e23f0e84c75bea392f91fa713f20767e279c9e58ec05adb78550901`, 51 arquivos.
+- Os dois foram reproduzidos com o mesmo hash. O `Expires` passou a 01/11/2027, derivado do commit de lançamento, a menos de um ano.
+
+### Regressão (Chrome for Testing 158 · Node 22.23.5), sobre `314c9a7`
+
+| Validação | Resultado |
+|---|---|
+| Suíte Node | 41/41 |
+| Suíte de interface | 26/27; só `desafio_test.py` falha (**preexistente**: 50 PASS e o mesmo travamento da linha 158). `progress_storage_test.py` e `integridade_m2_test.py` passaram nesta rodada; as duas intermitências continuam registradas |
+| Versões reais | 62/62 |
+| Migração no navegador | 16/16 |
+| Rollback da Central com a rc.5 real | 10/10 |
+| `central_final_test.py` | 34/34 |
+
+**Não executados:** TShark real (PCAP-V6 CA-7); CodeQL; zsh; PowerShell e cmd; Firefox e WebKit; Safari real; aparelhos físicos; CI remoto; HTTPS e MIME do `security.txt` publicado; formulário de relato privado com login.
+
+### Quality Gate · M4 (R3 · autorrevisão)
+
+**Gatilhos R3:** entrada não confiável (capturas) que gera texto destinado a um terminal; política de divulgação de vulnerabilidades.
+
+| # | Área | Critérios: resultado | Verificação |
+|---|---|---|---|
+| 3 | Arquitetura | Funções puras no analisador e um auxiliar na tela; sem estrutura de dados nova; sem rede: passou | Validado (inspeção) |
+| 4 | Rastreabilidade | PCAP-V6 CA-1 a CA-10, CQL-01-a a f, POL-01 e POL-04 em `MATRIZ-RC6.md`: passou | Validado (inspeção) |
+| 5 | Revisão de código | Diff desde `c57a548` revisado. O auxiliar do PCAP-V6 virou código morto com o CQL-01 e foi removido no mesmo commit. Defeitos nos meus testes, corrigidos antes dos commits: dependência das capturas não versionadas; prefixo do texto exportado na expectativa; teste de shell que dependia da API nova na baseline; um [N] que era [K]: passou | Validado |
+| 6 | Validação funcional | Filtros IPv6 corretos na tela, no diagnóstico, no texto e na cópia; filtro fora do contrato só como filtro do Wireshark, com aviso: passou | Validado (Chromium) |
+| 7 | Unitários e integração | 41/41: passou | Validado |
+| 8 | Regressão | Inventário de filtros igual ao da baseline, salvo os IPv6; linhas do tshark iguais às anteriores; interface com só a falha preexistente: passou | Validado (Chromium) |
+| 9 | Adversariais | 44 textos fora da gramática recusados; valores tipados inválidos recusados; achado hostil injetado na tela não gera linha de terminal: passou | Validado |
+| 10 | Segurança | Prevenção do CQL-01 no contrato e na tela; nenhum comando arbitrário executado (só filtros aceitos, com função de teste); canal privado coerente. **CodeQL não reexecutado:** o alerta não é declarado encerrado | Parcialmente validado (falta a reanálise) |
+| 14 | Dependências | Nenhuma: passou | Validado |
+| 16 | Acessibilidade | Aviso em texto, no componente existente; axe na suíte: passou | Validado (automático) |
+| 17 | Compatibilidade | bash e dash: passou. **zsh não executado; PowerShell e cmd não garantidos (D-06); Firefox e WebKit bloqueados** | **Bloqueado** em parte |
+| 18 | Empacotamento | Dois perfis reconstruídos, reprodutíveis, com o arquivo da `r2` e a política nova; manifestos gerados: passou. HTTPS e MIME publicados: pendentes | Parcialmente validado |
+| 19 | Documentação | `SECURITY.md`, `TESTING.md`, matriz, plano e este checkpoint: passou | Validado (inspeção) |
+| 21 | Checkpoints | Bundle cumulativo desde `4fd1ccd` (ver `CHECKPOINT-M4.txt`) | ver arquivo |
+
+**Parecer M4: INCONCLUSIVO** (regra 2). Itens obrigatórios bloqueados ou não executados: TShark real (CA-7), reanálise CodeQL, zsh, Firefox e WebKit, e a validação do canal com login. Nenhuma falha confirmada introduzida pelo M4. Continua aberta a falha intermitente preexistente do CON-02 (E5). Isto é avanço interno, **não** homologação nem autorização de publicação.
+
+**Riscos residuais:**
+- Comportamento do TShark real com os filtros IPv6 (inclusive `::` e formas comprimidas): não observado.
+- O contrato recusa filtros que o Wireshark aceitaria, como `frame contains "x"`; não há produtor assim hoje. Um produtor novo precisa entrar no contrato e nos testes; senão, perde só a linha do tshark, sem erro.
+- O workflow alternativo do GitHub Pages (`deploy.yml`, via `copiar-site.js`) não gera `security.txt`. A paridade depende de qual canal o mantenedor escolher para publicar.
+- O `Policy` do perfil beta aponta para o `SECURITY.md` servido pelo próprio pacote; o perfil sem `--url` aponta para o commit que alterou o `SECURITY.md` (`314c9a7`), que só existe no GitHub depois de publicado.

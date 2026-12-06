@@ -19,8 +19,14 @@ M1 e M2 foram implementados com commits locais em `claude/v0.6-rc6`. Situação 
 - O **M3 foi autorizado e executado**:
   - E4: NT-01 com AD-C, NT-02 e NT-03, implementados em `4647eeb`;
   - E5: matriz completa da errata em `ERRATA-R2-MATRIZ.md`, **sem integração**, porque D-03 está pendente.
-- **E5 concluída localmente** (D-03 decidido; `r2` integrada em `5bcd8f7`; ver `ERRATA-R2-MATRIZ.md`).
-- **M4 autorizado** (POL-01, PCAP-V6, CQL-01, POL-04), a executar depois do checkpoint da E5; CQL-02 e POL-03 continuam adiados (D-07).
+- **E5 concluída localmente** (D-03 decidido; `r2` integrada em `5bcd8f7`; checkpoint `c57a548`; ver `ERRATA-R2-MATRIZ.md`). Com isso, o M3 está implementado por completo.
+- **M4 executado localmente** depois do checkpoint da E5:
+  - PCAP-V6 em `0eb812d`;
+  - CQL-01 em `742f2a9`, depois do PCAP-V6, como exige a dependência;
+  - POL-01 e POL-04 em `314c9a7`.
+  - CQL-02 e POL-03 continuam adiados (D-07).
+  - Pendentes externos: TShark real (CA-7), reanálise CodeQL, formulário com login e notificações (D-09), HTTPS e MIME na publicação.
+- Falha intermitente preexistente no cenário CON-02 de propagação atrasada, encontrada na E5: decisão do mantenedor (ver `CHECKPOINT-RC6.md`, E5).
 - M5 continua **não autorizado**.
 
 **Decisões surgidas na execução (resolvidas em 06/12/2026):**
@@ -152,7 +158,7 @@ A árvore estava limpa (`git status --short` sem saída). Nenhuma referência re
 | D-04 | Rascunhos (M3): priorizar o mecanismo de exportação existente; sem XP, aprovação ou conclusão automática. | M1 e M2 só consideram as dependências de armazenamento. Nada implementado. |
 | D-05, D-06, D-07 | PCAP-V6, CQL-01 e POL-04 aprovados para etapa posterior; CQL-02 e POL-03 adiados. | Fora de M1 e M2. |
 | D-08 | Commits só locais. Bundles **cumulativos desde `4fd1ccd`**, entregues como arquivos nesta conversa, com SHAs, SHA-256, commits, pré-requisitos, verificação e reconstrução **efetivamente** validada em diretório isolado. Bundle dependente da baseline não pode ser chamado de autocontido. Sem checkpoint recuperável, não iniciar a migração. | Seção 11. |
-| D-09 | O destino preferencial de segurança é o relato privado do GitHub; URL a confirmar. POL-01 não entra agora. | Fora de M1 e M2. |
+| D-09 | O destino preferencial de segurança é o relato privado do GitHub; URL a confirmar. POL-01 não entra agora. | Fora de M1 e M2. **M4:** `Contact` = página Security do repositório (`/security`). Em 06/12/2026 ela mostrava *Report a vulnerability*, que leva a `/security/advisories/new`; a validação com login continua com o mantenedor. |
 | D-10 | CON-02, CON-03 e INT-04 entram em M2 ou nas etapas de armazenamento. NT-03 fica para M3. | M2. |
 | D-11 | Node, Chromium, Firefox e WebKit conforme disponibilidade. Safari real, aparelhos e leitor de tela ficam para validação humana. O CI da rc.5 não comprova a RC.6. | Seção 9.3. |
 | D-12 | Só ajustes de mensagens e estados para comunicar persistência, falha de gravação, conflitos, incompatibilidade, limitações de armazenamento e recuperação, nas áreas existentes. | Sem telas ou componentes novos. |
