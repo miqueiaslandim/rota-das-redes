@@ -20,4 +20,3 @@ PASS AD-G [N] sem Web Locks, Meu progresso informa a limitação
 PASS AD-G com Web Locks, nenhum aviso
 
 20 verificacoes, 0 falhas
-# nota: o NOME da verificação 'TEC-01 [R] sob quota, nenhum toast +N XP' foi corrigido após esta execução (ela já passava na baseline; não é regressão). Resultado inalterado. Log a ser regenerado na rodada final do M2.

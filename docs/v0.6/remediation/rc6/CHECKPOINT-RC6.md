@@ -110,3 +110,87 @@ npm ci --ignore-scripts && node tests/ensure-fixtures.js && node tests/run-node.
 - Reset forçado da b05 na mesma origem (D-01, mitigado pela separação de origens e pela cópia "antes-de-apagar").
 - Custo extra de serialização por gravação.
 - Autorrevisão.
+
+## M2 · Integridade e versionamento das avaliações (encerramento)
+
+**O que mudou (código):**
+- `js/rdr.js`:
+  - correção e retomada pela revisão de cada tentativa (`bancoRevisao`, `corrigirTentativa`);
+  - aprovação em conflito só com todas as cópias (desafios e Central).
+- `js/store.js`: combinação sem maior índice, sem desempate textual e sem escolha silenciosa:
+  - `cq` em abertas, `cf` em cópias divergentes (até 3);
+  - comutativa e idempotente;
+  - validação dos campos novos.
+- `js/app.js`:
+  - CON-02: início dentro da trava;
+  - CON-03: emissão e cópia revalidadas;
+  - TEC-01: saldo gravado e pendente à parte;
+  - AD-G: aviso sem Web Locks;
+  - D-02: revisão na tentativa;
+  - avisos de conflito.
+
+**Não mudou:** banco, gabaritos, critérios v1.2, corte de 80%, valores e regras de XP, incidentes, `sim-session.js`, `gamify.js`, CSS, `index.html`, workflows, dependências. NT-01, NT-02 e NT-03 (M3) não foram tocados.
+
+**Resultados finais em `59a28f1`** (Node v22.23.5; Chrome for Testing 158 · Playwright 1.63.0):
+
+| Verificação | Baseline `4fd1ccd` | Candidata |
+|---|---|---|
+| Node (`tests/run-node.js`) | 30/30 | **34/34** |
+| `versionamento-rc6.test.js` | 4 passaram, 15 falharam; os 4 [R] de conflito falham ("escolheu a resposta 2"; "sem conflito marcado") | **19/19** |
+| `integridade_m2_test.py` (Chromium) | 19 verificações, 9 falhas: CON-03 (PNG e cópia), CON-02 (2 abertas), TEC-01 ("10 XP", "+10 XP", "22 XP"), AD-G | **20/20** |
+| `migracao-rc6.test.js` · `caracterizacao-rc6` · `catalogo-r1` · `integridade-rc5` | — · 15/15 · 6/6 · 29/29 | 25/25 · 15/15 · 8/8 · 29/29 |
+| Interface Chromium (`run-ui.py`, 24 arquivos) | 22/23 | **23/24**: só `desafio_test.py`, preexistente, mesmo padrão |
+| Versões reais na mesma origem | 51/51 | **62/62** |
+| Migração no navegador | — | **16/16** |
+
+**Achados durante o M2:**
+- M2-REG-1: evidência de conflito legado; introduzido e corrigido.
+- Uma verificação rotulada [R] por engano foi corrigida (ela já valia na baseline).
+- Uma verificação do meu próprio teste não testava nada (seletor errado); foi corrigida e passou a ter controle positivo.
+- T-ALT-3, T-ALT-4 e T-ALT-5: alterações de testes existentes, registradas na matriz.
+
+### Quality Gate · encerramento do M2 (R3 · autorrevisão)
+
+| # | Área | Critérios: resultado | Verificação |
+|---|---|---|---|
+| 3 | Arquitetura | Sem persistência nova; registro de revisões em `rdr.js`; conflitos nos campos da própria tentativa; nenhuma plataforma de conflitos: passou | Validado (inspeção) |
+| 4 | Rastreabilidade | Requisitos 7.1 a 7.6 → `MATRIZ-RC6.md`: passou | Validado (inspeção) |
+| 5 | Revisão de código | Diff completo revisado; 1 defeito achado e corrigido (M2-REG-1): passou | Validado |
+| 6 | Validação funcional | CON-02, CON-03, TEC-01, AD-G e D-02 pela interface: passou (20/20) | Validado (Chromium) |
+| 7 | Unitários e integração | 34/34; versionamento 19/19: passou | Validado |
+| 8 | Regressão | Caracterização 15/15; versões reais 62/62; UI 23/24 com a falha preexistente idêntica: passou. T-ALT-3/4/5 alteram testes existentes (registrados e explicados; T-ALT-4/5 pedem confirmação, D-17) | Parcialmente validado |
+| 9 | Adversariais | `cf`/`cq` malformados descartados; 8 cópias limitadas a 4; revisões desconhecidas; aba desatualizada; quota; trava retida: passou | Validado |
+| 10 | Segurança | Campos novos validados (tipo, faixa, ordem, tamanho); nenhum texto do usuário em mensagens; sem comunicação externa (`privacy_test.py` e `csp_test.py`): passou. Revisão de segurança completa: não executada | Parcialmente validado |
+| 12 | Integridade | Nenhuma nota histórica muda; nenhuma aprovação fabricada; aprovação em conflito exige todas as cópias; Replace e Reset preservados: passou | Validado |
+| 13 | Concorrência | Dois inícios, entrega no limiar, edição após entrega, reset em outra aba, Replace, importações repetidas, sem Web Locks (aviso): passou no Chromium. Sem Web Locks não há exclusão mútua (limitação declarada) | Validado (Chromium) |
+| 14 | Dependências | Nenhuma: passou | Validado |
+| 16 | Acessibilidade | Suítes axe e teclado passaram; o pendente "não salvo" é texto dentro do botão existente | Validado (automático; leitor de tela pendente) |
+| 17 | Compatibilidade | Chromium: passou. **Firefox e WebKit: bloqueados**. Safari real e aparelhos: não executados | **Bloqueado** em parte |
+| 19 | Documentação | `MIGRACAO-RECUPERACAO-RC6.md`, matriz, plano e checkpoint: passou | Validado (inspeção) |
+| 20 | Migração e rollback | Revalidados no M2 (16/16; 62/62) | Validado (Chromium) |
+| 21 | Checkpoints | Bundle M2 entregue e reconstruído (ver a entrega) | ver arquivo de entrega |
+
+**Parecer M2: INCONCLUSIVO** (regra 2). A compatibilidade em Firefox e WebKit está bloqueada, e as alterações de testes T-ALT-4/5 aguardam a confirmação do mantenedor. Não há falha confirmada aberta no M2. Isto é avanço interno de desenvolvimento, **não** prontidão para homologação, segunda beta ou lançamento.
+
+**Riscos residuais:**
+- Firefox e WebKit não executados.
+- Sem Web Locks, uma aba fechada antes da reconciliação perde o que só ela tinha.
+- Conflitos com mais de 4 cópias guardam só 4.
+- Uma tentativa em conflito mais antiga que as 50 mais recentes pode sair da retenção (não é aprovação).
+- D-16.
+- `desafio_test.py` preexistente.
+- Custo extra de serialização por gravação.
+- Autorrevisão.
+
+### Retomada a partir do bundle M2
+
+```
+git clone https://github.com/miqueiaslandim/rota-das-redes rdr && cd rdr && git checkout --detach 4fd1ccd54429d8925214c7dbbf70646ce54d3840
+git bundle verify ../rota-das-redes-rc6-m2.bundle && git fetch ../rota-das-redes-rc6-m2.bundle claude/v0.6-rc6:claude/v0.6-rc6 && git switch claude/v0.6-rc6
+npm ci --ignore-scripts && node tests/ensure-fixtures.js && node tests/run-node.js
+python3 -m http.server 8002 &   RR_URL=http://127.0.0.1:8002/index.html RR_CHROME_PATH=<chrome> python3 tests/run-ui.py
+# versões reais: b05/rc2/rc3/rc4 pelos SHAs de .github/workflows/test.yml, rc5 = 4fd1ccd e rc6 = esta árvore, num mesmo servidor (porta 8950)
+python3 tests/integracao/versoes_reais.py http://127.0.0.1:8950 rc6 rc5 rc4 rc3 rc2 b05
+python3 tests/integracao/migracao_rc6.py http://127.0.0.1:8950 rc6 rc5
+```
+Próximo passo, se autorizado: M3 (NT-01 com AD-C, NT-02, NT-03, matriz completa da errata).

@@ -10,6 +10,16 @@
 
 ---
 
+## 0. Situação após a execução de M1 e M2 (06/12/2026)
+
+M1 e M2 foram implementados com commits locais em `claude/v0.6-rc6`. Situação por requisito: `MATRIZ-RC6.md`. Evidências, compatibilidade e limites: `MIGRACAO-RECUPERACAO-RC6.md`. Pareceres e checkpoints: `CHECKPOINT-RC6.md` e `RELATORIO-M1-M2.md`. M3, M4 e M5 continuam **não autorizados**.
+
+**Decisões pendentes surgidas na execução:**
+- **D-16.** Adendo F × poda de cópias sob quota da baseline. O comportamento atual foi mantido porque um teste existente o exige.
+- **T-ALT-4 e T-ALT-5.** Confirmar duas alterações de testes existentes exigidas pelo TEC-01.
+
+T-ALT-1 a T-ALT-3 são mudanças de contrato já autorizadas (esquema 4; conflito explícito), mas também ficam registradas para conferência.
+
 ## 1. Resumo executivo
 
 **Objetivo da RC.6.** Fechar os defeitos de integridade, versionamento educacional, Central/RDR-NT e política de segurança que hoje impedem a homologação humana e a segunda beta comunitária. Tudo preservando o que funciona: arquitetura estática, processamento local, privacidade, identidade visual, critérios RDR v1.2 e o progresso legítimo dos estudantes. Não há funcionalidade nova, redesign nem ampliação do banco.
@@ -702,6 +712,8 @@ Estão nas fichas da seção 6.2. Um item só passa quando **todos** os seus cri
 | D-11 | Lista de navegadores suportados para a matriz AD-G | AD-G | Chromium, Firefox e WebKit atuais (MASTER_PLAN §53); Safari real como homologação humana |
 | D-12 | Comunicação ao estudante (limites entre origens, rascunhos, errata): onde exibir | E7 | Área existente "Meu progresso" e documentação; sem tela nova |
 | D-15 | **Aprovação deste plano**, com acréscimos de requisitos do plano original, se houver | tudo | — |
+| D-16 | Sob quota, o `commit` e o `backup` da baseline apagam cópias antigas para conseguir gravar, contra o adendo F; um teste existente ("cota: libera cópias antigas… antes de desistir") exige esse comportamento | política de quota | Decidir entre (a) manter, aceitando o risco, ou (b) falhar a gravação e preservar as cópias, alterando o teste. Recomendação: (b), com mensagem clara de "armazenamento cheio" |
+| D-17 | Confirmar as alterações de testes T-ALT-4 (`persist_test.py`) e T-ALT-5 (`ui2_test.py`), exigidas pelo TEC-01 | registro de testes | Confirmar (as asserções novas são mais estritas) |
 
 ### 14.2 Evidências pendentes (a obter em E1, sem decisão humana)
 

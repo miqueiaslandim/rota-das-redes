@@ -28,6 +28,10 @@ FAIL [R] AD-E1: mesmo instante, respostas diferentes: nada de "maior índice"; a
 
 2 !== -1
 
+FAIL [N] AD-E1: cópias legadas abertas (sem horários) com respostas diferentes registram o conflito em cq, sem perder a evidência :: Expected values to be strictly equal:
+
+3 !== -1
+
 FAIL [R] AD-E1: duas entregas divergentes da mesma tentativa: conflito explícito; só aprova se todas as cópias aprovam :: sem conflito marcado
 FAIL [R] AD-E1: entregas com fins diferentes também ficam em conflito (horário não é prova de precedência) :: The expression evaluated to a falsy value:
 
@@ -54,4 +58,4 @@ FAIL [N] CON-01: Replace voluntário substitui mesmo com tentativas mais recente
   assert.ok(st.applyImport(S, st.parseImport(vazio), 'replace').ok)
 
 
-4 passaram, 14 falharam
+4 passaram, 15 falharam

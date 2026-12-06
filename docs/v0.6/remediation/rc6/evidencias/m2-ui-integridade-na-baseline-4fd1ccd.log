@@ -4,7 +4,7 @@ FAIL CON-03 [R] nenhum PNG é gerado depois da invalidação
 PASS CON-03 pré-condição: botão de cópia presente
 FAIL CON-03 [R] o texto de compartilhamento não é copiado depois da invalidação :: 1
 PASS CON-03 controle: sem invalidação, o texto é copiado
-FAIL CON-02 [R] dois inícios concorrentes resultam numa única tentativa aberta :: ['dsf-5f92f56c-21e3-4e63-a70a-3dba871f6d0f', 'dsf-15511d52-4dab-4fef-91b2-f41b06fdcf4c']
+FAIL CON-02 [R] dois inícios concorrentes resultam numa única tentativa aberta :: ['dsf-60ce4dd7-f6a2-4a53-b7b1-f82f4e45a6c0', 'dsf-c3d147e2-1dca-4b2b-a2b5-7e5daac663ce']
 FAIL CON-02: cenário interrompido :: TimeoutError('Page.inner_text: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator("#dq")\n')
 PASS reset [K] a resposta da aba desatualizada não é registrada e nada é recriado
 FAIL TEC-01 [R] sob quota, o cabeçalho mostra o saldo gravado (0 XP) :: 10 XP
@@ -22,4 +22,3 @@ FAIL AD-G [N] sem Web Locks, Meu progresso informa a limitação
 PASS AD-G com Web Locks, nenhum aviso
 
 19 verificacoes, 9 falhas
-# nota: o NOME da verificação 'TEC-01 [R] sob quota, nenhum toast +N XP' foi corrigido após esta execução (ela já passava na baseline; não é regressão). Resultado inalterado. Log a ser regenerado na rodada final do M2.
