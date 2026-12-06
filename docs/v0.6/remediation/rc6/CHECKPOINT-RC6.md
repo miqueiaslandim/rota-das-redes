@@ -194,3 +194,112 @@ python3 tests/integracao/versoes_reais.py http://127.0.0.1:8950 rc6 rc5 rc4 rc3 
 python3 tests/integracao/migracao_rc6.py http://127.0.0.1:8950 rc6 rc5
 ```
 Próximo passo, se autorizado: M3 (NT-01 com AD-C, NT-02, NT-03, matriz completa da errata).
+
+## D-16 e D-17 · Encerramento controlado do M1 e do M2
+
+Autorização de 06/12/2026: tratar somente D-16 e confirmar D-17. Referências: baseline `4fd1ccd54429d8925214c7dbbf70646ce54d3840`; checkpoint documental M2 `c2908f08d304c97a787c5523a4facd25b6a834bd`; último código testado do M2 `59a28f121f2128b1d36e20e9872a4e53fea7cbde`. Código testado nesta etapa: `4a107734930a31b493dfc528805e2b62e04181fc`. O commit seguinte só altera documentação.
+
+### D-16 · Quota e preservação das cópias
+
+**Causa raiz** (reproduzida no código do checkpoint M2, `d16-quota-no-checkpoint-m2.log`):
+- `commit` repetia a gravação depois de `pruneBackups(1)`, apagando cópias para abrir espaço.
+- `backup` fazia o mesmo ao criar a cópia.
+- A rotação acontecia logo após criar a cópia, antes de a operação associada terminar.
+- Uma cópia gravada mas não confirmada (descartada em silêncio) autorizava o Reset.
+
+**Correção mínima em `js/store.js`** (sem chave nova, sem armazenamento paralelo, sem mudança de formato):
+- `commit` sem poda: sob quota, falha e preserva o envelope e todas as cópias.
+- `backup` relê a cópia e só a aceita se for idêntica. Uma cópia idêntica já existente é reaproveitada, e as cópias desta operação ficam protegidas.
+- `rotacionar()` (3 cópias, sem apagar as protegidas) roda só depois de `save` ou `replaceProgress` gravar com sucesso.
+- Exceção: o `v1` ilegível, que nunca é reescrito, roda logo após a criação confirmada da cópia. Isso mantém o teste existente "rotação: no máximo 3 cópias" sem alteração.
+- Mensagens: as existentes ("armazenamento cheio", `sanitize-no-backup`, `migracao-sem-copia`).
+
+**Testes:**
+- `quota-d16.test.js`, com 11 testes: 6 [R], 2 [N] e 3 [K]. Verificam o conteúdo gravado, não só mensagens: chaves e texto de cada cópia, o envelope, o XP gravado e as contagens. No código do M2: 4 passam e 7 falham (os 6 [R] e o [N] "recarregar sem gravar não acumula cópias idênticas"; no M2 o limite era mantido apagando cópias distintas). Na candidata: 11/11.
+- T-ALT-6 em `store.test.js`: a asserção que exigia a poda foi substituída por duas que exigem o contrário. No M2: 79/81. Na candidata: 81/81.
+
+**Limites:**
+- A proteção vale por aba. Outra aba que conclua uma gravação faz a própria rotação, mantendo as 3 mais novas.
+- Versões antigas na mesma origem seguem a política delas.
+- A cópia reaproveitada mantém o rótulo original.
+- Não há atomicidade entre chaves do `localStorage`. A segurança vem da ordem das operações: copiar, confirmar, gravar e só então rodar.
+
+### D-17 · Contrato do XP confirmado
+
+T-ALT-4 e T-ALT-5 foram confirmados e reforçados.
+
+**Antes**, as verificações exigiam a ausência do texto "não salvo" ou liam o XP do cabeçalho.
+
+**Agora:**
+
+| Teste | Verificação nova | Justificativa |
+|---|---|---|
+| `ui2_test.py` · `xp()` | Exige cabeçalho igual ao XP gravado e nenhum pendente, com asserção explícita. Acrescentada a verificação "XP confirmado do ticket persiste após recarregar". | O helper antigo aceitou "10 XP" sem gravação no código anterior ao TEC-01 (`bce82ba`); o novo falha (`d17-probe-helper-xp.log`). |
+| `persist_test.py` · bloqueado | Saldo confirmado 0 e "não salvo" igual ao XP em memória. | Distingue "não salvo" de "confirmado". |
+| `persist_test.py` · quota | Nada gravado, pendente igual ao XP em memória (pelo arquivo baixado) e, após recarregar, nada confirmado nem pendente. | Em `bce82ba`: 4 falhas ("10 XP" como confirmado sem gravação). Na candidata: 76/76. |
+
+Nenhuma espera genérica foi introduzida: as esperas existentes aguardam a condição verificada, seguidas de asserção. A cobertura dos cinco estados de XP está em `MATRIZ-RC6.md` (D17-4).
+
+### Validação da candidata `4a10773` (Chrome for Testing 158, Node 22.23.5)
+
+| Validação | Resultado | Evidência |
+|---|---|---|
+| Suíte Node completa | 35/35 arquivos | `d16-d17-node-4a10773.log` |
+| `quota-d16` | 11/11 | idem |
+| `store` | 81/81 | idem |
+| `migracao-rc6` | 25/25 | idem |
+| `caracterizacao-rc6` | 15/15 | idem |
+| `versionamento-rc6` | 19/19 | idem |
+| `integridade-rc5` | 29/29 | idem |
+| UI | 22/24. As 2 falhas são preexistentes e têm a mesma assinatura (ver abaixo); `persist_test`, `ui2_test`, `xp_feedback_test` e `integridade_m2_test` passaram | `d16-d17-ui-4a10773.log` |
+| Versões reais | 62/62 | `d16-d17-versoes-reais-4a10773.log` |
+| Migração no navegador | 16/16 | `d16-d17-migracao-navegador-4a10773.log` |
+| `desafio_test.py` | **falha preexistente**: 47 PASS e depois timeout de clique, como na baseline | `d16-d17-desafio-direto-4a10773.log` |
+| `progress_storage_test.py` | **intermitência preexistente, não reclassificada**: 3/6 falhas, todas com o predicado lançando erro em `null`, nenhuma de asserção. Baseline: 3/6; M2: 2/6. A amostra não distingue as taxas. | `d16-d17-progress-storage-6x-4a10773.log` |
+| `save()` com 571 KB | 8,0–10,0 ms (M2: 8,7–9,3 ms); sem meta definida | medido com `bench-save.js` |
+
+**Não executados (bloqueados):** Firefox e WebKit (instalação não autorizada); Safari real; aparelhos; leitor de tela; CI remoto.
+
+### Quality Gate · D-16 e D-17 (R3 · autorrevisão)
+
+**Gatilhos R3:** persistência e preservação de dados do estudante, operações destrutivas (Reset/Replace) e migração.
+
+| # | Área | Critérios: resultado | Verificação |
+|---|---|---|---|
+| 3 | Arquitetura | Sem chave, formato ou mecanismo novo; política só na ordem das operações: passou | Validado (inspeção) |
+| 4 | Rastreabilidade | D16-1 a D16-7, T-ALT-6 e D17-1 a D17-4 em `MATRIZ-RC6.md`: passou | Validado (inspeção) |
+| 5 | Revisão de código | Diff desde `c2908f0`: só `js/store.js` (D-16), testes e documentação; 2 defeitos meus achados e corrigidos antes do commit (crescimento sem limite; `semSobrescrita` no caminho errado): passou | Validado |
+| 6 | Validação funcional | Quota em gravação, carregamento, migração, Reset e Replace; recuperação posterior: passou | Validado (Node; navegador nos testes D-17) |
+| 7 | Unitários e integração | 35/35 arquivos: passou | Validado |
+| 8 | Regressão | Caracterização 15/15; versões reais 62/62; migração 16/16; UI 22/24 com as 2 falhas preexistentes; T-ALT-6 registrada: passou | Validado (Chromium) |
+| 9 | Adversariais | Quota, cópia descartada em silêncio, falha da cópia obrigatória, recarga repetida, retentativa sem duplicar: passou | Validado |
+| 10 | Segurança | Nenhuma entrada nova; nenhuma comunicação externa: passou | Validado (inspeção e suíte) |
+| 12 | Integridade | Nenhuma cópia apagada por quota; envelope anterior preservado; nada confirmado sem gravação; nenhuma duplicação de XP, tentativas ou aprovações: passou | Validado |
+| 13 | Concorrência | Rotação por aba (limite declarado); suítes de concorrência existentes passaram | Validado (Chromium) |
+| 14 | Dependências | Nenhuma: passou | Validado |
+| 15 | Desempenho | `save()` na faixa do M2: passou (sem meta) | Validado (local) |
+| 16 | Acessibilidade | Sem mudança de interface; suítes axe e teclado passaram | Validado (automático) |
+| 17 | Compatibilidade | Chromium: passou. **Firefox e WebKit: bloqueados** | **Bloqueado** em parte |
+| 19 | Documentação | Matriz, migração e recuperação, plano, relatório e este checkpoint: passou | Validado (inspeção) |
+| 20 | Migração e rollback | Revalidados (25/25; 16/16; 62/62) | Validado (Chromium) |
+| 21 | Checkpoints | Bundle cumulativo desde `4fd1ccd` (ver a entrega) | ver arquivo de entrega |
+
+**Parecer D-16/D-17: INCONCLUSIVO** (regra 2): a compatibilidade em Firefox e WebKit está bloqueada. Não há falha confirmada aberta introduzida por D-16 ou D-17. Isto é avanço interno de desenvolvimento, **não** homologação, prontidão para a segunda beta ou para o lançamento.
+
+**Riscos residuais:**
+- Firefox e WebKit não executados.
+- Rotação por aba.
+- Versões antigas na mesma origem.
+- Sem atomicidade entre chaves.
+- `desafio_test.py` e a intermitência de `progress_storage_test.py`, preexistentes.
+- Autorrevisão: o mesmo executor implementou e revisou.
+
+**Pendências para a revisão independente (Codex):**
+1. Ler `js/store.js` (`backup`, `pruneBackups`, `rotacionar`, `commit`, `save`, `replaceProgress`) contra a política D-16.
+2. Conferir se os 6 [R] de `quota-d16.test.js` falham em `59a28f1` e passam em `4a10773`.
+3. Rodar `persist_test.py` e `ui2_test.py` em `bce82ba` e na candidata.
+4. Avaliar os limites declarados (rotação por aba; rótulo da cópia reaproveitada).
+
+### Retomada a partir do bundle D-16/D-17
+
+Mesmos passos da retomada do M2, com `rota-das-redes-rc6-d16-d17.bundle` no lugar do bundle M2. Próximo marco (M3): decisão do mantenedor.

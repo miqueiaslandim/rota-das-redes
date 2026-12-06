@@ -61,12 +61,19 @@ Fontes: `migracao-rc6.test.js` [K] (Node, Store literal de cada versão), `verso
 | Arquivo de progresso importável | 1 MiB (1.048.576 bytes) | `parseImport` mede bytes; o app também confere `File.size` |
 | Tentativas por reconhecimento (questões) | 50 mais recentes + a primeira aprovada (corrigida pela própria revisão) | `integridade-rc5.test.js`, `versionamento-rc6.test.js` |
 | Tentativas da Central por incidente | 500 mais recentes + uma por categoria de evidência (final aprovada, tentativa completa, avaliação às cegas); as retiradas entram no resumo agregado, que não muda | `migracao-rc6.test.js` |
-| Cópias de segurança | 3 na rotação (a "antes-de-migrar" é a mais recente quando criada) | `store.test.js` |
+| Cópias de segurança | 3 na rotação, feita só depois da operação concluída; sob quota, nenhuma é apagada (D-16) | `store.test.js`, `quota-d16.test.js` |
 | Maior estado orgânico medido | 837.722 bytes (conteúdo real, todos os históricos no limite, 5.000 eventos de XP) | `migracao-rc6.test.js` |
 | Combinação cujo resultado passaria de 1 MiB | recusada; nada muda | `migracao-rc6.test.js` |
 | Estado gravado acima de 1 MiB (só por dados criados à mão) | gravado, com aviso; nada é apagado | `migracao-rc6.test.js` |
 
-A quota do navegador não é presumida. A falha de quota preserva o envelope anterior e informa. **Pendência D-16:** sob quota, o `commit` e o `backup` da baseline ainda podam as cópias antigas para conseguir gravar, o que contraria o adendo F. O comportamento foi mantido porque um teste existente o exige; a mudança depende de decisão do mantenedor.
+A quota do navegador não é presumida.
+
+**Política de quota e cópias (D-16, decidido em 06/12/2026, em vigor desde `4a10773`):**
+- Sem espaço, a gravação **falha**. O envelope anterior e **todas** as cópias ficam intactos; nada é apagado para abrir espaço. A pessoa vê "armazenamento cheio", e nenhum XP, aprovação ou avaliação aparece como confirmado. Quando houver espaço, o estado em memória é gravado uma única vez.
+- Uma cópia só vale se, relida, for idêntica ao texto. Sem cópia confirmada, migração, Reset, Replace e importação não prosseguem.
+- A rotação normal (3 cópias) acontece só depois da gravação bem-sucedida da operação associada e nunca apaga as cópias que a garantem. O `v1` ilegível, que nunca é reescrito, roda logo após a criação confirmada da cópia.
+- Uma cópia idêntica já guardada é reaproveitada, com o rótulo original, para recarregar sem gravar não acumular cópias.
+- **Limites desta política:** a proteção vale por aba (outra aba que conclua uma gravação faz a própria rotação, mantendo as 3 mais novas); versões antigas abertas na mesma origem seguem a política delas.
 
 ## 6. Matriz de capacidades (AD-G)
 
