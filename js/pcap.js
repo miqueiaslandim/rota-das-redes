@@ -356,6 +356,9 @@
 
   function ipPart(ep) { var i = String(ep).lastIndexOf(':'); return i > 0 ? String(ep).slice(0, i) : String(ep); }
   function portPart(ep) { var i = String(ep).lastIndexOf(':'); return i > 0 ? String(ep).slice(i + 1) : ''; }
+  /* PCAP-V6: o campo do filtro segue a família do endereço. ip4() nunca produz ':' e ip6() sempre produz. */
+  function isV6(a) { return String(a).indexOf(':') >= 0; }
+  function ipField(a, campo) { return (isV6(a) ? 'ipv6.' : 'ip.') + campo; }
 
   function createAnalyzer() {
     var A = {
@@ -832,12 +835,12 @@
           find(maxPorts >= 100 ? 'alta' : 'media', 'portscan-' + src, 'Possível varredura de portas vinda de ' + src,
             src + ' enviou SYN para ' + maxPorts + ' portas diferentes de ' + tgt + ', e só ' + sc.ok + ' tentativa(s) foi(ram) aceita(s) no total. Esse padrão é típico de varredura de portas (nmap, por exemplo). Também pode ser uma ferramenta de inventário ou de monitoramento autorizada.',
             ['Origem: ' + src, 'Alvo: ' + tgt, 'Portas distintas: ' + maxPorts + (maxPorts >= MAX_SET ? ' ou mais' : ''), 'SYN enviados: ' + sc.syn],
-            'Confirme se a origem é um scanner autorizado. Se não for, isole o host e revise as regras de ACL e de firewall de entrada.', 'tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == ' + src);
+            'Confirme se a origem é um scanner autorizado. Se não for, isole o host e revise as regras de ACL e de firewall de entrada.', 'tcp.flags.syn == 1 && tcp.flags.ack == 0 && ' + ipField(src, 'src') + ' == ' + src);
         } else if (maxHosts >= 15) {
           find(maxHosts >= 100 ? 'alta' : 'media', 'sweep-' + src, 'Possível varredura de hosts vinda de ' + src,
             src + ' tentou a porta ' + port + ' em ' + maxHosts + ' destinos diferentes. É o padrão de busca por um serviço específico em toda uma faixa de endereços, comum em movimento lateral e em worms. Também pode ser inventário autorizado.',
             ['Origem: ' + src, 'Porta: ' + port, 'Destinos distintos: ' + maxHosts + (maxHosts >= MAX_SET ? ' ou mais' : '')],
-            'Confirme a origem. Se for inesperada, isole o host e verifique se ele está comprometido.', 'tcp.dstport == ' + port + ' && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == ' + src);
+            'Confirme a origem. Se for inesperada, isole o host e verifique se ele está comprometido.', 'tcp.dstport == ' + port + ' && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ' + ipField(src, 'src') + ' == ' + src);
         }
       });
       /* SYN flood */
@@ -878,7 +881,7 @@
         find(sx.rate < 3e5 ? 'media' : 'baixa', 'slowxfer', 'Transferência lenta' + (reg ? ' e com ritmo regular' : ''),
           'Um fluxo enviou ' + Math.round(sx.bytes / 1000) + ' KB em ' + r1(sx.dur) + ' s, cerca de ' + Math.round(sx.rate / 1000) + ' kbps, sem retransmissão e sem janela zero.' + (reg ? ' Os segmentos saem em intervalos quase iguais (cerca de ' + Math.round(sx.gap * 1000) + ' ms), o que lembra limitação de taxa (shaping/policing), um servidor entregando aos poucos ou um serviço com banda reservada.' : ' Sem perda, o limite está na banda disponível, no servidor ou em uma limitação de taxa.') + ' Em streaming ou em cliente com enlace fraco isso pode ser normal.',
           slowX.slice(0, 3).map(function (x) { return x.f + ': ' + Math.round(x.bytes / 1000) + ' KB em ' + r1(x.dur) + ' s (' + Math.round(x.rate / 1000) + ' kbps)'; }),
-          'Compare com um teste de banda fora da aplicação (iperf3). Se o iperf3 é rápido, o limite é do serviço ou de uma política por aplicação (QoS, shaping). Se também é lento, é o enlace.', 'ip.addr == ' + ipPart(sx.a) + ' && ip.addr == ' + ipPart(sx.b) + ' && tcp.port == ' + portPart(sx.a) + ' && tcp.port == ' + portPart(sx.b));
+          'Compare com um teste de banda fora da aplicação (iperf3). Se o iperf3 é rápido, o limite é do serviço ou de uma política por aplicação (QoS, shaping). Se também é lento, é o enlace.', ipField(ipPart(sx.a), 'addr') + ' == ' + ipPart(sx.a) + ' && ' + ipField(ipPart(sx.b), 'addr') + ' == ' + ipPart(sx.b) + ' && tcp.port == ' + portPart(sx.a) + ' && tcp.port == ' + portPart(sx.b));
       }
       if (A.synRetr >= 5) {
         find('media', 'synretr', 'SYN retransmitidos sem resposta', A.synRetr + ' SYN foram reenviados com o mesmo número de sequência. O destino não respondeu (host fora do ar, rota ausente, ACL descartando ou firewall sem regra).', [], 'Teste a alcançabilidade do destino e verifique ACLs e rotas de ida e de volta.', 'tcp.analysis.retransmission && tcp.flags.syn == 1');
@@ -955,7 +958,7 @@
         find('baixa', 'redirect', 'ICMP Redirect visto (' + I.redirect + ')', 'Um roteador avisou que existe um caminho melhor. Em rede bem desenhada isso é raro e pode ser abusado para desviar tráfego.', [], 'Confirme o gateway dos hosts e desative o envio de redirects se não forem necessários (no ip redirects).', 'icmp.type == 5');
       }
       I.sweeps.forEach(function (s, src) {
-        if (s.size >= 10) find(s.size >= 100 ? 'media' : 'baixa', 'pingsweep-' + src, 'Possível varredura de ping vinda de ' + src, src + ' enviou echo request para ' + (s.size >= MAX_SET ? 'mais de ' + MAX_SET : s.size) + ' destinos. Típico de reconhecimento de rede, mas também de ferramentas de monitoramento.', [], 'Confirme se a origem é um sistema de monitoramento autorizado.', 'icmp.type == 8 && ip.src == ' + src);
+        if (s.size >= 10) find(s.size >= 100 ? 'media' : 'baixa', 'pingsweep-' + src, 'Possível varredura de ping vinda de ' + src, src + ' enviou echo request para ' + (s.size >= MAX_SET ? 'mais de ' + MAX_SET : s.size) + ' destinos. Típico de reconhecimento de rede, mas também de ferramentas de monitoramento.', [], 'Confirme se a origem é um sistema de monitoramento autorizado.', (isV6(src) ? 'icmpv6.type == 128' : 'icmp.type == 8') + ' && ' + ipField(src, 'src') + ' == ' + src);
       });
       if (A.raSrc.size >= 2) {
         find('media', 'rogue-ra', 'Router Advertisement IPv6 de mais de uma origem', 'Mais de um dispositivo anunciou ser roteador IPv6 neste segmento: ' + Array.from(A.raSrc.keys()).slice(0, 4).join('; ') + '. Com redundância esperada isso é normal. Se algum é inesperado (um notebook com compartilhamento de rede, por exemplo), ele pode desviar o tráfego dos hosts.', [], 'Habilite RA Guard nas portas de acesso e valide quem são os roteadores legítimos.', 'icmpv6.type == 134');
