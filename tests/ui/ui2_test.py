@@ -10,7 +10,11 @@ def ok(name, cond, extra=""):
 def watch(pg):
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: errors.append("console." + m.type + ": " + m.text) if m.type == "error" and "fonts.g" not in m.text and "net::ERR" not in m.text and "Failed to load resource" not in m.text else None)
-def xp(pg): return int(pg.inner_text(".xp-n").split()[0])
+# rc.6 (TEC-01, aprovação 7.5): o cabeçalho mostra o XP GRAVADO, e a gravação passa pela trava (assíncrona). Antes de ler,
+# espera não haver XP pendente ("não salvo"); se a gravação não acontecer, a espera expira e o teste falha.
+def xp(pg):
+    pg.wait_for_function("() => !document.querySelector('#xp .xp-pend')")
+    return int(pg.inner_text(".xp-n").split()[0])
 def saved(pg):  # progresso gravado: envelope v2 ou, antes da primeira gravação, o v1 que será migrado
     v2 = pg.evaluate("localStorage.getItem('rota-das-redes:v2')")
     if v2: return json.loads(v2)["data"]

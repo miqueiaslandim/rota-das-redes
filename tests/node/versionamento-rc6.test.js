@@ -95,6 +95,14 @@ t('[R] AD-E1: mesmo instante, respostas diferentes: nada de "maior índice"; a q
   const sane = Store.sanitize({ desafios: { 'rdr-nf': { tentativas: { 'dsf-mesma-000001': m } } } }, blank).data.desafios['rdr-nf'].tentativas['dsf-mesma-000001'];
   assert.deepStrictEqual(sane.cq, m.cq, 'o conflito sobrevive ao saneamento');
 });
+t('[N] AD-E1: cópias legadas abertas (sem horários) com respostas diferentes registram o conflito em cq, sem perder a evidência', () => {
+  const x = tent('rdr-nf', 0, 7, undefined), y = tent('rdr-nf', 0, 7, undefined); x.resp = x.resp.map(() => -1); y.resp = y.resp.map(() => -1);
+  x.resp[3] = 1; y.resp[3] = 3; delete x.at; delete y.at;
+  const m = merge(x, y); assert.strictEqual(m.resp[3], -1); assert.deepStrictEqual(m.cq, [[3, 0, 1, 3]]);
+  assert.deepStrictEqual(merge(y, x), m); assert.deepStrictEqual(merge(m, y), m);
+  const sane = Store.sanitize({ desafios: { 'rdr-nf': { tentativas: { 'dsf-mesma-000001': m } } } }, blank).data.desafios['rdr-nf'].tentativas['dsf-mesma-000001'];
+  assert.deepStrictEqual(sane.cq, m.cq);
+});
 t('[R] AD-E1: duas entregas divergentes da mesma tentativa: conflito explícito; só aprova se todas as cópias aprovam', () => {
   const ok16 = tent('rdr-nf', 16, 1, 9), so15 = tent('rdr-nf', 15, 1, 9);  // mesmo fim: na baseline, o desempate textual escolhia a aprovada
   const m = merge(ok16, so15), S = blank(); S.desafios['rdr-nf'] = { tentativas: { 'dsf-mesma-000001': m } };

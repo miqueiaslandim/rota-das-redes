@@ -295,7 +295,7 @@
       for (var k = 0; k < v.cq.length; k++) {
         var e = v.cq[k];
         if (!Array.isArray(e) || e.length < 4 || e.length > 6 || !Number.isInteger(e[0]) || e[0] < 0 || e[0] >= t.ids.length ||
-            !Number.isSafeInteger(e[1]) || e[1] < 1 || e[1] !== t.at[e[0]] || t.resp[e[0]] !== -1) return undefined;
+            !Number.isSafeInteger(e[1]) || e[1] < 0 || e[1] !== t.at[e[0]] || t.resp[e[0]] !== -1) return undefined;
         for (var j = 2; j < e.length; j++) if (!Number.isInteger(e[j]) || e[j] < 0 || e[j] > 3 || (j > 2 && e[j] <= e[j - 1])) return undefined;
         cq.push(e.slice());
       }
@@ -366,7 +366,7 @@
       var rs = Object.keys(set).map(Number).sort(function (p, q) { return p - q; });
       r.at.push(m);
       if (rs.length === 1) r.resp.push(rs[0]);
-      else { r.resp.push(-1); if (rs.length > 1 && m > 0) cq.push([i, m].concat(rs)); }
+      else { r.resp.push(-1); if (rs.length > 1) cq.push([i, m].concat(rs)); } /* também com at = 0 (cópias legadas sem horário) */
     }
     if (cq.length) r.cq = cq;
     return r;
