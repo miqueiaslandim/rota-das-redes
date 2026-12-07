@@ -25,3 +25,16 @@ O backlog preserva os IDs da auditoria anterior. As correções de código abaix
 | Prioridade | Achado e próximo marco | Critério de aceite / efeito residual |
 | --- | --- | --- |
 | P3 | **RC6-BKL-01 · Rotação com quatro cópias de segurança** (apontado na revisão independente de 06/12/2026; registrado por decisão do mantenedor, sem correção na RC.6). Pela política D-16, a cópia criada no carregamento só entra na rotação depois da próxima gravação bem-sucedida; até lá podem existir 4 cópias (`MATRIZ-RC6.md`, D16-3). | Definir se o limite de 3 vale também nesse intervalo sem reintroduzir exclusão antes da operação concluída (D-16). Teste: carregar, não gravar, recarregar; contar as cópias gravadas. Efeito residual até lá: uma cópia a mais, por tempo limitado; nada é perdido. |
+
+## Depois da 0.6.0 (registrado no encerramento de engenharia, 07/12/2026)
+
+O escopo da 0.6.0 está congelado. Nada abaixo bloqueia o lançamento; tudo fica para versões futuras, por decisão do mantenedor.
+
+| Prioridade | Item | Observação |
+| --- | --- | --- |
+| P3 | **CQL-02 e POL-03** (adiados em D-07) | Seguem como estavam no plano da RC.6. |
+| P3 | **Duas abas respondendo antes da sincronização** (limite CON02-5) | Ficam duas tentativas abertas preservadas, sem perda; unificar exigiria regra nova de mesclagem. |
+| P3 | **Workflow alternativo do GitHub Pages** (`deploy.yml`) | Não gera `security.txt` e o GitHub Pages não aplica `_headers`. Só importa se esse caminho voltar a ser usado; o caminho recomendado é o pacote do `empacotar.js` no Cloudflare Pages. |
+| P4 | **rc.5 e rc.4 diante de tentativas `r2`** | Mostram o texto da `r1` numa tentativa `r2` aberta, mas recusam a resposta de forma explícita e não gravam. Afeta só quem voltar a uma versão antiga. |
+| P4 | **Tempo esgotado histórico no `progress_storage_test.py`** | Um caso na E5; não se repetiu em 40 execuções no M5. Observar na CI. |
+| P4 | **`pcap-cql01.test.js` procura o zsh só em `/usr/bin`** | No macOS ele fica em `/bin/zsh`. O roteiro de validação local cobre o zsh enquanto isso. |
