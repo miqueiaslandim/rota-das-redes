@@ -31,6 +31,27 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run test:node
 
+  tshark:
+    name: PCAP com TShark real e zsh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Instalar TShark e zsh (pacotes do Ubuntu)
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tshark zsh
+          tshark --version | head -1
+          zsh --version
+      - name: Linhas do tshark que o site exibe, executadas no TShark real em bash e zsh (26 casos obrigatórios)
+        run: RR_EXIGIR_ZSH=1 bash tests/integracao/validar-pcap-local.sh
+      - name: Contrato da linha do tshark, agora também com zsh (D-06)
+        run: node tests/node/pcap-cql01.test.js
+
   ui:
     name: Interface (${{ matrix.browser }})
     runs-on: ubuntu-latest
