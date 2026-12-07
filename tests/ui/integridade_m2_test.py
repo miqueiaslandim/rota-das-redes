@@ -36,9 +36,12 @@ PROPAGACAO_ATRASADA = """
   const get = Storage.prototype.getItem, put = Storage.prototype.setItem; let foto = null, armado = false, ativo = false;
   window.__fila = []; window.__secoes = 0; window.__gravouNaSecao = 0;
   Storage.prototype.getItem = function (k) { return ativo && k === 'rota-das-redes:v2' ? foto : get.call(this, k); };
-  Storage.prototype.setItem = function (k, v) { if (ativo && k === 'rota-das-redes:v2') window.__gravouNaSecao++; return put.call(this, k, v); };
+  Storage.prototype.setItem = function (k, v) { if (ativo && k === 'rota-das-redes:v2') { window.__gravouNaSecao++; window.__gravacaoNaSecao = v; } return put.call(this, k, v); };
   window.__congelar = function () { foto = get.call(localStorage, 'rota-das-redes:v2'); armado = true; };
-  window.addEventListener('storage', function (e) { if (armado || ativo) { e.stopImmediatePropagation(); window.__fila.push(e.key); } }, true);
+  /* M5: com window.__reter = true, todos os eventos (durante e depois da seção) ficam retidos até o teste chamar __soltar() */
+  window.__reter = false;
+  window.__soltar = function () { window.__reter = false; window.__fila.splice(0).forEach(function (k) { window.dispatchEvent(new StorageEvent('storage', { key: k })); }); };
+  window.addEventListener('storage', function (e) { if (armado || ativo || window.__reter) { e.stopImmediatePropagation(); window.__fila.push(e.key); } }, true);
   if (!navigator.locks) return;
   const req = navigator.locks.request.bind(navigator.locks);
   navigator.locks.request = function (nome, cb) {
@@ -46,12 +49,17 @@ PROPAGACAO_ATRASADA = """
       if (armado) { armado = false; ativo = true; }
       try { return cb.apply(this, arguments); }
       finally { if (ativo) { ativo = false; window.__secoes++;
-        setTimeout(function () { window.__fila.splice(0).forEach(function (k) { window.dispatchEvent(new StorageEvent('storage', { key: k })); }); }, 0); } }
+        if (!window.__reter) setTimeout(window.__soltar, 0); } }
     });
   };
 })();
 """
 SEM_LOCKS = "Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });"
+# M5 (CON-02, investigação da intermitência): mesma semente nas duas abas = as duas tentativas começam pela mesma questão.
+# É a condição que a intermitência precisava (≈ 1 em 25 por acaso); aqui ela é forçada, e o resultado deixa de depender de sorte.
+SEMENTE = """window.__agoraFixo = null; (function () { const dn = Date.now; Date.now = function () { return window.__agoraFixo !== null ? window.__agoraFixo : dn(); }; })();
+window.__semear = function (s) { let a = s >>> 0; Math.random = function () { a = (a + 0x6D2B79F5) >>> 0; let t = a;
+  t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };"""
 ESPIA_COPIA = """
 window.__copias = 0;
 try { if (navigator.clipboard) { const w = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = function (t) { window.__copias++; return w(t).catch(() => {}); }; } } catch (e) {}
@@ -200,6 +208,78 @@ with sync_playwright() as pw:
         c.close()
 
     rodar('CON-02 propagação atrasada', cenario_1b)
+
+    def inicio_concorrente(semente, reter):
+        """dois inícios concorrentes; a aba 2 lê o estado anterior à gravação da aba 1 e recebe os eventos atrasados"""
+        c = b.new_context(); p1, trava = c.new_page(), c.new_page()
+        p2 = c.new_page(); p2.add_init_script(PROPAGACAO_ATRASADA)
+        for pg in (p1, p2): pg.add_init_script(SEMENTE)
+        p1.goto(_rr.URL + "#conquistas/rdr-nf"); p1.wait_for_selector("#rdr-desafio"); preparar(p1); p1.reload(); p1.wait_for_selector("#rdr-desafio")
+        p2.goto(_rr.URL + "#conquistas/rdr-nf"); p2.wait_for_selector("#rdr-desafio")
+        trava.goto(_rr.URL + "#sobre"); trava.wait_for_selector("#app")
+        trava.evaluate("() => { window.__release = null; navigator.locks.request('rota-das-redes:progresso', () => new Promise(r => { window.__release = r; })); }")
+        trava.wait_for_function("typeof window.__release === 'function'")
+        if semente:
+            for pg in (p1, p2): pg.evaluate("window.__semear(12345)")
+        # a aba 1 inicia antes (ini menor): a tentativa unificada é sempre a dela, e a da aba 2 é a descartada
+        p1.evaluate("window.__agoraFixo = Date.now()"); p2.evaluate("window.__agoraFixo = Date.now() + 1000")
+        if reter: p2.evaluate("window.__reter = true")
+        p2.evaluate("window.__congelar()")
+        # ordem da trava determinística: a aba 2 só pede a trava depois que o pedido da aba 1 está na fila (Web Locks é FIFO)
+        FILA = "n => navigator.locks.query().then(q => q.pending.filter(x => x.name === 'rota-das-redes:progresso').length >= n)"
+        p1.get_by_role("button", name="Iniciar o desafio final").click(); trava.wait_for_function(FILA, arg=1)
+        p2.get_by_role("button", name="Iniciar o desafio final").click(); trava.wait_for_function(FILA, arg=2)
+        trava.evaluate("window.__release()")
+        p2.wait_for_function("window.__secoes >= 1")
+        for pg in (p1, p2): pg.evaluate("window.__agoraFixo = null")
+        return c, p1, p2
+    def tentativa_da_aba2(p2):
+        v = p2.evaluate("window.__gravacaoNaSecao || null")
+        ts = ((((json.loads(v) if v else {}).get("data") or {}).get("desafios") or {}).get("rdr-nf") or {}).get("tentativas") or {}
+        return [k for k, t in ts.items() if "fim" not in t]
+
+    def cenario_1c():  # M5: tentativas que começam pela mesma questão; nenhuma espera depois da entrega dos eventos
+        c, p1, p2 = inicio_concorrente(True, False)
+        p2.wait_for_function("window.__fila.length === 0"); p1.wait_for_selector("#rdr-run"); p2.wait_for_selector("#rdr-run")
+        ok("CON-02 [R] (mesma primeira questão) pré-condição: as duas tentativas começaram pela mesma questão", p1.inner_text("#dq") == p2.inner_text("#dq"))
+        ab = abertas(p1)
+        ok("CON-02 [R] (mesma primeira questão) logo após receber os eventos, a aba 2 já mostra a tentativa gravada (mesmas alternativas da aba 1)",
+           len(ab) == 1 and p1.inner_text("#rdr-run .opts") == p2.inner_text("#rdr-run .opts"), (ab, p1.inner_text("#rdr-run .opts")[:60], p2.inner_text("#rdr-run .opts")[:60]))
+        # responder imediatamente na aba 2: a resposta vai para a tentativa única gravada, na alternativa exibida
+        alvo = p2.locator("#dq-o0 span").nth(1).inner_text()
+        p2.locator("#dq-o0").click()
+        try: p1.wait_for_function("() => { const e = JSON.parse(localStorage.getItem('rota-das-redes:v2')); const a = Object.values(e.data.desafios['rdr-nf'].tentativas).filter(t => t.fim === undefined); return a.length === 1 && a[0].resp.some(x => x >= 0); }", timeout=10000)
+        except Exception: pass
+        e = p1.evaluate("k => JSON.parse(localStorage.getItem(k))", KEY); ts = e["data"]["desafios"]["rdr-nf"]["tentativas"]
+        ab2 = [(k, t) for k, t in ts.items() if "fim" not in t]
+        gravada = None
+        if len(ab2) == 1 and ab2[0][1]["resp"][0] >= 0:
+            gravada = p1.evaluate("([q, i]) => window.RDR_DESAFIOS ? (RDR.bancoRevisao('rdr-nf', null, 'r2').banco.find(x => x.id === q) || {}).opts[i] : null", [ab2[0][1]["ids"][0], ab2[0][1]["resp"][0]])
+        ok("CON-02 [R] (mesma primeira questão) a resposta dada na aba 2 logo em seguida é gravada na tentativa única, na alternativa exibida", gravada == alvo, (gravada, alvo, [(k, t["resp"][:2]) for k, t in ab2]))
+        c.close()
+    rodar('CON-02 mesma primeira questão', cenario_1c)
+
+    def cenario_1d():  # M5: a aba 2 responde antes de saber que a tentativa dela foi unificada (eventos ainda retidos)
+        c, p1, p2 = inicio_concorrente(True, True)
+        # a aba 1 recebe a gravação da aba 2 e regrava a tentativa unificada; a aba 2 ainda não sabe de nada
+        p1.wait_for_function("() => { const e = JSON.parse(localStorage.getItem('rota-das-redes:v2') || 'null'); const ts = (((e||{}).data||{}).desafios||{})['rdr-nf']; return !!ts && Object.values(ts.tentativas).filter(t => t.fim === undefined).length === 1; }", timeout=10000)
+        p1.wait_for_timeout(500); p2.wait_for_selector("#rdr-run")
+        antes = abertas(p1); da2 = tentativa_da_aba2(p2)
+        ok("CON-02 [R] (resposta antes do evento) pré-condição: a aba 2 gravou a sua própria tentativa, a unificada é a da aba 1, e a aba 2 ainda tem eventos retidos",
+           len(da2) == 1 and len(antes) == 1 and da2 != antes and p2.evaluate("window.__fila.length") > 0, (da2, antes, p2.evaluate("window.__fila.length")))
+        p2.locator("#dq-o0").click()
+        p2.wait_for_function("() => !document.querySelector('#dq-o0') || document.querySelector('#dq-o0').disabled === false", timeout=10000); p2.wait_for_timeout(600)
+        aviso = " ".join(x.inner_text() for x in p2.locator("#rdr-run [role=alert]").all())
+        ok("CON-02 [R] (resposta antes do evento) a recusa é explícita na tela e diz que a resposta não foi registrada", "não foi registrada" in aviso, (aviso, p2.inner_text("#toasts")[:120]))
+        e = p1.evaluate("k => JSON.parse(localStorage.getItem(k))", KEY); ts = e["data"]["desafios"]["rdr-nf"]["tentativas"]
+        ok("CON-02 [K] (resposta antes do evento) nenhuma resposta foi gravada em nenhuma tentativa (nada atribuído à alternativa errada)",
+           all(all(x == -1 for x in t["resp"]) for t in ts.values()) and len([t for t in ts.values() if "fim" not in t]) == 1, [(k, t["resp"][:3]) for k, t in ts.items()])
+        ok("CON-02 [R] (resposta antes do evento) a aba 2 passa a mostrar a tentativa gravada (mesmas alternativas da aba 1)",
+           p1.inner_text("#rdr-run .opts") == p2.inner_text("#rdr-run .opts"), (p1.inner_text("#rdr-run .opts")[:60], p2.inner_text("#rdr-run .opts")[:60]))
+        p2.evaluate("window.__soltar()"); p2.wait_for_timeout(500)
+        ok("CON-02 [K] (resposta antes do evento) depois dos eventos, continua uma única tentativa aberta, a mesma", abertas(p1) == antes and len(antes) == 1, (antes, abertas(p1)))
+        c.close()
+    rodar('CON-02 resposta antes do evento', cenario_1d)
 
     def cenario_2():  # reset em outra aba durante a tentativa (cobertura do caminho do desafio_test.py)
         c = b.new_context(); c.add_init_script(BLOCK); d1, d2 = c.new_page(), c.new_page()

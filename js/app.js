@@ -203,7 +203,11 @@
   }
   window.addEventListener('storage', function (ev) {
     if (!absorbProgress(ev)) return;
-    refreshProgress();
+    /* CON-02 (M5): se a tentativa do desafio em tela deixou de existir (unificada com a de outra aba), redesenha nesta
+       mesma tarefa. Com o redesenho adiado, as alternativas da tentativa descartada ficavam clicáveis por 250 ms. */
+    var dzv = ui.desafio;
+    if (dzv && !tentativaDe(dzv.rec, dzv.id)) { clearTimeout(progressRefreshTimer); render(true); }
+    else refreshProgress();
     if (desafioFaltando()) withProgressLock(function () { absorbProgress({ key: Store.KEY_V2 }); save(); });
   });
 
@@ -1576,7 +1580,8 @@
     var dz = ui.desafio;
     if (dz && dz.rec === rec.id && dz.ger && dz.ger === store.status().epoch && a.desafio.aberta && a.desafio.aberta.id !== dz.id && !tentativaDe(rec.id, dz.id)) {
       var ta = a.desafio.aberta.t, pa = ta.resp.indexOf(-1);
-      ui.desafio = { rec: rec.id, id: a.desafio.aberta.id, i: pa < 0 ? ta.ids.length - 1 : pa, msg: '', focus: 'dq', ger: dz.ger };
+      /* o aviso pendente (por exemplo, a recusa de uma resposta dada na tentativa descartada) continua visível */
+      ui.desafio = { rec: rec.id, id: a.desafio.aberta.id, i: pa < 0 ? ta.ids.length - 1 : pa, msg: dz.msg || '', focus: 'dq', ger: dz.ger };
       toast('Já havia uma tentativa em andamento (aberta em outra aba). Continuando a mesma prova.');
     }
     page.append(h('header', { class: 'rdr-head' }, rdrEmblema(rec),
@@ -1727,7 +1732,7 @@
       opts.append(h('button', { type: 'button', id: 'dq-o' + pos, class: 'opt' + (atual === oi ? ' sel' : ''), 'aria-pressed': String(atual === oi), disabled: !!D.busy, onClick: function () {
         if (D.busy) return; D.busy = true;
         gravarDesafio(function () {
-          var tt = tentativaDe(rec.id, D.id); if (!tt || tt.fim !== undefined || tt.ids[i] !== q.id) return { erro: 'Esta tentativa foi encerrada ou mudou em outra aba.' };
+          var tt = tentativaDe(rec.id, D.id); if (!tt || tt.fim !== undefined || tt.ids[i] !== q.id) return { erro: 'Esta tentativa foi encerrada ou mudou em outra aba. A resposta não foi registrada.' };
           /* at[i]: horário desta resposta; numa troca entre abas, vale a gravada por último (store.mergeTentativa) */
           var ant = tt.resp[i], antAt = tt.at ? tt.at[i] : 0; if (!tt.at) tt.at = tt.ids.map(function () { return 0; });
           tt.resp[i] = oi; tt.at[i] = Math.max(Date.now(), (antAt || 0) + 1);
