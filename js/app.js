@@ -38,7 +38,7 @@
   /* 0.6: versão, canal, formulário e repositório vêm de js/config.js, gerado por ambiente no empacotamento.
      O código não decide nada pelo endereço da página. Sem config (cópia antiga), vale o comportamento anterior. */
   var CFG = window.RR_CONFIG || {};
-  var VERSAO_PADRAO = '0.6.0-rc.5';
+  var VERSAO_PADRAO = '0.6.0-rc.6';
   var VERSAO = typeof CFG.versao === 'string' && /^\d+\.\d+\.\d+(-[a-z0-9.]+)?$/.test(CFG.versao) ? CFG.versao : VERSAO_PADRAO;
   /* canal: "beta" mostra o selo discreto no topo e a seção "Versão beta" em Sobre; a produção não */
   var CANAL = typeof CFG.beta === 'boolean' ? (CFG.beta ? 'beta' : 'oficial') : (/-(rc|beta)\b/.test(VERSAO) ? 'beta' : 'oficial');

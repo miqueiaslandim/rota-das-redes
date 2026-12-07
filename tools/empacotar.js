@@ -3,7 +3,8 @@
    NÃO publica nada: só gera a pasta, o .zip e o manifesto SHA-256 em dist/.
 
    Uso:
-     node tools/empacotar.js beta      [--url https://rota-das-redes-beta.pages.dev] [--formulario https://...]
+     node tools/empacotar.js beta      [--url https://beta.rotadasredes.com.br]      [--formulario https://...]
+     (D-01, RC.6: a beta 0.5 fica em rota-das-redes-beta.pages.dev, sem alteração; a candidata vai para beta.rotadasredes.com.br)
      node tools/empacotar.js producao  [--url https://endereco-oficial]           [--formulario https://...]
      --reconstrucao   reconstrói um pacote histórico mesmo com o security.txt já expirado (só para conferência de hash;
                       um pacote assim NÃO serve para nova publicação)

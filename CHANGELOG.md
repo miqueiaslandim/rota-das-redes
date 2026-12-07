@@ -4,6 +4,18 @@ Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua
 
 ## Candidatas em desenvolvimento
 
+### 0.6.0-rc.6 — integridade do progresso, errata do banco e segurança do analisador (07/12/2026)
+Base: 0.6.0-rc.5 (`4fd1ccd`). Branch local `claude/v0.6-rc6`. **Os critérios RDR v1.2, os cortes, as rubricas, o número de questões e o XP não mudam.** Detalhes em [MATRIZ-RC6.md](docs/v0.6/remediation/rc6/MATRIZ-RC6.md) e [CHECKPOINT-RC6.md](docs/v0.6/remediation/rc6/CHECKPOINT-RC6.md). Candidata ainda **sem revisão independente e sem homologação**.
+- **Armazenamento (esquema 4, mesmas chaves):** antes da primeira gravação, uma cópia bruta "antes-de-migrar"; se a cópia falhar, nada é gravado. Sob quota cheia, a gravação falha sem apagar cópias de segurança (D-16). rc.2 a rc.5 abrem os dados em somente leitura; a beta 0.5 ainda apaga quando a pessoa pede, com cópia "antes-de-apagar" (D-01).
+- **Revisões do banco de questões:** cada tentativa guarda a revisão (`r1`, `r2`) e é corrigida e retomada por ela. Tentativas antigas só viram `r1` quando são consistentes com o banco `r1`; o resto fica guardado, sem nota.
+- **Errata (revisão 2):** 14 questões dos desafios finais corrigidas ou esclarecidas, aprovadas uma a uma pelo mantenedor (D-03). Vale só para tentativas novas; notas e aprovações já feitas continuam pela revisão 1. Rótulo da revisão nas tentativas e nota de errata em "Meu progresso".
+- **Duas abas:** conflitos entre cópias de uma tentativa ficam marcados e preservados, sem escolha silenciosa. Dois inícios simultâneos do desafio resultam numa só tentativa. Uma resposta dada numa aba enquanto a tentativa dela é unificada com a de outra aba não some mais: a tela troca de tentativa na hora, e a recusa fica visível.
+- **Emissão e XP:** o selo e o texto revalidam a elegibilidade no clique; o saldo de XP no topo mostra o que foi gravado, com o pendente à parte.
+- **Desafio final RDR-NT (Central):** o final tem rascunho próprio e não apaga o rascunho comum; não dá XP por nenhum caminho; pré-requisitos e geração revalidados na trava. Os atendimentos em andamento vão no arquivo de progresso quando cabem no limite de 1 MB.
+- **Analisador PCAP:** filtros de varreduras e transferência lenta usam `ipv6.*` e `icmpv6.type == 128` para IPv6 (antes usavam campos IPv4). A linha do tshark só aparece para filtros num formato fechado e testado em bash e dash; fora dele, a página mostra só o filtro do Wireshark.
+- **Segurança:** o `security.txt` e o `SECURITY.md` apontam para o relato privado do GitHub (página Security do repositório); links da política funcionam a partir dos pacotes.
+- **Limites conhecidos:** Firefox, WebKit, Safari, TShark real, zsh e CodeQL não foram executados; PowerShell e cmd não são garantidos para a linha do tshark (D-06). O progresso não passa sozinho entre endereços do site: use baixar e restaurar.
+
 ### 0.6.0-rc.5 — integridade das avaliações RDR (05/12/2026)
 Base: 0.6.0-rc.4 (`81e8830`). Remediação técnica de persistência; **os critérios RDR v1.2, o banco de questões, as rubricas e o XP não mudam.** Detalhes em [rc5/RESUMO-RC5.md](docs/v0.6/remediation/rc5/RESUMO-RC5.md).
 - **Retenção:** o limite de 50 tentativas por reconhecimento não apaga mais a primeira tentativa aprovada (antes ela sumia na 51ª tentativa).
