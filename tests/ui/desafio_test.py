@@ -149,15 +149,20 @@ with sync_playwright() as p:
 
     # ---------- reset em outra aba e falha de gravação ----------
     c = b.new_context(); a1, a2 = c.new_page(), c.new_page()
+    # M5 (AMB-1): o bloqueio precisa ser registrado ANTES do ouvinte da aplicação. No alvo (window), o Chrome 158 chama os
+    # ouvintes na ordem de registro, com ou sem captura; registrado depois (como antes), ele não impedia nada, a aba 1
+    # recebia o reset e saía da prova, e o clique esperava uma alternativa que não existia mais.
+    a1.add_init_script("window.__bloquearStorage = false; window.addEventListener('storage', e => { if (window.__bloquearStorage) e.stopImmediatePropagation(); }, true);")
     a1.goto(_rr.URL + "#conquistas/rdr-nf"); a1.wait_for_selector("#rdr-desafio"); a1.evaluate(PRE_NF); a1.reload(); a1.wait_for_selector("#rdr-desafio")
     a1.get_by_role("button", name="Iniciar o desafio final").click(); a1.wait_for_selector("#rdr-run")
     a2.goto(_rr.URL + "#progresso"); a2.wait_for_selector("#meu-progresso")
-    a1.evaluate("window.addEventListener('storage', e => e.stopImmediatePropagation(), true)")
+    a1.evaluate("window.__bloquearStorage = true")
     a2.get_by_text("Apagar meu progresso neste navegador").click(); a2.get_by_text("Clique de novo para confirmar").click()
     expect(a2.locator("#toasts")).to_contain_text("Progresso redefinido")
     a1.locator("#rdr-run .opt").first.click()
     expect(a1.locator("#app [role=alert]")).to_contain_text("outra aba")
     ok("reset em outra aba: a resposta não é registrada e nada é recriado", not ((data(a2).get("desafios") or {}).get("rdr-nf")), data(a2).get("desafios"))
+    a1.evaluate("window.__bloquearStorage = false")
     a1.reload(); a1.wait_for_selector("#rdr-desafio"); a1.evaluate(PRE_NF); a1.reload(); a1.wait_for_selector("#rdr-desafio")
     a1.get_by_role("button", name="Iniciar o desafio final").click(); a1.wait_for_selector("#rdr-run")
     a1.evaluate("""k => { const put = Storage.prototype.setItem; Storage.prototype.setItem = function (x, v) { if (x === k) throw new DOMException('quota', 'QuotaExceededError'); return put.call(this, x, v); }; }""", KEY)

@@ -28,7 +28,9 @@ with sync_playwright() as pw:
     a_pick, b_pick = open_lab(a, "lab1"), open_lab(b, "lab2")
     a_pick.click()
     b_pick.click()
-    a.wait_for_function("k => JSON.parse(localStorage.getItem(k)).data.gm.xp === 80", arg=KEY)
+    # M5 (AMB-2): antes da primeira gravação a chave não existe; o predicado antigo lançava TypeError e a espera era
+    # rejeitada na hora (4 de 10 execuções). A exigência continua a mesma: 80 XP gravados.
+    a.wait_for_function("k => { const v = localStorage.getItem(k); return v !== null && JSON.parse(v).data.gm.xp === 80; }", arg=KEY)
     assert progress(a)["gm"]["xpEvents"] == {"lab:lab1": 40, "lab:lab2": 40}
     print("PASS duas recompensas distintas convergem para 80 XP")
 
@@ -81,7 +83,7 @@ with sync_playwright() as pw:
     expect(b.locator("#xp .xp-n")).to_have_text("40 XP")
     b.mouse.up()
     expect(b.locator(".fb.ok")).to_be_visible(timeout=5000)
-    b.wait_for_function("k => JSON.parse(localStorage.getItem(k)).data.gm.xp === 50", arg=KEY)
+    b.wait_for_function("k => { const v = localStorage.getItem(k); return v !== null && JSON.parse(v).data.gm.xp === 50; }", arg=KEY)
     assert progress(b)["qh"][question["id"]] == 1
     print("PASS resposta em andamento sobrevive à gravação da outra aba e os XP se somam")
     browser.close()
