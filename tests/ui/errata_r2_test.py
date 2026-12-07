@@ -4,6 +4,7 @@
 [K] tentativa r1 aberta: retoma com o texto da r1
 [N] tentativa nova: revisão r2, texto corrigido da r2, sem o aviso; encerrada, rótulo "revisão 2" e nota pela r2
 [K] notas e aprovações das tentativas r1 continuam as mesmas depois de recarregar
+D-12 [N] nota de errata (só com tentativas r1) e aviso de endereços e versões em Meu progresso
 """
 import json
 from playwright.sync_api import sync_playwright
@@ -52,6 +53,9 @@ with sync_playwright() as pw:
         ok("[K] tentativa r1 aberta: o item corrigido aparece com o texto da r1", "O que acontece com o tráfego sem marcação" in run and "cai na VLAN 99" in run and "PVST+" not in run, run[:400])
         pagina(pg)
         ok("[K] após recarregar, a tentativa r1 encerrada mantém nota e aprovação", "17 de 20 (85%) · aprovada" in pg.inner_text("#rdr-desafio"))
+        pg.goto(_rr.URL + "#progresso"); pg.wait_for_selector("#meu-progresso")
+        ok("D-12 [N] quem tem tentativas r1 vê a nota de errata em Meu progresso", pg.locator("#pg-errata").count() == 1 and "revisão 2, com 14 questões" in pg.inner_text("#pg-errata") and "continuam com a nota e a correção da revisão 1" in pg.inner_text("#pg-errata"))
+        ok("D-12 [N] Meu progresso explica que outro endereço começa vazio e como levar o progresso", pg.locator("#pg-origens").count() == 1 and "outro endereço" in pg.inner_text("#pg-origens") and "Restaurar de arquivo" in pg.inner_text("#pg-origens") and "nada é copiado sozinho" in pg.inner_text("#pg-origens"))
         c.close()
     rodar("r1", r1)
 
@@ -72,6 +76,8 @@ with sync_playwright() as pw:
             t.resp = t.ids.map(() => 0); t.at = t.ids.map(() => 1); t.fim = t.ini + 1; localStorage.setItem(k, JSON.stringify(e)); }""", [KEY, tid])
         pagina(pg); hist = pg.inner_text("#rdr-desafio")
         ok("[N] tentativa r2 encerrada: nota pela r2 e rótulo da revisão 2", "20 de 20 (100%) · aprovada · corrigida pela revisão 2 do banco" in hist, hist[-300:])
+        pg.goto(_rr.URL + "#progresso"); pg.wait_for_selector("#meu-progresso")
+        ok("D-12 [K] sem tentativas r1, a nota de errata não aparece", pg.locator("#pg-errata").count() == 0)
         c.close()
     rodar("r2", r2)
     b.close()

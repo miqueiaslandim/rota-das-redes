@@ -1366,6 +1366,11 @@
                   h('button', { type: 'button', class: 'btn small', onClick: function () { prev.replaceChildren(); } }, 'Cancelar'))));
             }, function () { prev.replaceChildren(h('p', { class: 'fb no', role: 'alert' }, 'Não consegui ler o arquivo.')); });
           } })), prev);
+    /* D-12 (E7): errata do banco, para quem tem tentativas da revisão 1 (sem o campo = r1), e limites entre endereços e versões */
+    var temR1 = Object.keys(S.desafios || {}).some(function (rec) { var ts = (S.desafios[rec] && S.desafios[rec].tentativas) || {};
+      return Object.keys(ts).some(function (id) { return ts[id] && (ts[id].rb === undefined || ts[id].rb === 'r1'); }); });
+    if (temR1) box.append(h('p', { class: 'muted', id: 'pg-errata' }, 'Errata: o banco do desafio final passou à revisão 2, com 14 questões corrigidas ou esclarecidas. As tentativas feitas antes continuam com a nota e a correção da revisão 1; tentativas novas usam a revisão 2.'));
+    box.append(h('p', { class: 'muted', id: 'pg-origens' }, 'O progresso fica guardado por endereço do site: em outro endereço (por exemplo, a beta antiga ou o domínio oficial) ele começa vazio, e nada é copiado sozinho. Para levar o progresso, baixe o arquivo aqui e use “Restaurar de arquivo” no outro endereço. Versões anteriores do site mostram este progresso sem gravar; na beta 0.5, apagar o progresso ainda apaga, mas fica uma cópia “antes-de-apagar” para restaurar.'));
     var bks = store.listBackups();
     box.append(h('p', { class: 'muted', id: 'pg-rascunhos' }, 'O arquivo baixado inclui os atendimentos da Central em andamento quando cabem no limite de 1 MB. Arquivos baixados antes desta versão e as cópias de segurança abaixo não incluem atendimentos em andamento.'));
     if (bks.length) box.append(h('p', { class: 'muted' }, 'Cópias de segurança neste navegador (as 3 mais recentes):'), h('ul', { id: 'pg-backups' }, bks.map(function (b) {
