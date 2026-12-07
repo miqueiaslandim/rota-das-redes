@@ -32,9 +32,30 @@ def carregar(pg, nome):
 def blocos(pg, raiz):
     return [x.inner_text() for x in pg.locator(raiz + " pre.code").all()]
 
+# Área de transferência: só o Chromium aceita conceder clipboard-read/clipboard-write (mesma regra de beta_test,
+# metodo_test e csp_test). No Firefox e no WebKit, o teste captura o texto que o site entrega a
+# navigator.clipboard.writeText, que é o que o botão Copiar promete.
+CAPTURA = """(() => { const f = t => { window.__copiado = String(t); return Promise.resolve(); };
+  try { if (navigator.clipboard) Object.defineProperty(navigator.clipboard, 'writeText', { value: f, configurable: true });
+        else Object.defineProperty(navigator, 'clipboard', { value: { writeText: f }, configurable: true }); } catch (e) {} })()"""
+
+def contexto(b):
+    if _rr.BROWSER == "chromium":
+        return b.new_context(permissions=["clipboard-read", "clipboard-write"])
+    c = b.new_context(); c.add_init_script(CAPTURA); return c
+
+def copiar(pg, botao):
+    if _rr.BROWSER == "chromium":
+        pg.evaluate("navigator.clipboard.writeText('')"); botao.click()
+        pg.wait_for_function("async () => (await navigator.clipboard.readText()) !== ''", timeout=5000)
+        return pg.evaluate("navigator.clipboard.readText()")
+    pg.evaluate("window.__copiado = null"); botao.click()
+    pg.wait_for_function("window.__copiado !== null", timeout=5000)
+    return pg.evaluate("window.__copiado")
+
 with sync_playwright() as p:
     b = _rr.launch(p)
-    c = b.new_context(permissions=["clipboard-read", "clipboard-write"]); pg = c.new_page()
+    c = contexto(b); pg = c.new_page()
     pg.goto(_rr.URL + "#pcap"); pg.wait_for_selector("#pc-file", state="attached")
     carregar(pg, "c3-misto-v4-v6")
     achados = blocos(pg, "#pc-result .finding")
@@ -58,9 +79,7 @@ with sync_playwright() as p:
     linha = pg.locator("#pc-result .finding .codewrap").filter(has_text='tshark -r captura.pcap -Y "' + f6 + '"').first
     copiado = None
     if linha.count():
-        pg.evaluate("navigator.clipboard.writeText('')"); linha.locator("button").click()
-        pg.wait_for_function("async () => (await navigator.clipboard.readText()) !== ''", timeout=5000)
-        copiado = pg.evaluate("navigator.clipboard.readText()")
+        copiado = copiar(pg, linha.locator("button"))
     ok("PCAP-V6 [N] Copiar envia exatamente a linha do tshark com o filtro IPv6", copiado == 'tshark -r captura.pcap -Y "' + f6 + '"', copiado)
     c.close()
 
@@ -70,7 +89,7 @@ with sync_playwright() as p:
       P.open = function (u8) { const r = abrir.call(P, u8); if (r && typeof r.finish === 'function') { const fim = r.finish;
         r.finish = function (A) { const R = fim.call(r, A); if (R && R.findings) R.findings.unshift({ sev: 'alta', id: 'portscan-sintetico-cql01',
           title: 'Achado sintético CQL-01', detail: 'Achado injetado pelo teste.', evidence: [], action: '', filter: h }); return R; }; } return r; }; }"""
-    c = b.new_context(permissions=["clipboard-read", "clipboard-write"]); pg = c.new_page()
+    c = contexto(b); pg = c.new_page()
     pg.goto(_rr.URL + "#pcap"); pg.wait_for_selector("#pc-file", state="attached")
     pg.evaluate(INJETA, HOSTIL)
     carregar(pg, "c1-v4-portscan")
@@ -80,9 +99,7 @@ with sync_playwright() as p:
     ok("CQL-01 [N] achado: aviso de linha omitida", card.locator(".tshark-omitido").count() == 1 and "omitida" in card.inner_text(), card.inner_text()[:200])
     copiado = None
     if card.locator(".codewrap button").count():
-        pg.evaluate("navigator.clipboard.writeText('')"); card.locator(".codewrap button").first.click()
-        pg.wait_for_function("async () => (await navigator.clipboard.readText()) !== ''", timeout=5000)
-        copiado = pg.evaluate("navigator.clipboard.readText()")
+        copiado = copiar(pg, card.locator(".codewrap button").first)
     ok("CQL-01 [K] Copiar o filtro do Wireshark copia o texto intacto", copiado == HOSTIL, copiado)
     for d in pg.locator("#pc-result .card.dx details").all():
         d.evaluate("e => e.open = true")
