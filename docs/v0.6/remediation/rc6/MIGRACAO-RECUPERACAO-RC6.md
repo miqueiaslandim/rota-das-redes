@@ -1,4 +1,4 @@
-# RC.6 · Migração, recuperação, compatibilidade e capacidades (M1, M2, M3 e E5)
+# RC.6 · Migração, recuperação, compatibilidade e capacidades (M1 a M5)
 
 Escopo: o armazenamento local da candidata RC.6 (branch local `claude/v0.6-rc6`), em desenvolvimento. Não é procedimento de publicação. As evidências estão em `evidencias/` e na `MATRIZ-RC6.md`.
 
@@ -61,11 +61,29 @@ Não são recuperáveis:
 | 0.6.0-rc.4, rc.3, rc.2 | somente leitura | não grava | recusa | recusa |
 | beta 0.5.0-rc.2 (`aaac2e0`) | somente leitura | não grava | **grava** (save com `force`; exceção conhecida, recuperável pela cópia) | recusa |
 
-**Revisão `r2` do banco (E5):** as versões da tabela não conhecem o campo `rb`. Os dados continuam só para leitura nelas, mas o que exibem para uma tentativa `r2` não foi exercitado. Na rc.6, a tentativa `r2` é sempre corrigida pela `r2`.
+**Revisão `r2` do banco.** Estado anterior (E5): o que as versões antigas exibiam para uma tentativa `r2` não tinha sido exercitado. Estado atual (M5, `versoes_antigas_r2.py`, 25/25, Chromium, versões reais na mesma origem): a rc.6 gravou uma aprovação `r2` e uma tentativa `r2` aberta com 2 respostas. Depois, cada versão antiga abriu o reconhecimento e tentou continuar e responder.
+
+| Versão | O que exibe | Ao responder na tentativa `r2` aberta | Progresso, cópias e rascunhos |
+|---|---|---|---|
+| rc.5 e rc.4 | a aprovação `r2` com a mesma nota (20 de 20, aprovada) e a tentativa aberta para continuar; o texto dos itens corrigidos é o da `r1`, que elas conhecem | recusa explícita: "Não consegui gravar no navegador. Nada foi registrado; tente de novo." | inalterados; de volta à rc.6, tudo igual |
+| rc.3 e rc.2 | não têm o desafio final; mostram só os pré-requisitos | não se aplica | inalterados |
+| beta 0.5 | sem página de reconhecimento | não se aplica | inalterados (a exceção do "Apagar", acima, continua) |
+
+A nota exibida pela rc.5 e pela rc.4 coincide porque as duas corrigem pela posição canônica da alternativa correta (`opts[0]`), igual nas duas revisões. É uma coincidência do formato, não uma garantia: a rc.6 continua sendo a única que corrige pela revisão. A única chave que a versão antiga regrava é `rota-das-redes:ultima`, que guarda a última rota visitada; ela não é progresso.
 
 Fontes: `migracao-rc6.test.js` [K] (Node, Store literal de cada versão), `versoes_reais.py` (62 verificações com as versões reais na mesma origem) e `migracao_rc6.py` M3, no Chromium. **Firefox e WebKit: não executados** (indisponíveis neste ambiente). Compatibilidade integral **não** é declarada por causa da exceção da 0.5 (D-01: a RC.6 não será servida na origem da beta 0.5).
 
-**Entre origens** (GitHub Pages, Cloudflare Pages, `beta.rotadasredes.com.br`, `rotadasredes.com.br`): não há migração automática. O caminho é a exportação na origem anterior e a importação na nova (Combinar ou Substituir). Backups dos esquemas 2 e 3 são importados pela RC.6. O teste em origens isoladas de laboratório pertence à etapa E7 (fora de M1 e M2).
+**Entre origens** (GitHub Pages, Cloudflare Pages, `beta.rotadasredes.com.br`, `rotadasredes.com.br`): não há migração automática, e cada endereço tem o seu armazenamento. Procedimento (adendo D), também resumido ao estudante em "Meu progresso" (D-12):
+1. Na origem anterior, "Meu progresso" → **Baixar meu progresso**.
+2. Conferir o arquivo: ele precisa abrir na prévia sem erro (o formato traz verificação própria). Se quiser, guarde o SHA-256 dele.
+3. Abrir o site no endereço de destino.
+4. "Restaurar de arquivo": a prévia mostra o que há no arquivo e o que já há neste navegador.
+5. Escolher **Combinar** (une) ou **Substituir** (o arquivo vira a referência; uma cópia "antes-de-importar" fica guardada).
+6. Esperar a confirmação ("Progresso combinado." ou "Progresso restaurado.").
+7. Recarregar a página.
+8. Conferir notas, tentativas, XP e reconhecimentos.
+
+Teste de laboratório (M5, `tests/integracao/entre_origens.py`, 14/14, Chromium, origens `127.0.0.1:8950` e `127.0.0.1:8007`): rc.6 → rc.6 com Substituir e com Combinar, e rc.5 real → rc.6. As notas `r1` e `r2`, a tentativa aberta, o XP e a associação legada à `r1` chegaram ao destino. O destino não via nada da origem antes da importação, e a origem não mudou. Backups dos esquemas 2 e 3 são importados pela RC.6. **Não executado:** origens publicadas, Firefox e WebKit.
 
 ## 5. Limites de armazenamento (medidos em bytes UTF-8)
 

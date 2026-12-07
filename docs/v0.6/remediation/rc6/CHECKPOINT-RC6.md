@@ -633,3 +633,120 @@ As 12 capturas sintéticas da investigação são geradas em memória (`tests/ge
 - O contrato recusa filtros que o Wireshark aceitaria, como `frame contains "x"`; não há produtor assim hoje. Um produtor novo precisa entrar no contrato e nos testes; senão, perde só a linha do tshark, sem erro.
 - O workflow alternativo do GitHub Pages (`deploy.yml`, via `copiar-site.js`) não gera `security.txt`. A paridade depende de qual canal o mantenedor escolher para publicar.
 - O `Policy` do perfil beta aponta para o `SECURITY.md` servido pelo próprio pacote; o perfil sem `--url` aponta para o commit que alterou o `SECURITY.md` (`314c9a7`), que só existe no GitHub depois de publicado.
+
+## M5 · Consolidação (CON-02, E7 e E8)
+
+Autorização de 07/12/2026, a partir do checkpoint M4 (`ee291f9`, árvore `80f840cd…`, bundle `009fdc45…`, conferido antes de começar). Commits do M5: `9910886`, `dff1acd`, `846d300`, `79f4851`, `e0f331b`, `a37fb1c` e a documentação final (ver `CHECKPOINT-M5.txt`).
+
+### CON-02: investigação pontual (systematic debugging)
+
+| Pergunta do M5 | Resposta, com evidência |
+|---|---|
+| Defeito da aplicação? | **Sim.** Depois da unificação, o redesenho da aba 2 ficava para 250 ms depois do evento (`refreshProgress`); a tela mostrava as alternativas da tentativa descartada |
+| Defeito da técnica de teste? | **Também.** O cenário 1b comparava as abas nesse intervalo e usava a igualdade da primeira questão como sinal de sincronização; a diferença só aparecia quando as duas tentativas começavam pela mesma questão (≈ 1 em 25) |
+| Sincronização ou renderização? | Renderização adiada depois de uma sincronização correta: a memória já estava convergida (registro instrumentado: `ui.desafio.id` = tentativa descartada; memória só com a unificada; nenhum `rdrPage` depois do `absorb`) |
+| Divergência exibida × persistida? | Sim, durante o intervalo. Nenhuma resposta foi gravada na alternativa errada: `resp` guarda o índice canônico da alternativa, e a resposta dada na tentativa descartada era recusada |
+| Recusa legítima de operação desatualizada? | A recusa era legítima, mas **silenciosa**: o redesenho seguinte trocava a tentativa e apagava o aviso |
+
+**Reprodução:**
+- cópia isolada e instrumentada: 1 em 48 execuções do arquivo completo;
+- determinística (`repro_semente.py`, mesma semente nas duas abas): 5 de 5 nos dois sintomas em `ee291f9`; 0 de 5 depois da correção.
+
+**Correção** (`9910886`, `js/app.js`):
+- se a tentativa em tela deixa de existir depois de um evento de outra aba, o redesenho acontece na mesma tarefa;
+- a troca para a tentativa unificada preserva o aviso pendente;
+- a recusa diz que a resposta não foi registrada.
+
+**Testes de regressão** (`integridade_m2_test.py`, cenários 1c e 1d determinísticos):
+- antes da correção: 3 [R] falham, em 2 de 2 execuções;
+- depois: 33/33 em 3 execuções.
+
+O cenário 1b original foi mantido. Os critérios de aceitação do M5 e a situação de cada um estão em `MATRIZ-RC6.md` (CON02-M5-1 a 4).
+
+### Falhas preexistentes AMB-1 e AMB-2 (tratadas pela evidência)
+
+- **AMB-1** (`desafio_test.py`): defeito do teste.
+  - O bloqueio de eventos era registrado depois do ouvinte da aplicação, e o Chrome 158 chama os ouvintes do alvo na ordem de registro (demonstrado à parte).
+  - Corrigido no teste: 56/56. As 6 verificações escondidas desde o M1 agora rodam e passam.
+- **AMB-2** (`progress_storage_test.py`): defeito do teste.
+  - O predicado lançava `TypeError` antes da primeira gravação (4 de 10 execuções).
+  - Corrigido com a mesma exigência: 5 de 5. Mais 40 execuções sem tempo esgotado.
+  - O único tempo esgotado histórico (E5) **não** se reproduziu e fica como risco residual inconclusivo.
+
+### E7 · Consolidação integrada
+
+| Validação (Chrome for Testing 158 · Node 22.23.5 · Playwright 1.63.0), sobre `a37fb1c` | Resultado |
+|---|---|
+| Suíte Node | 41/41 |
+| Suíte de interface (inclui `integridade_m2`, `desafio`, `progress_storage`, `errata_r2`, `pcap_filtros`, `central_final`, `privacy`, `csp`) | **27/27**, sem falhas preexistentes pela primeira vez na RC.6 |
+| Versões reais na mesma origem (rc.6 com rc.5, rc.4, rc.3, rc.2, b05) | 62/62 |
+| Versões antigas diante de tentativas `r2` (`versoes_antigas_r2.py`) | 25/25 |
+| `desafio_test.py` e `integridade_m2_test.py` executados diretamente | 56/56 e 33/33 |
+| Migração no navegador | 16/16 |
+| Rollback da Central com a rc.5 real | 10/10 |
+| Entre origens, adendo D (`entre_origens.py`) | 14/14 |
+
+**Comunicação ao estudante (D-12):** em "Meu progresso", a nota de errata (só para quem tem tentativas `r1`) e o aviso de endereços e versões; os demais temas já estavam na mesma área.
+
+**Observação do ambiente:** durante a rodada, o proxy recusou conexões do navegador a `fonts.googleapis.com` (referência do `index.html` da beta 0.5 usada no laboratório) e a `accounts.google.com` (nenhuma referência no código da candidata). Não houve conexão bem-sucedida. A candidata não referencia esses domínios, e o `privacy_test` passou.
+
+### E8 · Candidata empacotada (só para validação local)
+
+- **Versão:** `0.6.0-rc.6` em `package.json`, `package-lock.json`, `js/config.js` e `js/app.js`; CHANGELOG atualizado.
+- **Pacotes** gerados a partir de `e0f331b` (último commit que toca o conteúdo empacotado):
+
+  | Perfil | Origem (D-01) | SHA-256 | Arquivos |
+  |---|---|---|---|
+  | beta | `https://beta.rotadasredes.com.br` | `e3ec99c313fe24ed795c7a4cf10bc5d3bc9cf654b5355605f5b2a5a81926e3a0` | 49 |
+  | produção | `https://rotadasredes.com.br` | `7c120c1bd260893b280c1b1ac2e8b1788f3d41d6330df71a81affc9db4f3b4e6` | 51 |
+
+  - A beta 0.5 (`rota-das-redes-beta.pages.dev`) não foi tocada.
+  - Reprodutíveis: duas construções deram o mesmo SHA-256; manifestos conferidos com `sha256sum -c`.
+  - Conteúdo: sem testes, docs ou ferramentas; `r1` com o hash histórico (`5f035b98…`) e `r2` igual ao repositório; `SECURITY.md` igual; `security.txt` com a página Security, `Policy` e `Canonical` da origem, e `Expires` em 02/11/2027.
+- **Pacotes descompactados servidos com `_headers`:**
+  - beta: 12/12 (o `desafio_test` foi reexecutado depois da correção do teste);
+  - produção: 11/12. O `beta_test` não se aplica à produção (sem selo por desenho); no lugar dele, uma conferência própria: sem selo, indexável, CSP aplicada.
+  - **Isto não confirma os cabeçalhos publicados.**
+- **Distribuição:** o workflow alternativo do GitHub Pages não gera `security.txt` e não aplica o `_headers` (EXT-07; não alterado).
+  - Recomendação: distribuir o pacote do `tools/empacotar.js` num hospedeiro que aplique `_headers`, como o Cloudflare Pages já previsto em D-01. É o caminho mais simples que preserva CSP, `noindex` da beta e `security.txt`.
+
+### Validações externas (não executadas; procedimento e evidência esperada)
+
+| Item | Por que não | Procedimento | Evidência esperada |
+|---|---|---|---|
+| TShark real (CA-7) | TShark ausente; instalar não autorizado | Gerar as 12 capturas (`node tests/gen/pcap_ipv6.js <dir>`); para cada filtro do inventário, `tshark -r <cap> -Y "<filtro>"` e contar os pacotes | todos aceitos, sem erro de sintaxe; contagens das varreduras e da transferência lenta iguais às da investigação rc.5 |
+| Firefox e WebKit | binários ausentes; instalar não autorizado | `python -m playwright install firefox webkit`; `RR_BROWSER=firefox` e `webkit` nas suítes, como no CI | suítes iguais às do Chromium, ou divergências registradas por motor |
+| zsh (D-06) | zsh ausente | rodar `pcap-cql01.test.js` com `/usr/bin/zsh` presente (o teste o inclui sozinho) | argumento de `-Y` idêntico ao filtro em zsh não interativo e interativo |
+| CodeQL | ferramenta ausente; workflow remoto não autorizado | análise `javascript` do GitHub sobre o commit da candidata | alerta `js/incomplete-sanitization` reavaliado; nenhum novo alerta relevante |
+| Revisão didática dos 14 itens | exige outra pessoa (RR-08) | ler `ERRATA-R2-MATRIZ.md`, seção dos textos integrados | aceite ou ajustes por item |
+| Formulário de relato privado | exige o mantenedor com login | abrir *Report a vulnerability* e enviar um teste | formulário abre; notificação chega |
+
+### Quality Gate · M5 (R3 · autorrevisão)
+
+**Gatilhos R3:** dados dos estudantes (tentativas, notas, migração entre origens), concorrência, artefatos de distribuição.
+
+| # | Área | Critérios: resultado | Verificação |
+|---|---|---|---|
+| 3 | Arquitetura | Correção no ponto do defeito (ouvinte de eventos e reconciliação já existentes); nenhum componente novo; sem backend, telemetria ou dependência: passou | Validado (inspeção) |
+| 4 | Rastreabilidade | CON02-M5-*, AMB-*-M5, E7-*, E8-*, EXT-* em `MATRIZ-RC6.md`: passou | Validado (inspeção) |
+| 5 | Revisão de código | Diff `ee291f9..a37fb1c` revisado. Achados meus, corrigidos: comentários que simplificavam errado a associação à `r1`; cenário 1d sem controle da tentativa sobrevivente, da ordem da trava e da retenção de eventos; asserção da versão antiga estrita demais com a chave `ultima` (não é progresso); captura do estado da origem A no momento errado: passou | Validado |
+| 6 | Validação funcional | CON-02, D-12, entre origens e versões antigas pela interface: passou | Validado (Chromium) |
+| 7 | Unitários e integração | 41/41: passou | Validado |
+| 8 | Regressão | Interface 27/27; versões reais 62/62; migração; rollback: passou | Validado (Chromium) |
+| 9 | Adversariais | Tentativa descartada com eventos retidos (recusa explícita, nada atribuído); versões antigas tentando responder em `r2`: passou | Validado |
+| 12 | Integridade | Notas `r1`/`r2`, XP e tentativas preservados entre origens e com versões antigas; nenhuma recorreção: passou | Validado (Chromium) |
+| 13 | Concorrência | CON-02 com causa determinada, corrigida e coberta por testes determinísticos: passou. **Revisão independente pendente (E9)** | Validado (autorrevisão) |
+| 14 | Dependências | Nenhuma: passou | Validado |
+| 16 | Acessibilidade | Textos novos nos componentes existentes; recusa em `role=alert`; axe na suíte: passou | Validado (automático) |
+| 17 | Compatibilidade | Versões reais e entre origens: passou. **Firefox, WebKit e zsh bloqueados** | **Bloqueado** em parte |
+| 18 | Empacotamento | Reprodutível, conteúdo conferido, pacotes servidos com `_headers`: passou. **Publicação e cabeçalhos publicados: não executados** | Parcialmente validado |
+| 19 | Documentação | Matriz, plano, migração, CHANGELOG, handoff: passou | Validado (inspeção) |
+| 20 | Migração e rollback | Entre origens e rollback com a rc.5: passou | Validado (Chromium) |
+| 21 | Checkpoints | Bundle cumulativo desde `4fd1ccd`, reconstrução isolada (ver `CHECKPOINT-M5.txt`) | ver arquivo |
+
+**Parecer M5: INCONCLUSIVO** (regra 2), pelos itens obrigatórios bloqueados ou não executados: Firefox e WebKit, TShark real, zsh, CodeQL, revisão didática humana, formulário de relato privado e cabeçalhos publicados.
+- Nenhuma falha confirmada aberta: o CON-02 foi corrigido e reverificado, e AMB-1 e AMB-2 foram corrigidas como defeitos de teste.
+- **Pronta para a revisão independente E9**, mediante autorização.
+- **Não pronta para publicação:** faltam a E9, a homologação humana e as validações externas. Isto não é homologação.
+
+**Riscos residuais:** ver `HANDOFF-E9-CODEX.md`.

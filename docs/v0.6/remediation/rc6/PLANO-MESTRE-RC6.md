@@ -2,7 +2,7 @@
 
 > **Situação (revisão 2, 06/12/2026).** O mantenedor aprovou este documento como **referência oficial de planejamento da RC.6**, condicionado às decisões da seção 4.1. O plano original não será recuperado. Requisitos ausentes não são presumidos.
 >
-> **Autorização de implementação:** somente os marcos **M1** e **M2**, com commits exclusivamente locais na branch `claude/v0.6-rc6`. M3, M4 e M5, homologação e publicação continuam planejados, mas **não autorizados**.
+> **Autorização de implementação (histórico):** M1 e M2 (06/12), depois CON-02 e M3, depois E5 e M4 (06/12) e, por fim, **M5** (07/12/2026), sempre com commits exclusivamente locais na branch `claude/v0.6-rc6`. **Não autorizados:** revisão independente E9 (depende de autorização própria), homologação humana, segunda beta comunitária e publicação.
 >
 > **Natureza.** É uma nova proposta consolidada, não a recuperação literal do plano original (seção 3). A revisão 1 avaliou só o documento; esta revisão incorpora as decisões do mantenedor e os ajustes exigidos antes do código (seções 4.1, 7.1, 7.5, 8 e 9).
 >
@@ -10,7 +10,22 @@
 
 ---
 
-## 0. Situação após a execução de M1 e M2 (06/12/2026)
+## 0. Situação (atualizada no M5, 07/12/2026)
+
+| Marco | Situação |
+|---|---|
+| M1, M2 | implementados; encerramento operacional aprovado (06/12) |
+| CON-02 | correção de `aaa4ea1` com encerramento operacional (06/12); falha intermitente encontrada na E5; **causa determinada e corrigida no M5** (`9910886`); revisão independente pendente (E9) |
+| M3 (E4, E5) | implementados; `r2` integrada (D-03); encerramento operacional aprovado (07/12) |
+| M4 | implementado; encerramento operacional aprovado (07/12); CQL-02 e POL-03 adiados (D-07) |
+| M5 (E7, E8) | executado localmente (07/12): CON-02, regressões integradas, entre origens (AD-D), comunicação ao estudante (D-12), versão `0.6.0-rc.6` e pacotes para validação local. Ver `CHECKPOINT-RC6.md` (M5) e `HANDOFF-E9-CODEX.md` |
+| E9 | revisão independente (Codex): **não iniciada**; depende de autorização |
+
+**Origens (D-01, inalterada):** `rota-das-redes-beta.pages.dev` = beta 0.5, preservada sem alteração; `beta.rotadasredes.com.br` = homologação da RC.6 (o pacote beta do M5 foi gerado com essa origem); `rotadasredes.com.br` = produção.
+
+**Pendências externas:** TShark real (CA-7), Firefox e WebKit, zsh, reanálise CodeQL, revisão didática dos 14 itens (RR-08), formulário de relato privado com login e notificações (mantenedor), cabeçalhos e `security.txt` publicados, paridade do workflow alternativo do GitHub Pages. Detalhes: `MATRIZ-RC6.md`, linhas EXT-01 a EXT-07.
+
+### Histórico: situação após M1 e M2 (06/12/2026)
 
 M1 e M2 foram implementados com commits locais em `claude/v0.6-rc6`. Situação por requisito: `MATRIZ-RC6.md`. Evidências, compatibilidade e limites: `MIGRACAO-RECUPERACAO-RC6.md`. Pareceres e checkpoints: `CHECKPOINT-RC6.md` e `RELATORIO-M1-M2.md`.
 
@@ -26,8 +41,8 @@ M1 e M2 foram implementados com commits locais em `claude/v0.6-rc6`. Situação 
   - POL-01 e POL-04 em `314c9a7`.
   - CQL-02 e POL-03 continuam adiados (D-07).
   - Pendentes externos: TShark real (CA-7), reanálise CodeQL, formulário com login e notificações (D-09), HTTPS e MIME na publicação.
-- Falha intermitente preexistente no cenário CON-02 de propagação atrasada, encontrada na E5: decisão do mantenedor (ver `CHECKPOINT-RC6.md`, E5).
-- M5 continua **não autorizado**.
+- Falha intermitente preexistente no cenário CON-02 de propagação atrasada, encontrada na E5: decisão do mantenedor (ver `CHECKPOINT-RC6.md`, E5). *Estado atual: resolvida no M5, ver a tabela acima.*
+- M5 continuava **não autorizado** nessa data (autorizado em 07/12).
 
 **Decisões surgidas na execução (resolvidas em 06/12/2026):**
 - **D-16.** Aprovada a correção. Sob quota, nada é apagado; a rotação só ocorre depois da operação concluída. Implementado em `4a10773`.
