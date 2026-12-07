@@ -1366,7 +1366,8 @@
                   h('button', { type: 'button', class: 'btn small', onClick: function () { prev.replaceChildren(); } }, 'Cancelar'))));
             }, function () { prev.replaceChildren(h('p', { class: 'fb no', role: 'alert' }, 'Não consegui ler o arquivo.')); });
           } })), prev);
-    /* D-12 (E7): errata do banco, para quem tem tentativas da revisão 1 (sem o campo = r1), e limites entre endereços e versões */
+    /* D-12 (E7): errata do banco, para quem tem tentativas da revisão 1, e limites entre endereços e versões. Depois do
+       saneamento, toda tentativa legada consistente já tem rb = 'r1'; o caso sem o campo só existe fora da aplicação. */
     var temR1 = Object.keys(S.desafios || {}).some(function (rec) { var ts = (S.desafios[rec] && S.desafios[rec].tentativas) || {};
       return Object.keys(ts).some(function (id) { return ts[id] && (ts[id].rb === undefined || ts[id].rb === 'r1'); }); });
     if (temR1) box.append(h('p', { class: 'muted', id: 'pg-errata' }, 'Errata: o banco do desafio final passou à revisão 2, com 14 questões corrigidas ou esclarecidas. As tentativas feitas antes continuam com a nota e a correção da revisão 1; tentativas novas usam a revisão 2.'));
@@ -1707,7 +1708,8 @@
     })));
     return sec;
   }
-  /* D-02: rótulo discreto da revisão do banco (tentativas sem o campo são da r1) */
+  /* D-02: rótulo discreto da revisão do banco. Só tentativas corrigíveis chegam aqui (r1 ou r2; as de revisão
+     indeterminada, rb = null, não são listadas nem retomadas). */
   function revNum(rb) { return String(rb || RDR.REVISAO_BANCO).replace(/^r/, ''); }
   function desafioResultado(rec, x, cfg) {
     var r = x.r, fortes = [], revisar = [];

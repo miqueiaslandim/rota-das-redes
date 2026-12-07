@@ -23,8 +23,10 @@
      r1 = banco v1.2 introduzido em 13436c4 (js/data-desafios.js, congelado em tests/fixtures/catalogo-r1) e os três incidentes
      da Central desde 6f79215. Toda tentativa já gravada foi feita contra a r1 (docs/v0.6/remediation/rc6, EV-03 e EV-05).
      r2 = r1 com os 14 itens da errata PED-01 aprovados em D-03 (js/data-desafios-r2.js; catálogo em tests/fixtures/catalogo-r2).
-     REVISAO_BANCO é a revisão das tentativas sem o campo rb (formato anterior à rc.6): sempre r1. REVISAO_ATIVA é a das
-     tentativas novas. Uma tentativa é sempre corrigida e retomada pela revisão em que foi iniciada (D-02). */
+     REVISAO_BANCO (r1) é o que as funções puras usam para uma tentativa sem o campo rb. Na aplicação, a fronteira de
+     persistência (opcoesStore, store.js) decide antes: sem rb, só dados legados (esquema ≤ 3, espelho v1 ou cópia ≤ 3)
+     consistentes com o banco r1 recebem rb = 'r1'; os demais ficam com rb = null (revisão indeterminada: guardados, sem
+     nota). REVISAO_ATIVA é a das tentativas novas. Uma tentativa é sempre corrigida e retomada pela revisão em que foi iniciada (D-02). */
   var REVISAO_BANCO = 'r1', REVISAO_ATIVA = 'r2', REVISAO_CENARIO = 'r1';
   var REVISOES_BANCO = {
     r1: { vigencia: '2026-12-05', origem: '13436c4', sha256Catalogo: 'f10673fd6c900bb559b7e2b435d0aa36c95a4a4a5d9858d8f18a8995ebf33ec4' },
