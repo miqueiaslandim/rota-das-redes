@@ -2,6 +2,11 @@
 
 Formato livre, mais recente primeiro. Datas em UTC. A versão publicada continua sendo o commit `d26cf7a` da `main` até aprovação do mantenedor.
 
+## Versão oficial
+
+### 0.6.0 — lançamento oficial em rotadasredes.com.br (08/12/2026)
+Mesmo código da candidata 0.6.0-rc.6 (`2fccb1c`); muda só o identificador de versão (`js/config.js`, `js/app.js`, `package.json`, `package-lock.json`). Homologada pelo mantenedor em `rota-das-redes-homolog.pages.dev` com o pacote beta da rc.6 (SHA-256 `e3ec99c3…6e3a0`). CI da candidata: Node, Chromium, Firefox, WebKit, TShark real 4.6.4 e zsh 5.9. Os critérios RDR v1.2, os cortes, as rubricas, o número de questões e o XP não mudam. O conteúdo da versão está na entrada 0.6.0-rc.6 abaixo.
+
 ## Candidatas em desenvolvimento
 
 ### 0.6.0-rc.6 — integridade do progresso, errata do banco e segurança do analisador (07/12/2026)
