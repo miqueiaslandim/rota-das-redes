@@ -24,14 +24,23 @@ def ok(name, cond, extra=""):
 import re, pathlib
 APP = (_rr.ROOT / "js" / "app.js").read_text(encoding="utf-8")
 # 0.6: a versão vem de js/config.js (gerado por ambiente no empacotamento)
-VERSAO = re.search(r"versao: '([^']+)'", (_rr.ROOT / "js" / "config.js").read_text(encoding="utf-8")).group(1)
-FORM = re.search(r"formulario: '([^']*)'", (_rr.ROOT / "js" / "config.js").read_text(encoding="utf-8")).group(1)
-if not re.search(r"-(rc|beta)\b", VERSAO):
-    # versão final: o selo e a seção beta não podem aparecer
+# Lê o js/config.js efetivamente servido (repositório ou pacote) e decide o canal como o site (js/app.js, CANAL):
+# vale o booleano beta da configuração; só sem ele o sufixo -rc/-beta da versão decide.
+if _rr.URL.startswith("http"):
+    import urllib.request
+    CONFIG = urllib.request.urlopen(_rr.URL.split("#")[0].rstrip("/") + "/js/config.js").read().decode("utf-8")
+else:
+    CONFIG = (_rr.ROOT / "js" / "config.js").read_text(encoding="utf-8")
+VERSAO = re.search(r"versao: '([^']+)'", CONFIG).group(1)
+FORM = re.search(r"formulario: '([^']*)'", CONFIG).group(1)
+_cfg_beta = re.search(r"^\s*beta:\s*(true|false)", CONFIG, re.M)
+CANAL_BETA = (_cfg_beta.group(1) == "true") if _cfg_beta else bool(re.search(r"-(rc|beta)\b", VERSAO))
+if not CANAL_BETA:
+    # canal oficial (produção): o selo e a seção beta não podem aparecer
     with sync_playwright() as p:
         b = _rr.launch(p); pg = b.new_page(); pg.goto(_rr.URL + "#sobre"); pg.wait_for_selector("#versao")
-        ok("versão final %s: sem selo beta" % VERSAO, pg.locator(".beta-tag").count() == 0)
-        ok("versão final %s: sem seção beta" % VERSAO, pg.locator("#beta").count() == 0)
+        ok("canal oficial %s: sem selo beta" % VERSAO, pg.locator(".beta-tag").count() == 0)
+        ok("canal oficial %s: sem seção beta" % VERSAO, pg.locator("#beta").count() == 0)
         b.close()
     print("%d verificações, %d falhas" % (n, bad)); sys.exit(1 if bad else 0)
 
