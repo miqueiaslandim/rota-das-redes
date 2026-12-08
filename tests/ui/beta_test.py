@@ -27,8 +27,8 @@ APP = (_rr.ROOT / "js" / "app.js").read_text(encoding="utf-8")
 # Lê o js/config.js efetivamente servido (repositório ou pacote) e decide o canal como o site (js/app.js, CANAL):
 # vale o booleano beta da configuração; só sem ele o sufixo -rc/-beta da versão decide.
 if _rr.URL.startswith("http"):
-    import urllib.request
-    CONFIG = urllib.request.urlopen(_rr.URL.split("#")[0].rstrip("/") + "/js/config.js").read().decode("utf-8")
+    import urllib.request, urllib.parse   # urljoin: vale para ".../" e para ".../index.html"
+    CONFIG = urllib.request.urlopen(urllib.parse.urljoin(_rr.URL.split("#")[0], "js/config.js")).read().decode("utf-8")
 else:
     CONFIG = (_rr.ROOT / "js" / "config.js").read_text(encoding="utf-8")
 VERSAO = re.search(r"versao: '([^']+)'", CONFIG).group(1)
