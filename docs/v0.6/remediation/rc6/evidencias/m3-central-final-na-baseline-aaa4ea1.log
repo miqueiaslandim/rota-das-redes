@@ -1,0 +1,55 @@
+# central_final_test.py (versão de d03c339) na baseline aaa4ea1251f97f9ab89e425e59cc4b03e8e62ed3 · 2026-12-06T16:57:03-03:00
+PASS pré-condição: o rascunho final sintético resolve, compreende e valida (nota 98)
+PASS NT-02 pré-condição: a tentativa final foi gravada e aprovada (nota >= 80)
+FAIL NT-02 [R] o final resolvido não altera o XP gravado (500) :: 555
+FAIL NT-02 [R] o final não consome o crédito da Central deste incidente (o crédito regular continua pendente) :: ['noc:inc-bgp-parceiro:v2:t55', 'noc:inc-bgp-parceiro:merito']
+FAIL NT-02 [R] o relatório do final não anuncia XP :: 98
+de 100
+
+Resolveu e compreendeu
+
+Serviço restaurado · causa raiz corrigida · 15 comandos (6 de investigação) · 1 mudanças · 1 min simulados
+
+XP ganho: +55 (resolução correta, compreendida e validada
+FAIL NT-02 [R] após recarregar: XP 500 no cabeçalho e no armazenamento, sem pendente; a tentativa final continua
+FAIL NT-02 [R] depois do final, o modo comum ainda paga o crédito regular da Central (+55) :: (555, 555)
+PASS NT-02 [K] duas abas encerrando o mesmo final: uma única tentativa final gravada
+FAIL NT-02 [R] duas abas encerrando o mesmo final: XP inalterado (500) e crédito da Central intacto :: (555, ['noc:inc-bgp-parceiro:v2:t55', 'noc:inc-bgp-parceiro:merito'])
+PASS NT-02 [K] num progresso sem final, o modo comum paga exatamente a regra atual (+55: 500 → 555)
+FAIL NT-01 [R] iniciar o final não apaga nem altera o rascunho comum do mesmo incidente :: ['avaliacao:inc-bgp-parceiro']
+FAIL NT-01 [N] o rascunho final fica num endereço próprio :: ['avaliacao:inc-bgp-parceiro']
+FAIL NT-01 [R] no lobby de avaliação, o rascunho comum continua retomável (o próprio: 1 ação registrada) :: INC-6114
+
+Usuários sem acesso ao portal do parceiro de pagamentos
+
+Cooperativa Agro Sul (empresa fictícia). Toda a rede de usuários (192.0.2.0/25) sem acesso ao parceiro. Acesso entre redes internas f
+FAIL NT-01 [R] rascunho final no endereço antigo não aparece como rascunho comum :: INC-6114
+
+Usuários sem acesso ao portal do parceiro de pagamentos
+
+Cooperativa Agro Sul (empresa fictícia). Toda a rede de usuários (192.0.2.0/25) sem acesso ao
+FAIL NT-01 [N] o lobby do final oferece continuar o rascunho final existente :: INC-6114
+
+Usuários sem acesso ao portal do parceiro de pagamentos
+
+Cooperativa Agro Sul (empresa fictícia). Toda a rede de usuários (192.0.2.0/25) sem acesso ao
+FAIL NT-03 [R] depois do reset em outra aba, o final não é iniciado sem os pré-requisitos
+FAIL NT-03 [R] nenhum rascunho final gravado na nova geração :: {'avaliacao:inc-bgp-parceiro': {'v': 1, 'id': 'inc-bgp-parceiro', 'mode': 'avaliacao', 'blind': True, 'eng': 'central-1.1', 'sig': '1c2e4d1c', 'acts': [], 'clock': 31, 't0': 31, 'check': {'seq': 8, 'n': 1, 'out': '0', 'cfg': 'd6550b1c'}, 'upd': 1796587039054, 'tab': 'ozr9qdfi', 'attemptId': '1796587
+PASS NT-03 [K] nenhuma tentativa final gravada
+PASS NT-03 (iniciar) pré-condição: o botão do final está na tela antes do reset
+FAIL NT-03 [R] (iniciar) aba sem o evento do reset: o final não abre
+FAIL NT-03 [R] (iniciar) aba sem o evento do reset: aviso de pré-requisitos
+FAIL NT-03 [R] (iniciar) nenhum rascunho final gravado na nova geração :: ['avaliacao:inc-bgp-parceiro']
+FAIL NT-03 [N] armazenamento indisponível: o final não abre e o aviso diz a causa real (não os pré-requisitos)
+FAIL NT-03 (continuar) pré-condição: o botão do final está na tela antes do reset
+FAIL NT-03 continuar sem evento: cenário interrompido :: TimeoutError('Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(".noc-q").filter(has_text="Usuários sem acesso ao portal do parceiro de pagamentos").get_by_role("button", name="Continuar o desafio final")\n')
+FAIL AD-C [N] o arquivo baixado leva os dois rascunhos (comum e final) num bloco verificado, dentro de 1 MiB
+FAIL AD-C [N] a prévia informa os atendimentos em andamento do arquivo :: No arquivo (2026-12-06): 500 XP · 0 labs · 8 tickets · 0 perguntas acertadas · 0 capturas · 3 incidentes resolvidos
+
+Agora neste navegador: 0 XP · 0 labs · 0 tickets · 0 perguntas acertadas · 0 capturas · 0 incidentes resolvidos
+
+Combinar reúne o progresso e as recompensas registradas. Substituir to
+FAIL AD-C [N] Substituir restaura os dois rascunhos na nova geração
+PASS AD-C [K] restaurar não muda XP nem cria tentativas
+FAIL AD-C: cenário interrompido :: TimeoutError('Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(".noc-q").filter(has_text="Usuários sem acesso ao portal do parceiro de pagamentos").get_by_role("button", name="Continuar", exact=True)\n')
+30 verificacoes, 23 falhas

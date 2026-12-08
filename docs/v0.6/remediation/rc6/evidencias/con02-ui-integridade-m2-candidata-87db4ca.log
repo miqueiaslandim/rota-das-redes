@@ -1,0 +1,28 @@
+# integridade_m2_test.py · HEAD 87db4ca2c346d55985b28865a29172e858324ec7 · 2026-12-06T16:06:16-03:00
+PASS CON-03 pré-condição: reconhecimento obtido e selo disponível
+PASS CON-03 a aba desatualizada ainda mostra o selo (janela antes do redesenho)
+PASS CON-03 [R] nenhum PNG é gerado depois da invalidação
+PASS CON-03 pré-condição: botão de cópia presente
+PASS CON-03 [R] o texto de compartilhamento não é copiado depois da invalidação
+PASS CON-03 controle: sem invalidação, o texto é copiado
+PASS CON-02 [R] dois inícios concorrentes resultam numa única tentativa aberta
+PASS CON-02 as duas abas mostram a mesma prova (mesma primeira questão)
+PASS D-02 [N] a tentativa informa a revisão do banco
+PASS CON-02 [R] pré-condição: com a leitura anterior à gravação da primeira, a segunda aba gravou a sua própria tentativa (corrida reproduzida)
+PASS CON-02 [R] (propagação atrasada) uma única tentativa aberta gravada
+PASS CON-02 [R] (propagação atrasada) as duas abas mostram a mesma questão e as mesmas alternativas
+PASS CON-02 [R] (propagação atrasada) a resposta dada na segunda aba fica na tentativa única gravada
+PASS CON-02 [R] (propagação atrasada) após recarregar, as duas abas oferecem continuar a mesma tentativa (1 de 20 respondidas)
+PASS reset [K] a resposta da aba desatualizada não é registrada e nada é recriado
+PASS TEC-01 [R] sob quota, o cabeçalho mostra o saldo gravado (0 XP)
+PASS TEC-01 [R] sob quota, a resposta não anuncia +N XP
+PASS TEC-01 sob quota, nenhum toast +N XP (já valia na baseline)
+PASS TEC-01 [N] o XP ainda não salvo aparece à parte
+PASS TEC-01 a correção da resposta continua visível (feedback educacional)
+PASS TEC-01 quota liberada: o próximo salvamento grava tudo e o cabeçalho volta a coincidir com o gravado
+PASS TEC-01 [R] com a gravação esperando a trava, o cabeçalho continua no saldo gravado
+PASS TEC-01 depois de gravar, o cabeçalho mostra o novo saldo gravado
+PASS AD-G [N] sem Web Locks, Meu progresso informa a limitação
+PASS AD-G com Web Locks, nenhum aviso
+
+25 verificacoes, 0 falhas

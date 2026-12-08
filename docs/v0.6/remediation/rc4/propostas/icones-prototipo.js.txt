@@ -1,0 +1,102 @@
+/* Rota das Redes — catálogo de ícones de rede (desenho próprio do projeto, licença MIT, como o resto do código).
+   Não usa logotipos, ícones de fabricante nem imagens externas: só vetores simples que herdam as cores do tema.
+
+   Cada ícone cabe numa caixa de 48 × 48 centrada em (0, 0). Duas classes de traço:
+     ic-b  corpo (preenchido com a cor de superfície, contorno na cor do texto)
+     ic-d  detalhe (só contorno)
+   O ícone mostra apenas o TIPO do equipamento. Ele nunca muda com o estado da falha: nada de cor de alarme no
+   equipamento com defeito. Quem mostra estado observável (enlace ativo/inativo) são as linhas da topologia,
+   como faria um sistema de monitoramento. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Icones = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+
+  /* seta: haste de (x1,y1) a (x2,y2) com ponta em (x2,y2) */
+  function seta(x1, y1, x2, y2, p) {
+    p = p || 4.2;
+    var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / L, uy = dy / L;
+    var bx = x2 - ux * p, by = y2 - uy * p, nx = -uy * p * 0.8, ny = ux * p * 0.8;
+    function f(n) { return Math.round(n * 10) / 10; }
+    return 'M' + f(x1) + ' ' + f(y1) + 'L' + f(x2) + ' ' + f(y2) + 'M' + f(bx + nx) + ' ' + f(by + ny) + 'L' + f(x2) + ' ' + f(y2) + 'L' + f(bx - nx) + ' ' + f(by - ny);
+  }
+
+  /* PROTÓTIPO DESCARTÁVEL (auditoria 05/12/2026): desenho próprio na convenção de diagramas de laboratório
+     (sólidos, volume discreto, glifos brancos), sem copiar assets do EVE-NG/Cisco. Não versionado. */
+  var AZ = '#1E5AA0', AZc = '#3C7FCC', AZe = 'currentColor', BR = '#FFFFFF'; /* contorno pela cor do tema (contraste ≥ 3:1 nos três temas) */
+  function caixa(top, cor) { return [
+      ['path', { d: 'M-22 -3L-14 -11H22L14 -3Z', fill: AZc, stroke: AZe, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }],
+      ['path', { d: 'M14 -3L22 -11V2L14 10Z', fill: AZe, stroke: AZe, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }],
+      ['rect', { x: -22, y: -3, width: 36, height: 13, fill: cor || AZ, stroke: AZe, 'stroke-width': 1.2 }]].concat(top); }
+  function seta(x1, y1, x2, y2) { var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy), ux = dx / L, uy = dy / L, p = 3;
+    return 'M' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2 + 'M' + (x2 - ux * p - uy * p * .8).toFixed(1) + ' ' + (y2 - uy * p + ux * p * .8).toFixed(1) + 'L' + x2 + ' ' + y2 + 'L' + (x2 - ux * p + uy * p * .8).toFixed(1) + ' ' + (y2 - uy * p - ux * p * .8).toFixed(1); }
+  var G = { fill: 'none', stroke: BR, 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  var ICONES = {
+    router: { nome: 'Roteador', desc: 'Cilindro com quatro setas (convenção de diagramas de rede).', partes: [
+      ['path', { d: 'M-20 -5V7A20 7 0 0 0 20 7V-5Z', fill: AZ, stroke: AZe, 'stroke-width': 1.2 }],
+      ['ellipse', { cx: 0, cy: -5, rx: 20, ry: 7, fill: AZc, stroke: AZe, 'stroke-width': 1.2 }],
+      ['path', Object.assign({ d: seta(-15, -6, -4, -5) + seta(15, -4, 4, -5) + seta(-2, -7, -8, -10.5) + seta(2, -3, 8, 0.5) }, G)]] },
+    switch: { nome: 'Switch', desc: 'Caixa com setas opostas no tampo.', partes: caixa([
+      ['path', Object.assign({ d: seta(-16, -5, 6, -5) + seta(14, -9, -8, -9) }, G)]]) },
+    l3switch: { nome: 'Switch multicamada', desc: 'Caixa com setas cruzadas no tampo.', partes: caixa([
+      ['path', Object.assign({ d: seta(-14, -5, 6, -5) + seta(14, -9, -6, -9) }, G)],
+      ['ellipse', { cx: -2, cy: 3.5, rx: 5, ry: 3, fill: 'none', stroke: BR, 'stroke-width': 1.4 }]]) },
+    firewall: { nome: 'Firewall', desc: 'Parede.', partes: [['rect', { x: -20, y: -14, width: 40, height: 28, fill: '#B5452B', stroke: '#6E2615' }]] },
+    server: { nome: 'Servidor', desc: 'Torre com baias.', partes: [
+      ['path', { d: 'M6 -18L12 -22V16L6 20Z', fill: '#8C9AAC', stroke: '#4A5868', 'stroke-width': 1.1 }],
+      ['path', { d: 'M-12 -18L-6 -22H12L6 -18Z', fill: '#E6EBF1', stroke: '#4A5868', 'stroke-width': 1.1 }],
+      ['rect', { x: -12, y: -18, width: 18, height: 38, fill: '#CED7E2', stroke: '#4A5868', 'stroke-width': 1.1 }],
+      ['path', { d: 'M-9 -12H3M-9 -7H3M-9 -2H3', stroke: '#4A5868', 'stroke-width': 1.6, 'stroke-linecap': 'round' }],
+      ['circle', { cx: -6, cy: 13, r: 1.8, fill: '#1FA34A' }]] },
+    pc: { nome: 'Estação de trabalho', desc: 'Monitor com tela azul.', partes: [
+      ['rect', { x: -16, y: -17, width: 32, height: 23, rx: 2, fill: '#DDE3EA', stroke: '#4A5868', 'stroke-width': 1.2 }],
+      ['rect', { x: -13, y: -14, width: 26, height: 16, fill: AZ }],
+      ['path', { d: 'M-4 6V10H4V6Z', fill: '#B8C2CE', stroke: '#4A5868', 'stroke-width': 1 }],
+      ['path', { d: 'M-15 16L-11 11H15L11 16Z', fill: '#C9D2DD', stroke: '#4A5868', 'stroke-width': 1.1 }]] },
+    ap: { nome: 'AP', desc: '', partes: [['circle', { r: 10, fill: AZ }]] },
+    cloud: { nome: 'Rede externa', desc: 'Nuvem.', partes: [['path', { d: 'M-20 12C-29 12 -29 -1 -19 -2C-19 -15 -1 -19 6 -8C18 -12 28 -1 20 12Z', fill: '#E9EEF4', stroke: '#7A8899', 'stroke-width': 1.2 }]] }
+  };
+  var ORDEM = ['router', 'switch', 'l3switch', 'firewall', 'server', 'pc', 'ap', 'cloud'];
+
+  /* tipo do ícone para um equipamento da Central (kind do simulador). O nome do host só decide servidor x estação. */
+  function tipoDoEquipamento(dev) {
+    if (!dev) return 'pc';
+    if (dev.icon && ICONES[dev.icon]) return dev.icon;
+    if (dev.kind === 'router' || dev.kind === 'switch' || dev.kind === 'l3switch') return dev.kind;
+    if (dev.kind === 'host') return /^SRV/i.test(dev.label || dev.id || '') ? 'server' : 'pc';
+    return 'pc';
+  }
+
+  /* devolve um <g> com o ícone, já com a classe do tipo (ic-<tipo>) */
+  function desenhar(doc, tipo, attrs) {
+    var def = ICONES[tipo] || ICONES.pc, g = doc.createElementNS(NS, 'g');
+    g.setAttribute('class', 'ic ic-' + (ICONES[tipo] ? tipo : 'pc'));
+    Object.keys(attrs || {}).forEach(function (k) { if (attrs[k] !== null && attrs[k] !== undefined) g.setAttribute(k, attrs[k]); });
+    def.partes.forEach(function (p) {
+      var e = doc.createElementNS(NS, p[0]);
+      Object.keys(p[1]).forEach(function (k) { e.setAttribute(k, p[1][k]); });
+      g.appendChild(e);
+    });
+    return g;
+  }
+
+  /* catálogo em SVG autônomo (para a documentação). Cores fixas, legíveis em fundo claro. */
+  function catalogoSVG() {
+    var col = 4, cw = 170, ch = 120, rows = Math.ceil(ORDEM.length / col), W = col * cw, H = rows * ch + 20, out = [];
+    out.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" font-family="system-ui, sans-serif">');
+    out.push('<style>.ic-b{fill:#fff;stroke:#0F1B2A;stroke-width:2.2;stroke-linejoin:round}.ic-d{fill:none;stroke:#0F1B2A;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ic-p{fill:#0F1B2A}text{font-size:13px;fill:#0F1B2A}.k{font-size:11px;fill:#536173;font-family:ui-monospace,monospace}</style>');
+    out.push('<rect width="100%" height="100%" fill="#F4F6F9"/>');
+    ORDEM.forEach(function (k, i) {
+      var x = (i % col) * cw + cw / 2, y = Math.floor(i / col) * ch + 50, def = ICONES[k];
+      out.push('<g transform="translate(' + x + ',' + y + ')">');
+      def.partes.forEach(function (p) { out.push('<' + p[0] + ' ' + Object.keys(p[1]).map(function (a) { return a + '="' + p[1][a] + '"'; }).join(' ') + '/>'); });
+      out.push('</g><text x="' + x + '" y="' + (y + 44) + '" text-anchor="middle">' + def.nome + '</text><text class="k" x="' + x + '" y="' + (y + 60) + '" text-anchor="middle">' + k + '</text>');
+    });
+    out.push('</svg>');
+    return out.join('\n');
+  }
+
+  return { ICONES: ICONES, ORDEM: ORDEM, desenhar: desenhar, tipoDoEquipamento: tipoDoEquipamento, catalogoSVG: catalogoSVG };
+});

@@ -1,0 +1,33 @@
+Etapa A2 — navegação agrupada, Início, páginas de trilha, Ferramentas e Meu progresso
+Data: 2026-12-02 · branch claude/beta-evolution · Chromium (Playwright) local em http://127.0.0.1:8765
+
+Node: 17/17 arquivos de teste passaram
+
+UI:
+PASS axe3_test.py  (62 s)
+PASS beta_test.py  (9 s)
+PASS metodo_test.py  (21 s)
+PASS nav_test.py  (16 s)
+PASS noc2_test.py  (17 s)
+PASS noc_test.py  (12 s)
+PASS persist_test.py  (49 s)
+PASS privacy_test.py  (3 s)
+PASS ui2_test.py  (20 s)
+PASS ui3_test.py  (8 s)
+PASS ui4_test.py  (10 s)
+PASS ui5_test.py  (17 s)
+PASS ui_test.py  (23 s)
+13/13 arquivos de UI passaram
+
+Testes de interface alterados (motivo):
+- ui_test, ui4_test, axe3_test: as estações agora ficam nas páginas de cada trilha (#trilha/<slug>); o teste
+  soma as quatro páginas (36 estações) e abre cada estação na página da sua trilha.
+- ui_test, ui2_test: Treinar, Labs, Comandos e PCAP saíram do menu principal e viraram subpáginas dos grupos
+  Prática e Ferramentas; o teste clica no grupo e depois na subpágina. As rotas antigas continuam valendo.
+- ui2_test, persist_test, noc2_test: medalhas, backup, restauração e "Apagar meu progresso" foram de Sobre/Trilha
+  para Meu progresso (#progresso).
+- ui5_test: o rótulo do menu passou de "Método" para "Métodos" (são dois métodos).
+- beta_test: a seção beta ganhou um link interno para #progresso; a verificação continua exigindo https para
+  links externos e só aceita rotas internas conhecidas.
+Nenhuma verificação foi removida. Novo: nav_test (167 verificações: rotas antigas, rotas inválidas e com HTML,
+páginas de trilha, memória do grupo, teclado, "continue de onde parou" com valores adulterados, 320–1920 px, temas).

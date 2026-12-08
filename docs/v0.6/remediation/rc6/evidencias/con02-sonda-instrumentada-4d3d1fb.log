@@ -1,0 +1,37 @@
+# sonda instrumentada · árvore 4d3d1fbd0cb91bfb3a1838faddc4127bff2db2b8 (código 4d3d1fb) · 2026-12-06T16:03:47-03:00 · Chrome for Testing 158
+--- A
+1796583845922.2 GET v2 null
+1796583846034.0 EVT rota-das-redes:ultima
+1796583846394.0 LOCK pedido
+1796583846396.5 LOCK obtido
+1796583846396.7 GET v2 null
+1796583846397.1 GET v2 null
+1796583846397.8 SET v2 rev=1 wid=w4obqj4mlmxc7mvwd tent=1
+1796583846398.2 LOCK liberado
+1796583846408.8 EVT rota-das-redes:v2
+1796583846408.9 GET v2 rev=1 wid=wvxhhw9bimxc7mvwf tent=1
+1796583846409.8 GET v2 rev=1 wid=wvxhhw9bimxc7mvwf tent=1
+1796583846409.9 LOCK pedido
+1796583846409.9 EVT rota-das-redes:v1
+1796583846410.3 LOCK obtido
+1796583846410.3 GET v2 rev=1 wid=wvxhhw9bimxc7mvwf tent=1
+1796583846410.3 GET v2 rev=1 wid=wvxhhw9bimxc7mvwf tent=1
+1796583846410.4 SET v2 rev=2 wid=wtija6otpmxc7mvwq tent=2
+1796583846410.6 LOCK liberado
+1796583847491.0 GET v2 rev=2 wid=wtija6otpmxc7mvwq tent=2
+--- B
+1796583846030.3 GET v2 null
+1796583846394.1 LOCK pedido
+1796583846398.5 LOCK obtido
+1796583846398.6 GET v2 null
+1796583846399.2 GET v2 null
+1796583846399.8 SET v2 rev=1 wid=wvxhhw9bimxc7mvwf tent=1
+1796583846402.8 LOCK liberado
+1796583846417.3 EVT rota-das-redes:v2
+1796583846417.6 GET v2 rev=1 wid=wvxhhw9bimxc7mvwf tent=1
+1796583846417.7 EVT rota-das-redes:v1
+1796583846417.7 EVT rota-das-redes:v2
+1796583846417.7 GET v2 rev=2 wid=wtija6otpmxc7mvwq tent=2
+1796583846419.6 GET v2 rev=2 wid=wtija6otpmxc7mvwq tent=2
+1796583846419.6 EVT rota-das-redes:v1
+simul 60 {"abertas=1 mesma_prova=True": 55, "_impresso": 1, "abertas=2 mesma_prova=False": 5}

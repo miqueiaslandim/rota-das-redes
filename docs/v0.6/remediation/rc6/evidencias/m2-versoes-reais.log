@@ -1,0 +1,68 @@
+# versões=rc6 rc5 rc4 rc3 rc2 b05 início=2026-12-06T09:03:33-03:00
+PASS R1 aprovação registrada pelo fluxo real
+PASS R1 com 50 tentativas (1 aprovada + 49) a aprovação continua
+PASS R1 após a 51ª tentativa e recarga a aprovação continua
+PASS R1 histórico continua limitado
+PASS R2 a troca de resposta da aba A não é desfeita pela aba B
+PASS R7 sem Web Locks: 20 rodadas de respostas simultâneas em duas abas, nenhuma resposta perdida
+PASS R3 rc5 (aba antiga aberta depois da aprovação): desafios preservados
+PASS R4 rc5 (depois): marca final do RDR-NT preservada
+PASS R3 rc5 (depois): aprovação RDR-NF continua na versão nova
+PASS R3 rc5 (depois): a versão antiga não gravou por cima (rev/esquema)
+PASS R3 rc5 (depois): a versão antiga avisa, na área de progresso, que está somente leitura
+PASS R3 rc5 (aba antiga aberta antes da aprovação): desafios preservados
+PASS R4 rc5 (antes): marca final do RDR-NT preservada
+PASS R3 rc5 (antes): aprovação RDR-NF continua na versão nova
+PASS R3 rc5 (antes): a versão antiga não gravou por cima (rev/esquema)
+PASS R3 rc5 (antes): a versão antiga avisa, na área de progresso, que está somente leitura
+PASS R5 rc5: apagar na versão antiga é recusado e preserva os desafios
+PASS R3 rc4 (aba antiga aberta depois da aprovação): desafios preservados
+PASS R4 rc4 (depois): marca final do RDR-NT preservada
+PASS R3 rc4 (depois): aprovação RDR-NF continua na versão nova
+PASS R3 rc4 (depois): a versão antiga não gravou por cima (rev/esquema)
+PASS R3 rc4 (depois): a versão antiga avisa, na área de progresso, que está somente leitura
+PASS R3 rc4 (aba antiga aberta antes da aprovação): desafios preservados
+PASS R4 rc4 (antes): marca final do RDR-NT preservada
+PASS R3 rc4 (antes): aprovação RDR-NF continua na versão nova
+PASS R3 rc4 (antes): a versão antiga não gravou por cima (rev/esquema)
+PASS R3 rc4 (antes): a versão antiga avisa, na área de progresso, que está somente leitura
+PASS R5 rc4: apagar na versão antiga é recusado e preserva os desafios
+PASS R3 rc3 (aba antiga aberta depois da aprovação): desafios preservados
+PASS R4 rc3 (depois): marca final do RDR-NT preservada
+PASS R3 rc3 (depois): aprovação RDR-NF continua na versão nova
+PASS R3 rc3 (depois): a versão antiga não gravou por cima (rev/esquema)
+PASS R3 rc3 (depois): a versão antiga avisa, na área de progresso, que está somente leitura
+PASS R3 rc3 (aba antiga aberta antes da aprovação): desafios preservados
+PASS R4 rc3 (antes): marca final do RDR-NT preservada
+PASS R3 rc3 (antes): aprovação RDR-NF continua na versão nova
+PASS R3 rc3 (antes): a versão antiga não gravou por cima (rev/esquema)
+PASS R3 rc3 (antes): a versão antiga avisa, na área de progresso, que está somente leitura
+PASS R5 rc3: apagar na versão antiga é recusado e preserva os desafios
+PASS R3 rc2 (aba antiga aberta depois da aprovação): desafios preservados
+PASS R4 rc2 (depois): marca final do RDR-NT preservada
+PASS R3 rc2 (depois): aprovação RDR-NF continua na versão nova
+PASS R3 rc2 (depois): a versão antiga não gravou por cima (rev/esquema)
+PASS R3 rc2 (depois): a versão antiga avisa, na área de progresso, que está somente leitura
+PASS R3 rc2 (aba antiga aberta antes da aprovação): desafios preservados
+PASS R4 rc2 (antes): marca final do RDR-NT preservada
+PASS R3 rc2 (antes): aprovação RDR-NF continua na versão nova
+PASS R3 rc2 (antes): a versão antiga não gravou por cima (rev/esquema)
+PASS R3 rc2 (antes): a versão antiga avisa, na área de progresso, que está somente leitura
+PASS R5 rc2: apagar na versão antiga é recusado e preserva os desafios
+PASS R3 b05 (aba antiga aberta depois da aprovação): desafios preservados
+PASS R4 b05 (depois): marca final do RDR-NT preservada
+PASS R3 b05 (depois): aprovação RDR-NF continua na versão nova
+PASS R3 b05 (depois): a versão antiga não gravou por cima (rev/esquema)
+PASS R3 b05 (depois): a versão antiga avisa, na área de progresso, que está somente leitura
+PASS R3 b05 (aba antiga aberta antes da aprovação): desafios preservados
+PASS R4 b05 (antes): marca final do RDR-NT preservada
+PASS R3 b05 (antes): aprovação RDR-NF continua na versão nova
+PASS R3 b05 (antes): a versão antiga não gravou por cima (rev/esquema)
+PASS R3 b05 (antes): a versão antiga avisa, na área de progresso, que está somente leitura
+INFO R5 b05: apagar na beta 0.5 (força a gravação, sem checar o esquema) -> desafios=True, cópias com tentativas=[['rota-das-redes:backup:2026-12-06T12:05:18.499Z|corrigido', True]]
+PASS R5 b05: se apagou, a cópia 'antes-de-apagar' guarda os desafios
+INFO R6 b05: estado na versão nova depois do apagar voluntário na 0.5 = preparacao (limitação documentada)
+PASS R6 b05: a cópia 'antes-de-apagar' restaura a aprovação pela interface
+
+62 verificacoes, 0 falhas
+EXIT_VERSOES=0

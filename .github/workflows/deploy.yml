@@ -1,0 +1,53 @@
+# Publicacao no GitHub Pages SOMENTE depois que os testes passam.
+# Fica inativo ate o mantenedor: (1) Settings > Pages > Source = "GitHub Actions" e
+# (2) criar a variavel de repositorio PAGES_VIA_ACTIONS = true.  Ver TESTING.md.
+name: Publicar
+
+on:
+  workflow_run:
+    workflows: ["Testes"]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  build:
+    if: >-
+      vars.PAGES_VIA_ACTIONS == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Conferir que a main ainda corresponde ao commit testado
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Montar somente o site estático
+        run: node tools/copiar-site.js _site
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: _site
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

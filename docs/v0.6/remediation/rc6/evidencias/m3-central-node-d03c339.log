@@ -1,0 +1,8 @@
+PASS [K] sem atendimentos em andamento, o arquivo é igual ao formato anterior (sem campos novos)
+PASS [N] ida e volta: o bloco volta inteiro e o progresso não muda
+PASS [N] bloco adulterado ou de versão desconhecida: recusado inteiro, o progresso continua importável
+PASS [K] arquivo sem o bloco (versões anteriores): nada a restaurar, sem aviso
+PASS [N] o arquivo nunca passa de 1 MiB: atendimentos que não cabem saem do arquivo (contados), o progresso fica
+PASS [K] versões anteriores (rc.5) continuam recusando o arquivo de esquema 4, com ou sem o bloco
+PASS [N] os registros exportados continuam válidos para a retomada (checkRecord)
+7 passaram, 0 falharam

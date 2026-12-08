@@ -1,5 +1,5 @@
 /* Rota das Redes — leitor e analisador de capturas (.pcap e .pcapng).
-   Roda 100% no navegador. Nada é enviado a servidor algum.
+   Roda no navegador; este módulo não faz nenhuma chamada de rede.
    É uma análise por heurísticas: aponta onde olhar, não substitui o Wireshark. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -34,8 +34,22 @@
   /* ========================================================================
      LEITURA DO ARQUIVO (pcap clássico e pcapng)
      ======================================================================== */
+  var MAX_CAPTURE_BYTES = 100 * 1024 * 1024;
+  var MAX_INTERFACES = 4096, MAX_BLOCK_OPTIONS = 4096, U32 = 4294967296;
+
+  function reader(format, link, snaplen) {
+    var r = { format: format, link: link, snaplen: snaplen, truncated: false, issue: '' };
+    r.finish = function (analyzer) {
+      var result = analyzer.finish(r);
+      return r.issue && !result.packets ? { error: r.issue } : result;
+    };
+    return r;
+  }
+
   function open(u8) {
-    if (!u8 || u8.length < 12) return { error: 'O arquivo é pequeno demais para ser uma captura.' };
+    if (!(u8 instanceof Uint8Array)) return { error: 'A captura precisa ser fornecida em bytes.' };
+    if (u8.byteLength > MAX_CAPTURE_BYTES) return { error: 'A captura excede o limite de 100 MiB.' };
+    if (u8.byteLength < 12) return { error: 'O arquivo é pequeno demais para ser uma captura.' };
     var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
     var m = dv.getUint32(0, false);
     if (m === 0x0A0D0D0A) return openNg(u8, dv);
@@ -45,13 +59,23 @@
     else if (m === 0xa1b23c4d) { le = false; nano = true; }
     else if (m === 0x4d3cb2a1) { le = true; nano = true; }
     else return { error: 'Formato não reconhecido. Envie um arquivo .pcap ou .pcapng (o mais comum no Wireshark e no tcpdump).' };
-    if (u8.length < 24) return { error: 'Cabeçalho de captura incompleto.' };
-    var snaplen = dv.getUint32(16, le), link = dv.getUint32(20, le) & 0x0FFFFFFF, pos = 24, len = u8.length, div = nano ? 1e9 : 1e6;
-    var r = { format: 'pcap', link: link, snaplen: snaplen, truncated: false };
+    if (u8.byteLength < 24) return { error: 'Cabeçalho de captura incompleto.' };
+    if (dv.getUint16(4, le) !== 2 || dv.getUint16(6, le) !== 4) return { error: 'Versão do PCAP não suportada. É esperado o formato 2.4.' };
+    var snaplen = dv.getUint32(16, le);
+    if (!snaplen) return { error: 'O cabeçalho PCAP declara um snaplen inválido.' };
+    var link = dv.getUint32(20, le) & 0xffff, pos = 24, len = u8.byteLength, div = nano ? 1e9 : 1e6;
+    var r = reader('pcap', link, snaplen);
+    function stop(issue, truncated) {
+      r.issue = issue; r.truncated = !!truncated; pos = len;
+      return null;
+    }
     r.next = function () {
-      if (pos + 16 > len) { if (pos < len) r.truncated = true; return null; }
+      if (pos === len) return null;
+      if (pos + 16 > len) return stop('O cabeçalho do último pacote PCAP está incompleto.', true);
       var sec = dv.getUint32(pos, le), frac = dv.getUint32(pos + 4, le), cap = dv.getUint32(pos + 8, le), orig = dv.getUint32(pos + 12, le);
-      if (cap > 0x4000000 || pos + 16 + cap > len) { r.truncated = true; pos = len; return null; }
+      if (frac >= div) return stop('O timestamp do pacote PCAP excede a resolução declarada.');
+      if (cap > snaplen || cap > orig) return stop('O comprimento capturado no PCAP excede o snaplen ou o comprimento original.');
+      if (pos + 16 + cap > len) return stop('Os dados do último pacote PCAP estão incompletos.', true);
       var rec = { o: pos + 16, c: cap, l: orig, t: sec + frac / div, link: link };
       pos += 16 + cap;
       return rec;
@@ -59,49 +83,104 @@
     return r;
   }
 
+  function align4(n) { return Math.ceil(n / 4) * 4; }
+
   function openNg(u8, dv) {
-    var pos = 0, len = u8.length, le = true, ifs = [], lastT = 0;
-    var r = { format: 'pcapng', link: null, snaplen: 0, truncated: false };
-    r.next = function () {
-      while (pos + 12 <= len) {
-        var type = dv.getUint32(pos, le);
-        if (type === 0x0A0D0D0A) {
-          var bom = dv.getUint32(pos + 8, false);
-          if (bom !== 0x1A2B3C4D && bom !== 0x4D3C2B1A) { r.truncated = true; pos = len; return null; }
-          le = bom === 0x4D3C2B1A; ifs = [];
-        }
-        var blen = dv.getUint32(pos + 4, le);
-        if (blen < 12 || blen % 4 !== 0 || pos + blen > len) { r.truncated = true; pos = len; return null; }
-        var body = pos + 8, end = pos + blen - 4;
-        if (type === 1 && body + 8 <= end) {
-          var res = 1e-6, o = body + 8;
-          while (o + 4 <= end) {
-            var code = dv.getUint16(o, le), ol = dv.getUint16(o + 2, le);
-            if (code === 0) break;
-            if (code === 9 && ol >= 1 && o + 5 <= end) { var v = u8[o + 4]; res = (v & 0x80) ? Math.pow(2, -(v & 0x7f)) : Math.pow(10, -v); }
-            o += 4 + ((ol + 3) & ~3);
-          }
-          var lk = dv.getUint16(body, le);
-          ifs.push({ link: lk, res: res });
-          if (r.link === null) r.link = lk;
-        } else if (type === 6 && body + 20 <= end) {
-          var ifc = ifs[dv.getUint32(body, le)] || { link: r.link === null ? 1 : r.link, res: 1e-6 };
-          var hi = dv.getUint32(body + 4, le), lo = dv.getUint32(body + 8, le), cap = dv.getUint32(body + 12, le), orig = dv.getUint32(body + 16, le);
-          if (body + 20 + cap > end) cap = Math.max(0, end - body - 20);
-          lastT = (hi * 4294967296 + lo) * ifc.res;
-          var rec = { o: body + 20, c: cap, l: orig, t: lastT, link: ifc.link };
-          pos += blen;
-          return rec;
-        } else if (type === 3 && body + 4 <= end) {
-          var ifc0 = ifs[0] || { link: r.link === null ? 1 : r.link };
-          var og = dv.getUint32(body, le), cp = Math.min(og, end - body - 4);
-          var rec2 = { o: body + 4, c: cp, l: og, t: lastT, link: ifc0.link };
-          pos += blen;
-          return rec2;
-        }
-        pos += blen;
-      }
+    var pos = 0, len = u8.byteLength, le = true, ifs = [], lastT = 0, sectionEnd = null;
+    var r = reader('pcapng', null, 0);
+    function stop(issue, truncated) {
+      r.issue = issue; r.truncated = !!truncated; pos = len;
       return null;
+    }
+
+    /* A lista pode acabar no próprio limite do bloco, com ou sem opção de fim. */
+    function validOptions(start, end, iface) {
+      for (var o = start, n = 0; o < end; n++) {
+        if (n >= MAX_BLOCK_OPTIONS || o + 4 > end) return false;
+        var code = dv.getUint16(o, le), size = dv.getUint16(o + 2, le), value = o + 4;
+        o = value + align4(size);
+        if (o > end) return false;
+        if (code === 0) return size === 0 && o === end;
+        if (iface && code === 9) {
+          if (size !== 1) return false;
+          var v = u8[value];
+          iface.res = (v & 0x80) ? Math.pow(2, -(v & 0x7f)) : Math.pow(10, -v);
+        }
+        if (iface && code === 14) {
+          if (size !== 8) return false;
+          iface.offset = dv.getInt32(value + (le ? 4 : 0), le) * U32 + dv.getUint32(value + (le ? 0 : 4), le);
+        }
+      }
+      return true;
+    }
+
+    /* undefined indica pausa cooperativa; null indica fim ou interrupção da leitura. */
+    r.next = function (maxBlocks) {
+      if (r.issue) return null;
+      if (maxBlocks == null) maxBlocks = Infinity;
+      for (var n = 0; n < maxBlocks; n++) {
+        if (pos === len) {
+          if (sectionEnd !== null && pos < sectionEnd) return stop('A seção PCAPNG está incompleta.', true);
+          return null;
+        }
+        if (pos + 12 > len) return stop('O último bloco PCAPNG tem um cabeçalho incompleto.', true);
+        var shb = dv.getUint32(pos, false) === 0x0A0D0D0A;
+        if (shb) {
+          if (sectionEnd !== null && pos !== sectionEnd) return stop('O comprimento da seção PCAPNG não coincide com o início da próxima seção.');
+          var bom = dv.getUint32(pos + 8, false);
+          if (bom !== 0x1A2B3C4D && bom !== 0x4D3C2B1A) return stop('A ordem de bytes da seção PCAPNG não é reconhecida.');
+          le = bom === 0x4D3C2B1A;
+        }
+        var type = dv.getUint32(pos, le), blen = dv.getUint32(pos + 4, le), blockEnd = pos + blen;
+        if (blen < 12 || blen % 4 !== 0) return stop('Um bloco PCAPNG declara um comprimento inválido.');
+        if (!shb && sectionEnd !== null && blockEnd > sectionEnd) return stop('Um bloco PCAPNG excede o comprimento declarado para a seção.');
+        if (blockEnd > len) return stop('Os dados do último bloco PCAPNG estão incompletos.', true);
+        var body = pos + 8, end = blockEnd - 4, rec;
+        if (dv.getUint32(end, le) !== blen) return stop('Os campos de comprimento do bloco PCAPNG não coincidem.');
+        if (shb) {
+          if (body + 16 > end) return stop('O cabeçalho de seção do PCAPNG está incompleto.');
+          var major = dv.getUint16(body + 4, le), minor = dv.getUint16(body + 6, le);
+          if (major !== 1 || (minor !== 0 && minor !== 2)) return stop('Versão da seção PCAPNG não suportada.');
+          var hiLen = dv.getInt32(body + (le ? 12 : 8), le), loLen = dv.getUint32(body + (le ? 8 : 12), le);
+          if (hiLen === -1 && loLen === 0xffffffff) sectionEnd = null;
+          else {
+            if (hiLen < 0 || loLen % 4 !== 0) return stop('A seção PCAPNG declara um comprimento inválido.');
+            // Se a metade alta é positiva, a seção declarada excede o limite do arquivo aceito.
+            sectionEnd = hiLen ? Infinity : blockEnd + loLen;
+          }
+          if (!validOptions(body + 16, end)) return stop('As opções da seção PCAPNG são inválidas ou excedem o limite.');
+          ifs = []; lastT = 0;
+        } else if (type === 1) {
+          if (body + 8 > end) return stop('O bloco de descrição de interface PCAPNG está incompleto.');
+          if (ifs.length >= MAX_INTERFACES) return stop('A seção PCAPNG excede o limite de interfaces.');
+          var iface = { link: dv.getUint16(body, le), snaplen: dv.getUint32(body + 4, le), res: 1e-6, offset: 0 };
+          if (!validOptions(body + 8, end, iface)) return stop('As opções da interface PCAPNG são inválidas ou excedem o limite.');
+          ifs.push(iface);
+          if (r.link === null) { r.link = iface.link; r.snaplen = iface.snaplen; }
+        } else if (type === 6) {
+          if (body + 20 > end) return stop('O cabeçalho do pacote PCAPNG está incompleto.');
+          var ifc = ifs[dv.getUint32(body, le)];
+          if (!ifc) return stop('O pacote PCAPNG faz referência a uma interface não declarada.');
+          var hi = dv.getUint32(body + 4, le), lo = dv.getUint32(body + 8, le);
+          var cap = dv.getUint32(body + 12, le), orig = dv.getUint32(body + 16, le), data = body + 20;
+          if (cap > orig || (ifc.snaplen && cap > ifc.snaplen) || data + align4(cap) > end) {
+            return stop('O comprimento capturado no PCAPNG não coincide com o bloco, o snaplen ou o comprimento original.');
+          }
+          if (!validOptions(data + align4(cap), end)) return stop('As opções do pacote PCAPNG são inválidas ou excedem o limite.');
+          lastT = (hi * U32 + lo) * ifc.res + ifc.offset;
+          rec = { o: data, c: cap, l: orig, t: lastT, link: ifc.link };
+        } else if (type === 3) {
+          if (body + 4 > end) return stop('O cabeçalho do pacote simples PCAPNG está incompleto.');
+          var ifc0 = ifs[0];
+          if (!ifc0) return stop('O pacote simples PCAPNG depende da primeira interface da seção.');
+          var og = dv.getUint32(body, le), cp = ifc0.snaplen ? Math.min(og, ifc0.snaplen) : og;
+          if (body + 4 + align4(cp) !== end) return stop('O comprimento do pacote simples PCAPNG não coincide com o bloco.');
+          rec = { o: body + 4, c: cp, l: og, t: lastT, link: ifc0.link };
+        }
+        pos = blockEnd;
+        if (rec) return rec;
+      }
+      return undefined;
     };
     return r;
   }
@@ -116,7 +195,8 @@
       if (c < 14) { p.bad = true; return p; }
       p.ethDst = mac(u, q); p.ethSrc = mac(u, q + 6); t = u16(u, q + 12); q += 14;
       var tags = 0;
-      while ((t === 0x8100 || t === 0x88a8) && tags < 2 && q + 4 <= end) { p.vlan = u16(u, q) & 0x0fff; t = u16(u, q + 2); q += 4; tags++; }
+      while ((t === 0x8100 || t === 0x88a8) && tags < 2 && q + 4 <= end) { if (tags === 0) p.vlanOuter = u16(u, q) & 0x0fff; p.vlan = u16(u, q) & 0x0fff; t = u16(u, q + 2); q += 4; tags++; }
+      if (tags < 2) p.vlanOuter = 0;
       if (t <= 1500) {
         if (q + 3 > end) { p.kind = 'llc'; return p; }
         var dsap = u[q], ssap = u[q + 1];
@@ -163,7 +243,7 @@
     if ((u[q] >> 4) !== 4 || ihl < 20) { p.bad = true; return p; }
     var tl = u16(u, q + 2); if (tl === 0 || tl < ihl) tl = end - q;
     var fo = u16(u, q + 6), foff = fo & 0x1fff, mf = (fo & 0x2000) !== 0;
-    p.ver = 4; p.ttl = u[q + 8]; p.proto = u[q + 9]; p.src = ip4(u, q + 12); p.dst = ip4(u, q + 16);
+    p.ver = 4; p.ipid = u16(u, q + 4); p.ttl = u[q + 8]; p.proto = u[q + 9]; p.src = ip4(u, q + 12); p.dst = ip4(u, q + 16);
     p.frag = mf || foff > 0; p.df = (fo & 0x4000) !== 0; p.kind = 'ip';
     if (foff > 0) { p.kind = 'ipfrag'; return p; }
     return l4(u, q + ihl, Math.min(end, q + tl), p.proto, tl - ihl, p);
@@ -186,15 +266,18 @@
     if (proto === 6) {
       if (q + 20 > end) { p.kind = 'tcp'; p.bad = true; return p; }
       var doff = (u[q + 12] >> 4) * 4; if (doff < 20) doff = 20;
-      var T = { sport: u16(u, q), dport: u16(u, q + 2), seq: u32(u, q + 4), ack: u32(u, q + 8), flags: u[q + 13], win: u16(u, q + 14), pl: Math.max(0, plen - doff), mss: 0 };
-      if ((T.flags & 2) && doff > 20) {
+      var T = { sport: u16(u, q), dport: u16(u, q + 2), seq: u32(u, q + 4), ack: u32(u, q + 8), flags: u[q + 13], win: u16(u, q + 14), pl: Math.max(0, plen - doff), mss: 0, ws: -1, csum: u16(u, q + 16), ts: null, sack: null };
+      if (doff > 20) {
         var o = q + 20, oe = Math.min(q + doff, end);
         while (o < oe) {
           var k = u[o];
           if (k === 0) break;
           if (k === 1) { o++; continue; }
-          var l = u[o + 1]; if (!l || l < 2) break;
-          if (k === 2 && l === 4 && o + 4 <= oe) T.mss = u16(u, o + 2);
+          var l = u[o + 1]; if (!l || l < 2 || o + l > oe) break;
+          if (k === 2 && l === 4) T.mss = u16(u, o + 2);
+          else if (k === 3 && l === 3) T.ws = u[o + 2];
+          else if (k === 8 && l === 10) T.ts = { v: u32(u, o + 2), e: u32(u, o + 6) };
+          else if (k === 5 && l >= 10 && (l - 2) % 8 === 0) { T.sack = []; for (var b = o + 2; b + 8 <= o + l && T.sack.length < 4; b += 8) T.sack.push([u32(u, b), u32(u, b + 4)]); }
           o += l;
         }
       }
@@ -269,10 +352,70 @@
   function fnv(u, o, n) { var h = 2166136261; for (var i = 0; i < n; i++) { h ^= u[o + i]; h = Math.imul(h, 16777619); } return h >>> 0; }
   function median(a) { if (!a.length) return 0; var s = a.slice().sort(function (x, y) { return x - y; }); return s[Math.floor(s.length / 2)]; }
   function addCap(set, v, cap) { if (set.size < cap) set.add(v); }
-  function newDir() { return { next: null, seg: 0, retr: 0, lost: 0, lastAck: -1, lastWin: -1, dup: 0, zw: 0, synSeq: null, zwT: -1, sentT: new Map(), bytes: 0, firstT: -1, lastT: -1, gaps: [] }; }
+  function newDir() { return { seg: 0, retr: 0, ooo: 0, lost: 0, lastAck: -1, lastAckU: null, lastWin: -1, dup: 0, zw: 0, synSeq: null, zwT: -1, sentT: new Map(), bytes: 0, firstT: -1, lastT: -1, gaps: [], pk: 0, ref32: null, refU: 0, hi: null, cov: [], acked: null, sacked: [], holes: [], recent: [], idPrev: -1, idMono: 0 }; }
 
   function ipPart(ep) { var i = String(ep).lastIndexOf(':'); return i > 0 ? String(ep).slice(0, i) : String(ep); }
   function portPart(ep) { var i = String(ep).lastIndexOf(':'); return i > 0 ? String(ep).slice(i + 1) : ''; }
+  /* CQL-01 (e PCAP-V6): valores tipados na origem dos filtros e contrato estreito da linha de comando do tshark.
+     Endereço IPv4 em decimal pontuado, IPv6 em hexadecimal minúsculo com no máximo um '::' (formas de ip4() e ip6()),
+     porta inteira de 0 a 65535. Um valor fora desses formatos não entra em filtro. O campo segue a família do endereço
+     (ip.* para IPv4, ipv6.* para IPv6; PCAP-V6). */
+  var OCT = '(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])';
+  var RE_V4 = new RegExp('^' + OCT + '(\\.' + OCT + '){3}$');
+  function ehV4(a) { return typeof a === 'string' && RE_V4.test(a); }
+  function ehV6(a) {
+    if (typeof a !== 'string' || !/^[0-9a-f:]{2,39}$/.test(a)) return false;
+    var partes = a.split('::');
+    if (partes.length > 2) return false;
+    var grupos = function (x) { return x === '' ? [] : x.split(':'); };
+    var gs = partes.length === 2 ? grupos(partes[0]).concat(grupos(partes[1])) : grupos(a);
+    if (!gs.every(function (g) { return /^[0-9a-f]{1,4}$/.test(g); })) return false;
+    return partes.length === 2 ? gs.length <= 7 : gs.length === 8;
+  }
+  function ehPorta(p) { var s = String(p); return /^(0|[1-9][0-9]{0,4})$/.test(s) && Number(s) <= 65535; }
+  /* Termo de endereço com o campo da família; null se o valor não for IPv4 nem IPv6 válido. */
+  function termoIP(a, campo) { return ehV4(a) ? 'ip.' + campo + ' == ' + a : ehV6(a) ? 'ipv6.' + campo + ' == ' + a : null; }
+  function termoPorta(campo, p) { return ehPorta(p) ? campo + ' == ' + String(p) : null; }
+  /* Junta termos com &&; se algum valor não passou na validação, não há filtro (o achado continua, sem filtro). */
+  function filtroE(termos) { return termos.every(function (x) { return typeof x === 'string'; }) ? termos.join(' && ') : ''; }
+
+  var CAMPOS_TERMINAL = {
+    'ip.src': 'v4', 'ip.addr': 'v4', 'ipv6.src': 'v6', 'ipv6.addr': 'v6', 'tcp.dstport': 'porta', 'tcp.port': 'porta', 'eth.dst': 'mac',
+    'tcp.flags.syn': 'int', 'tcp.flags.ack': 'int', 'tcp.flags.reset': 'int', 'icmp.type': 'int', 'icmp.code': 'int', 'icmpv6.type': 'int',
+    'dns.flags.rcode': 'int', 'dns.qry.type': 'int', 'dns.qry.name.len': 'int', 'dhcp.option.dhcp': 'int', 'arp.isgratuitous': 'int',
+    'arp.opcode': 'int', 'ip.proto': 'int', 'ip.flags.mf': 'int', 'ip.frag_offset': 'int', 'stp.flags.tc': 'int', 'tcp.options.mss_val': 'int',
+    'tcp.analysis.initial_rtt': 'num', 'http.time': 'num', 'tcp.time_delta': 'num', 'frame.time_delta_displayed': 'num',
+    'arp.duplicate-address-detected': 'nu', 'dns': 'nu', 'gre': 'nu', 'vxlan': 'nu', 'geneve': 'nu', 'stp': 'nu', 'tcp': 'nu', 'vlan': 'nu',
+    'telnet': 'nu', 'ftp': 'nu', 'tftp': 'nu', 'tcp.analysis.duplicate_ack': 'nu', 'tcp.analysis.fast_retransmission': 'nu',
+    'tcp.analysis.lost_segment': 'nu', 'tcp.analysis.out_of_order': 'nu', 'tcp.analysis.retransmission': 'nu',
+    'tcp.analysis.spurious_retransmission': 'nu', 'tcp.analysis.zero_window': 'nu'
+  };
+  var VALOR_TERMINAL = {
+    v4: ehV4, v6: ehV6, porta: ehPorta,
+    mac: function (v) { return /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(v); },
+    int: function (v) { return /^(0|[1-9][0-9]{0,9})$/.test(v); },
+    num: function (v) { return /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,6})?$/.test(v); }
+  };
+  var OPS_TERMINAL = { '==': 1, '!=': 1, '<': 1, '>': 1 };
+  /* O filtro só vai para a linha de comando se cada termo for "campo" (sem valor) ou "campo op valor" do contrato,
+     ligados todos por ' && ' ou todos por ' || '. Nada de aspas, barra invertida, '$', crase, ';' ou espaço solto. */
+  function filtroTerminalOk(f) {
+    if (typeof f !== 'string' || !f || f.length > 256) return false;
+    var lig = f.indexOf(' || ') >= 0 ? ' || ' : ' && ';
+    if (lig === ' || ' && f.indexOf(' && ') >= 0) return false;
+    var termos = f.split(lig);
+    if (termos.length > 12) return false;
+    return termos.every(function (x) {
+      var p = x.split(' ');
+      var tipo = Object.prototype.hasOwnProperty.call(CAMPOS_TERMINAL, p[0]) ? CAMPOS_TERMINAL[p[0]] : null;
+      if (!tipo) return false;
+      if (p.length === 1) return tipo === 'nu';
+      return p.length === 3 && tipo !== 'nu' && OPS_TERMINAL[p[1]] === 1 && VALOR_TERMINAL[tipo](p[2]);
+    });
+  }
+  /* Linha do tshark testada em shells POSIX (bash, dash). Sem escape: o contrato já exclui o que o shell interpretaria
+     entre aspas duplas. Devolve null quando o filtro não cabe; a tela mostra só o filtro do Wireshark. */
+  function comandoTshark(f) { return filtroTerminalOk(f) ? 'tshark -r captura.pcap -Y "' + f + '"' : null; }
 
   function createAnalyzer() {
     var A = {
@@ -281,7 +424,7 @@
       bins: [], binW: 0.001,
       bcast: 0, mcast: 0, bcastSec: new Map(), loopSec: -1, loopMap: new Map(), loopMax: 0, loopInfo: null,
       flows: new Map(), flowsDropped: 0, scanners: new Map(), floods: new Map(), rtts: [], rttMax: { v: 0, f: '' }, retrDelays: [], fastRetr: 0, fastFlows: new Set(), zwStall: { v: 0, f: '' }, ttfb: [], 
-      segTotal: 0, retrTotal: 0, lostTotal: 0, synTotal: 0, synRetr: 0, dupEv: 0, dupFlows: new Set(), rstTotal: 0, rstEst: 0, resetBy: new Map(), refused: new Map(), zwTotal: 0, zwFlows: new Set(), mssMin: 0, mssSeen: new Map(),
+      segTotal: 0, retrTotal: 0, lostTotal: 0, oooTotal: 0, oooFlows: new Set(), oooBasis: [0, 0, 0], spurTotal: 0, partialTotal: 0, holeUnknown: 0, capDupTotal: 0, reusedTotal: 0, tunnels: new Map(), vlanPairs: new Set(), synTotal: 0, synRetr: 0, dupEv: 0, dupFlows: new Set(), rstTotal: 0, rstEst: 0, resetBy: new Map(), refused: new Map(), zwTotal: 0, zwFlows: new Set(), mssMin: 0, mssSeen: new Map(),
       arpReq: 0, arpRep: 0, grat: 0, arpPending: new Map(), arpMacs: new Map(), arpProbed: new Set(), dad: new Set(),
       icmp: { echoReq: 0, echoRep: 0, unreach: new Map(), ttlEx: 0, redirect: 0, ptb: 0, fragNeeded: 0, sweeps: new Map(), v6: new Map() }, raSrc: new Map(),
       dnsQ: 0, dnsR: 0, dnsNx: 0, dnsFail: 0, dnsPending: new Map(), dnsLong: new Map(), dnsLongTotal: 0, dnsTxt: new Map(), dnsNxNames: new Map(),
@@ -315,14 +458,57 @@
     }
     function server(f) { return f.synDir === 0 ? f.b : f.a; }
 
+    /* ---- sequência TCP: números desenrolados (sem volta aos 32 bits), cobertura de bytes e lacunas ---- */
+    function uw(d, s32) { return d.ref32 === null ? null : d.refU + ((s32 - d.ref32) | 0); }
+    function seqInit(d, s32) { if (d.ref32 === null) { d.ref32 = s32 >>> 0; d.refU = 0; } }
+    function seqAdv(d, v, s32) { if (v > d.refU) { d.refU = v; d.ref32 = s32 >>> 0; } }
+    function ivAdd(list, s, e, cap) {
+      var out = [], placed = false, ns = s, ne = e;
+      for (var i = 0; i < list.length; i++) {
+        var iv = list[i];
+        if (iv[1] < ns) out.push(iv);
+        else if (iv[0] > ne) { if (!placed) { out.push([ns, ne]); placed = true; } out.push(iv); }
+        else { if (iv[0] < ns) ns = iv[0]; if (iv[1] > ne) ne = iv[1]; }
+      }
+      if (!placed) out.push([ns, ne]);
+      while (out.length > cap) out.shift();
+      return out;
+    }
+    function ivOverlap(list, s, e) { var o = 0; for (var i = 0; i < list.length; i++) { var iv = list[i]; if (iv[1] <= s) continue; if (iv[0] >= e) break; o += Math.min(e, iv[1]) - Math.max(s, iv[0]); } return o; }
+    /* Classifica um segmento que preenche uma lacuna (bytes nunca vistos, abaixo do maior já visto).
+       Evidências por força: forte (TSval do TCP, ACKs duplicados pedindo exatamente este segmento),
+       média (IP ID crescente do emissor), fraca (tempo desde a lacuna em relação ao RTT).
+       Conflito no mesmo nível ou nenhuma evidência: indeterminado. Não decide só por tempo fixo. */
+    function classifyFill(f, d, hole, T, p, t) {
+      var o = [0, 0, 0], r = [0, 0, 0];
+      if (T.ts && hole.ts !== null) { var df = (T.ts.v - hole.ts) | 0; if (df < 0) o[0]++; else if (df > 0) r[0]++; }
+      if (hole.dups >= 3) r[0]++;
+      if (p.ver === 4 && hole.id >= 0 && d.idMono >= 3) { var dd = ((p.ipid - hole.id) << 16) >> 16; if (dd < 0) o[1]++; else if (dd > 0 && dd < 4096) r[1]++; }
+      var delay = t - hole.t, rtt = f.rtt || 0, shortLim = rtt ? 0.1 * rtt : 0.001, longLim = rtt ? 2 * rtt : 0.2;
+      if (delay < shortLim) o[2]++; else if (delay >= longLim) r[2]++;
+      for (var lv = 0; lv < 3; lv++) {
+        if (o[lv] && !r[lv]) return { c: 'ooo', lv: lv };
+        if (r[lv] && !o[lv]) return { c: 'ret', lv: lv };
+        if (o[lv] && r[lv]) return { c: 'unk', lv: lv };
+      }
+      return { c: 'unk', lv: 3 };
+    }
+    function resetConn(f) {
+      f.rr = (f.rr || 0) + f.d[0].retr + f.d[1].retr; f.rs = (f.rs || 0) + f.d[0].seg + f.d[1].seg;
+      f.d = [newDir(), newDir()]; f.syn = false; f.synack = false; f.est = false; f.reqT = -1; f.ackT = -1; f.reqRetr = false; f.rtt = 0;
+      f.reused = (f.reused || 0) + 1; A.reusedTotal++;
+    }
+
     function tcp(p, t) {
       var T = p.tcp, fl = T.flags, SYN = (fl & 2) !== 0, ACK = (fl & 16) !== 0, FIN = (fl & 1) !== 0, RST = (fl & 4) !== 0;
       var f = flowFor(p); if (!f) return;
       var di = lastDi, d = f.d[di]; f.pk++;
+      if (SYN && !ACK && f.syn && (di !== f.synDir || d.synSeq !== T.seq) && (f.synack || f.est || di !== f.synDir)) { resetConn(f); d = f.d[di]; } // mesma 4-tupla, outro ISN: conexão nova
+      d.pk++;
       if (SYN && T.mss) { bump(A.mssSeen, T.mss); if (!A.mssMin || T.mss < A.mssMin) A.mssMin = T.mss; }
       if (SYN && !ACK) {
         A.synTotal++;
-        if (!f.syn) { f.syn = true; f.synT = t; f.synDir = di; d.synSeq = T.seq; }
+        if (!f.syn) { f.syn = true; f.synT = t; f.synDir = di; d.synSeq = T.seq; seqInit(d, T.seq + 1); d.hi = 0; }
         else if (di === f.synDir && d.synSeq === T.seq) A.synRetr++;
         var sc = A.scanners.get(p.src);
         if (!sc && A.scanners.size < MAX_SRC) { sc = { syn: 0, ok: 0, byDst: new Map(), byPort: new Map() }; A.scanners.set(p.src, sc); }
@@ -339,8 +525,8 @@
       if (SYN && ACK) {
         var sc2 = A.scanners.get(p.dst); if (sc2) sc2.ok++;
         if (f.syn && di !== f.synDir && !f.synack) {
-          f.synack = true; d.lastAck = T.ack; d.lastWin = T.win;
-          var rtt = t - f.synT;
+          f.synack = true; d.lastAck = T.ack; d.lastWin = T.win; seqInit(d, T.seq + 1); d.hi = 0;
+          var rtt = t - f.synT; f.rtt = rtt > 0 ? rtt : 0;
           if (rtt >= 0 && A.rtts.length < 50000) A.rtts.push(rtt);
           if (rtt > A.rttMax.v) { A.rttMax.v = rtt; A.rttMax.f = f.a + ' ⇄ ' + f.b; }
         }
@@ -353,38 +539,78 @@
         return;
       }
       if (f.synack) f.est = true;
-      if (T.win === 0 && !FIN) { d.zw++; A.zwTotal++; A.zwFlows.add(f.a + ' ⇄ ' + f.b); if (d.zwT < 0) d.zwT = t; }
+      var od = f.d[1 - di], fk = f.a + ' ⇄ ' + f.b;
+      if (T.win === 0 && !FIN) { d.zw++; A.zwTotal++; A.zwFlows.add(fk); if (d.zwT < 0) d.zwT = t; }
       else if (d.zwT >= 0 && T.win > 0) {
         var stall = t - d.zwT; d.zwT = -1;
-        if (stall > A.zwStall.v) { A.zwStall.v = stall; A.zwStall.f = f.a + ' ⇄ ' + f.b; }
+        if (stall > A.zwStall.v) { A.zwStall.v = stall; A.zwStall.f = fk; }
+      }
+      /* o que este pacote confirma do outro sentido: ACK cumulativo e blocos SACK (números desenrolados) */
+      var ackU = null;
+      if (ACK && !SYN && od.ref32 !== null) {
+        ackU = uw(od, T.ack);
+        if (ackU !== null && (od.acked === null || ackU > od.acked)) od.acked = ackU;
+        if (T.sack) T.sack.forEach(function (b) { var l = uw(od, b[0]), r = uw(od, b[1]); if (l !== null && r > l && r - l < 0x40000000) od.sacked = ivAdd(od.sacked, l, r, 16); });
+        if (od.acked !== null) od.sacked = od.sacked.filter(function (iv) { return iv[1] > od.acked; });
       }
       if (T.pl > 0) {
+        if (d.ref32 === null) seqInit(d, T.seq);
+        var s0 = uw(d, T.seq), e0 = s0 + T.pl, endSeq = (T.seq + T.pl) >>> 0, isRetr = false, newB = T.pl;
+        /* duplicata de captura (SPAN, TAP em dois pontos): mesmos campos, mesmo IP ID e checksum, instantes colados */
+        /* IP ID só prova cópia se for informativo (cresce de pacote em pacote). Constante ou zero não distingue nada: aí só colamos instantes (<0,2 ms).
+           Uma retransmissão de verdade não sai antes de ~1 RTT, então a janela também fica abaixo de uma fração do RTT medido no handshake. */
+        var idInfo = p.ver === 4 && p.ipid !== 0 && d.idMono >= 2, lim = idInfo ? 0.01 : 0.0002, dupCap = false;
+        if (f.rtt) lim = Math.min(lim, (idInfo ? 0.5 : 0.1) * f.rtt);
+        for (var ri = 0; ri < d.recent.length; ri++) {
+          var rc = d.recent[ri];
+          if (rc.s === s0 && rc.pl === T.pl && rc.ack === T.ack && rc.win === T.win && rc.cs === T.csum && rc.id === (p.ipid === undefined ? -1 : p.ipid) && t - rc.t < lim && t - rc.t >= 0) { dupCap = true; break; }
+        }
+        if (dupCap) { A.capDupTotal++; d.capDup = (d.capDup || 0) + 1; return; }
+        d.recent.push({ s: s0, pl: T.pl, ack: T.ack, win: T.win, cs: T.csum, id: p.ipid === undefined ? -1 : p.ipid, t: t }); if (d.recent.length > 6) d.recent.shift();
         A.segTotal++; d.seg++;
-        var endSeq = (T.seq + T.pl) >>> 0, isRetr = false;
-        if (d.next === null) d.next = endSeq;
-        else {
-          var diff = (T.seq - d.next) | 0;
-          if (diff < 0) {
-            if (!(T.pl <= 1 && diff === -1)) {
-              d.retr++; A.retrTotal++; isRetr = true;
-              var ot = d.sentT.get(T.seq); if (ot !== undefined && A.retrDelays.length < 2000) A.retrDelays.push({ v: t - ot, f: f.a + ' ⇄ ' + f.b });
-              var od = f.d[1 - di];
-              if (od.dup >= 2 && od.lastAck === T.seq) { A.fastRetr++; A.fastFlows.add(f.a + ' ⇄ ' + f.b); }
-            }
-            if (((endSeq - d.next) | 0) > 0) d.next = endSeq;
-          } else { if (diff > 0 && diff < 0x1000000) { d.lost++; A.lostTotal++; } d.next = endSeq; }
+        var keep = (T.pl <= 1 && d.hi !== null && s0 === d.hi - 1); // keepalive de 1 byte
+        var ov = ivOverlap(d.cov, s0, e0), ev = null;
+        if (keep) { isRetr = true; }
+        else if (d.hi === null) { d.hi = e0; }
+        else if (ov === 0 && s0 >= d.hi) {
+          if (s0 > d.hi && s0 - d.hi < 0x1000000) { d.holes.push({ s: d.hi, e: s0, t: t, ts: T.ts ? T.ts.v : null, id: p.ver === 4 ? p.ipid : -1, dups: 0 }); if (d.holes.length > 64) d.holes.shift(); d.lost++; A.lostTotal++; }
+          d.hi = e0;
+        } else if (ov === 0) {
+          /* bytes nunca vistos abaixo do maior já visto: preenche uma lacuna */
+          var hi_ = -1; for (var hx = 0; hx < d.holes.length; hx++) if (d.holes[hx].s < e0 && d.holes[hx].e > s0) { hi_ = hx; break; }
+          if (hi_ >= 0) {
+            var hole = d.holes[hi_]; ev = classifyFill(f, d, hole, T, p, t);
+            var rest = []; if (hole.s < s0) rest.push({ s: hole.s, e: s0, t: hole.t, ts: hole.ts, id: hole.id, dups: hole.dups }); if (hole.e > e0) rest.push({ s: e0, e: hole.e, t: hole.t, ts: hole.ts, id: hole.id, dups: hole.dups });
+            d.holes.splice.apply(d.holes, [hi_, 1].concat(rest));
+            if (ev.c === 'ooo') { d.ooo++; A.oooTotal++; A.oooFlows.add(fk); A.oooBasis[Math.min(ev.lv, 2)]++; A.lostTotal--; d.lost--; }
+            else if (ev.c === 'ret') { isRetr = true; d.retr++; A.retrTotal++; if (hole.dups >= 3) { A.fastRetr++; A.fastFlows.add(fk); } }
+            else { A.holeUnknown++; d.holeUnknown = (d.holeUnknown || 0) + 1; }
+          } else { d.hi = Math.max(d.hi, e0); }
+        } else {
+          /* bytes já vistos: retransmissão completa ou parcial */
+          isRetr = true; d.retr++; A.retrTotal++;
+          if (ov < T.pl) { A.partialTotal++; d.partial = (d.partial || 0) + 1; newB = T.pl - ov; }
+          if (d.acked !== null && e0 <= d.acked || ivOverlap(d.sacked, s0, e0) === T.pl) { A.spurTotal++; d.spur = (d.spur || 0) + 1; }
+          var ot = d.sentT.get(s0); if (ot !== undefined && A.retrDelays.length < 2000) A.retrDelays.push({ v: t - ot, f: fk });
+          if (od.dup >= 3 && od.lastAckU === s0) { A.fastRetr++; A.fastFlows.add(fk); }
+          if (e0 > d.hi) d.hi = e0;
+        }
+        if (!keep) d.cov = ivAdd(d.cov, s0, e0, 300);
+        seqAdv(d, s0, T.seq);
+        if (p.ver === 4) { var idd = (p.ipid - d.idPrev) & 0xffff; d.idMono = (d.idPrev >= 0 && idd >= 1 && idd <= 64) ? d.idMono + 1 : 0; d.idPrev = p.ipid; }
+        if (!isRetr && ev === null) {
+          if (d.sentT.size >= 256) d.sentT.delete(d.sentT.keys().next().value);
+          d.sentT.set(s0, t);
         }
         if (!isRetr) {
-          if (d.sentT.size >= 256) d.sentT.delete(d.sentT.keys().next().value);
-          d.sentT.set(T.seq, t);
           if (d.lastT >= 0 && d.gaps.length < 200) d.gaps.push(t - d.lastT);
-          d.bytes += T.pl; if (d.firstT < 0) d.firstT = t; d.lastT = t;
+          d.bytes += newB; if (d.firstT < 0) d.firstT = t; d.lastT = t;
         }
         /* tempo até a primeira resposta do servidor (pedido -> primeiro dado de volta) */
         if (f.synDir >= 0) {
           if (di === f.synDir) { if (f.reqT === -1) { f.reqT = t; f.reqEnd = endSeq; } else if (f.reqT >= 0 && isRetr) f.reqRetr = true; }
           else if (f.reqT >= 0) {
-            if (A.ttfb.length < 5000) A.ttfb.push({ v: t - f.reqT, ack: f.ackT >= 0 ? f.ackT - f.reqT : -1, retr: f.reqRetr, f: f.a + ' ⇄ ' + f.b, fl: f });
+            if (A.ttfb.length < 5000) A.ttfb.push({ v: t - f.reqT, ack: f.ackT >= 0 ? f.ackT - f.reqT : -1, retr: f.reqRetr, f: fk, fl: f });
             f.reqT = -3;
           }
         }
@@ -396,9 +622,11 @@
         else if (T.dport === 80 || T.sport === 80) { bump(A.plain, 'HTTP'); }
       } else if (ACK && !SYN && !FIN) {
         if (f.synDir >= 0 && di !== f.synDir && f.reqT >= 0 && f.ackT < 0 && ((T.ack - f.reqEnd) | 0) >= 0) f.ackT = t;
-        if (d.lastAck === T.ack && d.lastWin === T.win) { d.dup++; if (d.dup === 3) { A.dupEv++; A.dupFlows.add(f.a + ' ⇄ ' + f.b); } }
-        else d.dup = 0;
-        d.lastAck = T.ack; d.lastWin = T.win;
+        if (d.lastAck === T.ack && d.lastWin === T.win) {
+          d.dup++; if (d.dup === 3) { A.dupEv++; A.dupFlows.add(fk); }
+          if (ackU !== null) od.holes.forEach(function (h) { if (h.s === ackU) h.dups++; });
+        } else d.dup = 0;
+        d.lastAck = T.ack; d.lastWin = T.win; d.lastAckU = ackU;
       }
     }
 
@@ -485,6 +713,7 @@
       if (p.bad) A.bad++;
       if (p.kind === 'unsupported') { A.unsupported++; bump(A.cat, 'Outros'); return; }
       if (p.vlan) A.vlans.add(p.vlan);
+      if (p.vlanOuter && p.vlanOuter !== p.vlan) { A.vlans.add(p.vlanOuter); if (p.vlan && A.vlanPairs.size < 50) A.vlanPairs.add(p.vlanOuter + '/' + p.vlan); }
 
       /* camada 2: broadcast, multicast e quadros repetidos */
       if (p.ethDst) {
@@ -516,6 +745,11 @@
       else if (k === 'ipfrag') name = 'Fragmento IP';
       else if (k === 'ipother') { name = IPPROTO[p.proto] || ('IP proto ' + p.proto); if (p.proto === 89) A.ospf++; else if (p.proto === 88) A.eigrp++; else if (p.proto === 112) A.vrrp++; }
       else name = 'Outros';
+      var tun = null;
+      if (k === 'ipother' && (p.proto === 4 || p.proto === 41 || p.proto === 47 || p.proto === 50)) tun = IPPROTO[p.proto];
+      else if (k === 'udp' && p.udp && (p.udp.dport === 4789 || p.udp.sport === 4789)) tun = 'VXLAN';
+      else if (k === 'udp' && p.udp && (p.udp.dport === 6081 || p.udp.sport === 6081)) tun = 'Geneve';
+      if (tun) bump(A.tunnels, tun);
       var cc = A.cat.get(name); if (!cc) { cc = { pk: 0, by: 0 }; A.cat.set(name, cc); } cc.pk++; cc.by += rec.l;
       if (p.frag) A.frags++;
 
@@ -549,8 +783,10 @@
 
       /* TCP: retransmissões */
       var flowRank = [], halfOpen = new Map(), refusedFlows = 0;
+      var oneWay = 0;
       A.flows.forEach(function (f) {
-        var retr = f.d[0].retr + f.d[1].retr, seg = f.d[0].seg + f.d[1].seg;
+        var retr = f.d[0].retr + f.d[1].retr + (f.rr || 0), seg = f.d[0].seg + f.d[1].seg + (f.rs || 0);
+        if (f.d[0].pk === 0 || f.d[1].pk === 0) oneWay++;
         if (retr > 0) flowRank.push({ f: f.a + ' ⇄ ' + f.b, a: f.a, b: f.b, retr: retr, seg: seg });
         if (f.syn && !f.est) bump(halfOpen, server(f));
       });
@@ -570,6 +806,44 @@
       }
       if (A.lostTotal >= 5) {
         find('baixa', 'lost', 'Segmentos ausentes na captura', 'Houve ' + A.lostTotal + ' saltos de numeração de sequência: o TCP avançou sem que o segmento anterior aparecesse. Ou o pacote se perdeu antes do ponto de captura, ou a própria captura descartou quadros.', [], 'Se capturou em uma porta SPAN, verifique se ela não está sobrecarregada. Se o ponto de captura é bom, a perda está a montante dele.', 'tcp.analysis.lost_segment');
+      }
+      if (A.oooTotal > 0) {
+        var op = pc(A.oooTotal, A.segTotal), ob = A.oooBasis;
+        find(op >= 5 ? 'media' : A.oooTotal >= 3 ? 'baixa' : 'info', 'ooo', 'Pacotes TCP fora de ordem (' + A.oooTotal + ')',
+          A.oooTotal + (A.oooTotal === 1 ? ' segmento chegou' : ' segmentos chegaram') + ' depois de outro que foi enviado depois dele, e não houve reenvio (' + r1(op) + '% dos segmentos com dados). Reordenação não é perda: o TCP entrega os dados certos, mas muita reordenação gera ACKs duplicados e pode provocar retransmissões desnecessárias. Base da classificação: ' + ob[0] + ' com evidência forte (timestamp TCP ou ACKs duplicados), ' + ob[1] + ' média (IP ID), ' + ob[2] + ' fraca (só o tempo). Possíveis causas, a captura sozinha não distingue: balanceamento por pacote (ECMP ou LAG sem hash por fluxo), várias filas ou QoS, caminhos paralelos com atrasos diferentes, Wi-Fi, ou captura feita no próprio host com offload da placa.',
+          Array.from(A.oooFlows).slice(0, 5),
+          'Se a reordenação for frequente, confira se algum link usa balanceamento por pacote ou caminhos paralelos desiguais. Compare com uma captura do outro lado do caminho: se lá os pacotes estão em ordem, a reordenação acontece no meio.', 'tcp.analysis.out_of_order');
+      }
+      if (A.spurTotal > 0) {
+        find('info', 'spurious', 'Retransmissões espúrias (dados já confirmados): ' + A.spurTotal,
+          A.spurTotal + (A.spurTotal === 1 ? ' retransmissão reenviou' : ' retransmissões reenviaram') + ' bytes que o receptor já tinha confirmado antes do reenvio, nesta captura. Hipóteses: temporizador de retransmissão agressivo, ACK que demorou ou se perdeu no caminho de volta, reordenação, ou o ponto de captura ter visto o ACK antes de o emissor recebê-lo. Isso não prova perda de dados.',
+          [], 'Se aparecer muito, olhe o caminho de volta (ACKs atrasados ou perdidos) e o RTO do emissor. Capturar no lado do emissor elimina a dúvida sobre quem viu o ACK primeiro.', 'tcp.analysis.spurious_retransmission');
+      }
+      if (A.holeUnknown > 0) {
+        find('info', 'holeunk', 'Lacunas preenchidas sem evidência suficiente (' + A.holeUnknown + ')',
+          A.holeUnknown + (A.holeUnknown === 1 ? ' segmento preencheu' : ' segmentos preencheram') + ' uma lacuna da numeração, mas não havia evidência para dizer se foi reordenação ou retransmissão (sem timestamp TCP, sem IP ID confiável, sem ACKs duplicados pedindo esse segmento e com atraso intermediário). Eles não entram nem na conta de retransmissões nem na de reordenação.',
+          [], 'Capture com timestamps TCP habilitados (padrão no Linux) ou no lado do emissor, onde o segmento original também aparece.', 'tcp.analysis.out_of_order || tcp.analysis.retransmission');
+      }
+      if (A.capDupTotal > 0) {
+        find('baixa', 'capdup', 'Pacotes duplicados na captura (' + A.capDupTotal + ')',
+          A.capDupTotal + (A.capDupTotal === 1 ? ' segmento TCP apareceu' : ' segmentos TCP apareceram') + ' duas vezes com os mesmos campos (mesmo IP ID e checksum) com poucos microssegundos de diferença. Isso é típico de SPAN espelhando a mesma porta nos dois sentidos, ou de dois pontos de captura somados, e não de retransmissão. Eles foram descartados da conta de retransmissões, mas o Wireshark pode marcá-los como retransmissão.',
+          [], 'Revise a sessão SPAN (rx, tx ou both, e quantas portas ou VLANs espelha). Para confirmar no Wireshark, compare ip.id e frame.time_delta_displayed dos dois pacotes.', 'tcp.analysis.retransmission && frame.time_delta_displayed < 0.001');
+      }
+      if (A.reusedTotal > 0) {
+        find('info', 'reuse', 'Mesma conexão reutilizada (' + A.reusedTotal + ')',
+          'O mesmo par IP:porta abriu uma conexão nova (SYN com outro número de sequência) ' + A.reusedTotal + (A.reusedTotal === 1 ? ' vez' : ' vezes') + '. A análise reiniciou o controle de sequência a cada conexão, para não confundir numeração nova com retransmissão.',
+          [], 'Em geral é normal (portas efêmeras reaproveitadas). Se for muito frequente em um servidor, veja TIME_WAIT e o tamanho do pool de portas.', 'tcp.flags.syn == 1 && tcp.flags.ack == 0');
+      }
+      if (oneWay >= 1 && oneWay >= A.flows.size * 0.5) {
+        find('baixa', 'asym', 'Captura assimétrica: só um sentido de ' + oneWay + ' de ' + A.flows.size + ' fluxos TCP',
+          'Nestes fluxos só os pacotes de um sentido foram capturados. Sem o sentido de volta não há ACKs, janelas nem RTT, então retransmissão rápida, retransmissão espúria, janela zero e latência ficam sem evidência. Causas comuns: roteamento assimétrico, SPAN só de rx ou só de tx, captura em apenas um dos dois caminhos.',
+          [], 'Capture os dois sentidos (SPAN both) ou em um ponto por onde passa o tráfego de ida e de volta.', 'tcp');
+      }
+      if (A.tunnels.size) {
+        var tl = Array.from(A.tunnels.entries()).sort(function (a, b) { return b[1] - a[1]; }).map(function (e) { return e[0] + ': ' + e[1] + ' pacotes'; });
+        find('baixa', 'tunnel', 'Tráfego encapsulado não analisado por dentro (' + tl[0] + ')',
+          'Há túneis na captura (' + tl.join(', ') + '). Por enquanto o analisador não olha dentro de GRE, VXLAN, Geneve nem IP-in-IP: as regras de TCP, DNS e demais só rodam sobre o tráfego externo, então um problema dentro do túnel não aparece aqui. ESP (IPsec) é criptografado e não pode ser analisado por dentro de qualquer forma.',
+          [], 'Para analisar o tráfego interno, abra a captura no Wireshark (que decodifica GRE e VXLAN) ou capture depois do ponto onde o túnel é desfeito.', 'gre || vxlan || geneve || ip.proto == 4 || ip.proto == 41');
       }
       if (A.zwTotal >= 3 || A.zwStall.v >= 0.5) {
         find(A.zwStall.v >= 1 || A.zwTotal >= 3 ? 'media' : 'baixa', 'zerowin', 'Janela TCP zero', 'O receptor anunciou janela 0 em ' + A.zwTotal + (A.zwTotal === 1 ? ' pacote' : ' pacotes') + (A.zwStall.v > 0 ? ', e a transferência ficou parada por ' + r1(A.zwStall.v) + ' s até a janela reabrir' : '') + ': ele não consegue consumir os dados na velocidade em que chegam. Normalmente o gargalo é a aplicação ou o servidor, e não a rede.', Array.from(A.zwFlows).slice(0, 5), 'Olhe CPU, disco e o buffer da aplicação do lado que anunciou janela zero. Aumentar banda não resolve.', 'tcp.analysis.zero_window');
@@ -618,12 +892,12 @@
           find(maxPorts >= 100 ? 'alta' : 'media', 'portscan-' + src, 'Possível varredura de portas vinda de ' + src,
             src + ' enviou SYN para ' + maxPorts + ' portas diferentes de ' + tgt + ', e só ' + sc.ok + ' tentativa(s) foi(ram) aceita(s) no total. Esse padrão é típico de varredura de portas (nmap, por exemplo). Também pode ser uma ferramenta de inventário ou de monitoramento autorizada.',
             ['Origem: ' + src, 'Alvo: ' + tgt, 'Portas distintas: ' + maxPorts + (maxPorts >= MAX_SET ? ' ou mais' : ''), 'SYN enviados: ' + sc.syn],
-            'Confirme se a origem é um scanner autorizado. Se não for, isole o host e revise as regras de ACL e de firewall de entrada.', 'tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == ' + src);
+            'Confirme se a origem é um scanner autorizado. Se não for, isole o host e revise as regras de ACL e de firewall de entrada.', filtroE(['tcp.flags.syn == 1', 'tcp.flags.ack == 0', termoIP(src, 'src')]));
         } else if (maxHosts >= 15) {
           find(maxHosts >= 100 ? 'alta' : 'media', 'sweep-' + src, 'Possível varredura de hosts vinda de ' + src,
             src + ' tentou a porta ' + port + ' em ' + maxHosts + ' destinos diferentes. É o padrão de busca por um serviço específico em toda uma faixa de endereços, comum em movimento lateral e em worms. Também pode ser inventário autorizado.',
             ['Origem: ' + src, 'Porta: ' + port, 'Destinos distintos: ' + maxHosts + (maxHosts >= MAX_SET ? ' ou mais' : '')],
-            'Confirme a origem. Se for inesperada, isole o host e verifique se ele está comprometido.', 'tcp.dstport == ' + port + ' && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == ' + src);
+            'Confirme a origem. Se for inesperada, isole o host e verifique se ele está comprometido.', filtroE([termoPorta('tcp.dstport', port), 'tcp.flags.syn == 1', 'tcp.flags.ack == 0', termoIP(src, 'src')]));
         }
       });
       /* SYN flood */
@@ -632,7 +906,7 @@
         if (ho >= 100 && fd.srcs.size >= 20) {
           find('alta', 'synflood-' + key, 'Possível SYN flood contra ' + key,
             fd.syn + ' SYN chegaram a ' + key + ' vindos de ' + (fd.srcs.size >= MAX_SET ? 'mais de ' + MAX_SET : fd.srcs.size) + ' origens, e ' + ho + ' conexões nunca completaram o handshake. Isso esgota a tabela de conexões do servidor. Origens muito numerosas e conexões sem conclusão sugerem ataque ou um serviço que parou de responder.',
-            ['Destino: ' + key, 'Conexões incompletas: ' + ho], 'Ative SYN cookies no servidor, aplique limite de taxa de SYN e use proteção contra DoS no firewall ou no provedor.', 'tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == ' + key.split(':').pop());
+            ['Destino: ' + key, 'Conexões incompletas: ' + ho], 'Ative SYN cookies no servidor, aplique limite de taxa de SYN e use proteção contra DoS no firewall ou no provedor.', filtroE(['tcp.flags.syn == 1', 'tcp.flags.ack == 0', termoPorta('tcp.dstport', portPart(key))]));
         }
       });
       /* handshake lento */
@@ -664,7 +938,7 @@
         find(sx.rate < 3e5 ? 'media' : 'baixa', 'slowxfer', 'Transferência lenta' + (reg ? ' e com ritmo regular' : ''),
           'Um fluxo enviou ' + Math.round(sx.bytes / 1000) + ' KB em ' + r1(sx.dur) + ' s, cerca de ' + Math.round(sx.rate / 1000) + ' kbps, sem retransmissão e sem janela zero.' + (reg ? ' Os segmentos saem em intervalos quase iguais (cerca de ' + Math.round(sx.gap * 1000) + ' ms), o que lembra limitação de taxa (shaping/policing), um servidor entregando aos poucos ou um serviço com banda reservada.' : ' Sem perda, o limite está na banda disponível, no servidor ou em uma limitação de taxa.') + ' Em streaming ou em cliente com enlace fraco isso pode ser normal.',
           slowX.slice(0, 3).map(function (x) { return x.f + ': ' + Math.round(x.bytes / 1000) + ' KB em ' + r1(x.dur) + ' s (' + Math.round(x.rate / 1000) + ' kbps)'; }),
-          'Compare com um teste de banda fora da aplicação (iperf3). Se o iperf3 é rápido, o limite é do serviço ou de uma política por aplicação (QoS, shaping). Se também é lento, é o enlace.', 'ip.addr == ' + ipPart(sx.a) + ' && ip.addr == ' + ipPart(sx.b) + ' && tcp.port == ' + portPart(sx.a) + ' && tcp.port == ' + portPart(sx.b));
+          'Compare com um teste de banda fora da aplicação (iperf3). Se o iperf3 é rápido, o limite é do serviço ou de uma política por aplicação (QoS, shaping). Se também é lento, é o enlace.', filtroE([termoIP(ipPart(sx.a), 'addr'), termoIP(ipPart(sx.b), 'addr'), termoPorta('tcp.port', portPart(sx.a)), termoPorta('tcp.port', portPart(sx.b))]));
       }
       if (A.synRetr >= 5) {
         find('media', 'synretr', 'SYN retransmitidos sem resposta', A.synRetr + ' SYN foram reenviados com o mesmo número de sequência. O destino não respondeu (host fora do ar, rota ausente, ACL descartando ou firewall sem regra).', [], 'Teste a alcançabilidade do destino e verifique ACLs e rotas de ida e de volta.', 'tcp.analysis.retransmission && tcp.flags.syn == 1');
@@ -741,7 +1015,7 @@
         find('baixa', 'redirect', 'ICMP Redirect visto (' + I.redirect + ')', 'Um roteador avisou que existe um caminho melhor. Em rede bem desenhada isso é raro e pode ser abusado para desviar tráfego.', [], 'Confirme o gateway dos hosts e desative o envio de redirects se não forem necessários (no ip redirects).', 'icmp.type == 5');
       }
       I.sweeps.forEach(function (s, src) {
-        if (s.size >= 10) find(s.size >= 100 ? 'media' : 'baixa', 'pingsweep-' + src, 'Possível varredura de ping vinda de ' + src, src + ' enviou echo request para ' + (s.size >= MAX_SET ? 'mais de ' + MAX_SET : s.size) + ' destinos. Típico de reconhecimento de rede, mas também de ferramentas de monitoramento.', [], 'Confirme se a origem é um sistema de monitoramento autorizado.', 'icmp.type == 8 && ip.src == ' + src);
+        if (s.size >= 10) find(s.size >= 100 ? 'media' : 'baixa', 'pingsweep-' + src, 'Possível varredura de ping vinda de ' + src, src + ' enviou echo request para ' + (s.size >= MAX_SET ? 'mais de ' + MAX_SET : s.size) + ' destinos. Típico de reconhecimento de rede, mas também de ferramentas de monitoramento.', [], 'Confirme se a origem é um sistema de monitoramento autorizado.', filtroE([ehV6(src) ? 'icmpv6.type == 128' : 'icmp.type == 8', termoIP(src, 'src')]));
       });
       if (A.raSrc.size >= 2) {
         find('media', 'rogue-ra', 'Router Advertisement IPv6 de mais de uma origem', 'Mais de um dispositivo anunciou ser roteador IPv6 neste segmento: ' + Array.from(A.raSrc.keys()).slice(0, 4).join('; ') + '. Com redundância esperada isso é normal. Se algum é inesperado (um notebook com compartilhamento de rede, por exemplo), ele pode desviar o tráfego dos hosts.', [], 'Habilite RA Guard nas portas de acesso e valide quem são os roteadores legítimos.', 'icmpv6.type == 134');
@@ -792,7 +1066,7 @@
         find('baixa', 'plain', 'Protocolos sem criptografia: ' + plainKeys.join(', '), 'Há tráfego de protocolos que trafegam senha e dados em texto puro. Quem tiver acesso ao caminho pode ler. Esta ferramenta não extrai credenciais.', topN(A.plainHosts, 5).map(function (e) { return e[0] + ' (' + e[1] + ' pacotes)'; }), 'Troque Telnet por SSH, FTP por SFTP e TFTP por transferência segura sempre que possível.', 'telnet || ftp || tftp');
       }
       if (A.trunc > 0 && pc(A.trunc, A.n) >= 5) {
-        find('info', 'snaplen', 'Captura truncada (snaplen)', r1(pc(A.trunc, A.n)) + '% dos pacotes foram gravados incompletos. A análise de conteúdo (DNS, DHCP) fica limitada. Os contadores de camadas 2 a 4 continuam válidos.', [], 'Recapture com snaplen maior (tcpdump -s 0).', '');
+        find('info', 'snaplen', 'Captura truncada (snaplen)', r1(pc(A.trunc, A.n)) + '% dos pacotes foram gravados incompletos. A análise pode perder dados ou cabeçalhos, dependendo de onde o pacote foi cortado.', [], 'Recapture com snaplen maior (tcpdump -s 0).', '');
       }
       if (A.unsupported > 0) {
         find('info', 'link', 'Tipo de enlace não suportado', A.unsupported + ' pacotes usam um tipo de enlace que este analisador não decodifica. Eles foram contados, mas não analisados.', [], 'Abra no Wireshark ou converta com editcap/tshark.', '');
@@ -801,9 +1075,12 @@
         find('info', 'flowcap', 'Limite de fluxos atingido', 'A captura tem mais de ' + MAX_FLOWS.toLocaleString('pt-BR') + ' fluxos TCP. Os fluxos excedentes não entraram na análise de retransmissão.', [], '', '');
       }
       if (A.vlans.size) {
-        find('info', 'vlans', 'Tráfego com tag 802.1Q (VLANs ' + Array.from(A.vlans).sort(function (a, b) { return a - b; }).slice(0, 12).join(', ') + ')', 'A captura veio de uma porta trunk ou de um SPAN com tags. Lembre disso ao filtrar: use vlan.id == N.', [], '', 'vlan');
+        find('info', 'vlans', (A.vlanPairs.size ? 'Tráfego com dupla tag (QinQ): VLAN externa/interna ' + Array.from(A.vlanPairs).slice(0, 8).join(', ') : 'Tráfego com tag 802.1Q (VLANs ' + Array.from(A.vlans).sort(function (a, b) { return a - b; }).slice(0, 12).join(', ') + ')'), 'A captura veio de uma porta trunk ou de um SPAN com tags. Lembre disso ao filtrar: use vlan.id == N.', [], '', 'vlan');
       }
-      if (meta.truncated) find('info', 'filecut', 'Arquivo de captura cortado no final', 'O arquivo termina no meio de um pacote (a captura foi interrompida ou a cópia ficou incompleta). Tudo o que veio antes foi analisado normalmente.', [], 'Se a captura é importante, copie o arquivo de novo ou recapture.', '');
+      if (meta.issue) {
+        var issueTitle = meta.truncated ? 'Arquivo de captura truncado no final' : 'Análise parcial do arquivo';
+        find('info', meta.truncated ? 'filecut' : 'filepartial', issueTitle, meta.issue + ' Os registros anteriores foram analisados.', [], 'Copie o arquivo de novo ou faça outra captura.', '');
+      }
       if (A.n === 0) find('info', 'empty', 'A captura não tem nenhum pacote', 'O arquivo foi lido, mas não contém pacotes.', [], '', '');
 
       F.sort(function (a, b) { return SEV_ORDER[a.sev] - SEV_ORDER[b.sev]; });
@@ -815,10 +1092,11 @@
       var counts = { alta: 0, media: 0, baixa: 0, info: 0 }; F.forEach(function (x) { counts[x.sev]++; });
       return {
         format: meta.format || '', link: meta.link, linkName: LINK_NAMES[meta.link] || ('tipo ' + meta.link), truncatedFile: !!meta.truncated,
-        packets: A.n, bytes: A.bytes, start: A.t0, duration: dur, pps: dur > 0 ? A.n / dur : 0, bps: dur > 0 ? A.bytes * 8 / dur : 0,
+        partialFile: !!meta.issue, fileIssue: meta.issue || '',
+        packets: A.n, decodedPackets: A.n - A.bad - A.unsupported, bytes: A.bytes, start: A.t0, duration: dur, pps: dur > 0 ? A.n / dur : 0, bps: dur > 0 ? A.bytes * 8 / dur : 0,
         categories: cats, apps: topN(A.apps, 10).map(function (e) { return { name: e[0], pk: e[1] }; }), talkers: talkers, convs: convs,
         timeline: { w: A.binW, bins: A.bins }, ipv4: A.ipv4, ipv6: A.ipv6, bcast: A.bcast, mcast: A.mcast, peakBcast: peakB, vlans: Array.from(A.vlans),
-        tcp: { flows: A.flows.size, segments: A.segTotal, retrans: A.retrTotal, retransPct: pc(A.retrTotal, A.segTotal), dupAckEvents: A.dupEv, rst: A.rstTotal, zeroWindow: A.zwTotal, rttMedianMs: Math.round(rttMed * 1000 * 10) / 10, rttMaxMs: Math.round(A.rttMax.v * 1000 * 10) / 10, syn: A.synTotal, fastRetrans: A.fastRetr, zeroWindowStallSec: Math.round(A.zwStall.v * 10) / 10, ttfbMaxSec: Math.round(A.ttfb.reduce(function (m, x) { return x.v > m ? x.v : m; }, 0) * 100) / 100 },
+        tcp: { flows: A.flows.size, segments: A.segTotal, retrans: A.retrTotal, retransPct: pc(A.retrTotal, A.segTotal), dupAckEvents: A.dupEv, rst: A.rstTotal, zeroWindow: A.zwTotal, rttMedianMs: Math.round(rttMed * 1000 * 10) / 10, rttMaxMs: Math.round(A.rttMax.v * 1000 * 10) / 10, syn: A.synTotal, fastRetrans: A.fastRetr, outOfOrder: A.oooTotal, lostSegs: Math.max(0, A.lostTotal), spurious: A.spurTotal, partialRetrans: A.partialTotal, holeUnknown: A.holeUnknown, captureDup: A.capDupTotal, reused: A.reusedTotal, oneWayFlows: oneWay, oooBasis: { forte: A.oooBasis[0], media: A.oooBasis[1], fraca: A.oooBasis[2] }, zeroWindowStallSec: Math.round(A.zwStall.v * 10) / 10, ttfbMaxSec: Math.round(A.ttfb.reduce(function (m, x) { return x.v > m ? x.v : m; }, 0) * 100) / 100 },
         dns: { queries: A.dnsQ, responses: A.dnsR, nxdomain: A.dnsNx },
         arp: { requests: A.arpReq, replies: A.arpRep, gratuitous: A.grat },
         retransFlows: flowRank.slice(0, 30).map(function (x) { return { a: x.a, b: x.b, retr: x.retr, seg: x.seg }; }),
@@ -838,7 +1116,7 @@
     if (r.error) return { error: r.error };
     var A = createAnalyzer(), rec;
     while ((rec = r.next())) A.add(u8, rec);
-    return A.finish({ format: r.format, link: r.link, truncated: r.truncated });
+    return r.finish(A);
   }
 
   /* ---------- relatório em texto (para copiar) ---------- */
@@ -935,7 +1213,7 @@
       causes.push('Congestionamento: show interfaces | include drops e show policy-map interface <x> (output drops, fila cheia). Compare a taxa com a banda do enlace.');
       causes.push('Policiamento ou shaping descartando acima de um limite (policer de QoS, limite do provedor). Descartes que começam sempre em um mesmo valor de taxa apontam para isso.');
       causes.push('Dispositivo no meio (firewall, IPS, balanceador) descartando ou reiniciando fluxos. Verifique os logs de drop dele.');
-      dx('perda', local ? 'Perda de pacotes concentrada em ' + (inAll.length === 2 ? 'um único par de hosts' : where) : 'Perda de pacotes espalhada pelo tráfego', has('retrans') && (has('dupack') || has('lost')) ? 'alta' : 'media', ['lento', 'cai'],
+      dx('perda', local ? 'Perda de pacotes concentrada em ' + (inAll.length === 2 ? 'um único par de hosts' : where) : 'Perda de pacotes espalhada pelo tráfego', (has('asym') || has('capdup')) ? 'baixa' : (has('retrans') && (has('fastretr') || has('rto')) && !has('pmtud')) ? 'alta' : 'media', ['lento', 'cai'],
         local ? (inAll.length === 2 ? 'Todas as retransmissões estão em ' + rf.length + ' conexão(ões) entre ' + where + '. O problema tende a estar no trecho entre esses dois (interface, cabo, porta, enlace) ou em um deles estar sobrecarregado.' : 'Todas as retransmissões envolvem ' + where + '. O problema tende a estar nesse host ou no trecho de rede que leva até ele (interface, cabo, porta do switch, ou o próprio host sobrecarregado).')
           : 'As retransmissões aparecem em vários hosts, então é mais provável um enlace compartilhado (uplink, WAN, firewall) com perda ou congestionamento do que um único host com defeito.',
         [has('retrans') ? ev('retrans') : '', has('rto') ? byId.rto.detail : '', has('fastretr') ? byId.fastretr.detail : '', has('dupack') ? 'ACKs duplicados indicam perda com tráfego contínuo: o receptor pede de novo o segmento que não chegou.' : '',
@@ -945,6 +1223,19 @@
         ['Isolar o trecho: capture nos dois lados do caminho e compare. O pacote que aparece só no lado de entrada se perdeu no meio.'].concat(causes).concat(['Prove com um teste fora da aplicação: iperf3 entre os mesmos pontos (a perda aparece nas retransmissões do iperf3 e no UDP).']),
         ['show interfaces <x> | include errors|CRC|drops', 'show policy-map interface <x>', 'iperf3 -c <destino> -t 30'], refs(['retrans', 'retrans-low', 'rto', 'fastretr', 'dupack', 'lost']),
         'A captura é de um ponto só: ela mostra que houve retransmissão, não onde o pacote se perdeu. Capturas nos dois lados resolvem isso.', 'tcp.analysis.retransmission');
+    }
+    if (has('ooo') && R.tcp && R.tcp.outOfOrder >= 3) {
+      var ob2 = R.tcp.oooBasis || { forte: 0, media: 0, fraca: 0 }, okb = (ob2.forte + ob2.media) / Math.max(1, R.tcp.outOfOrder);
+      dx('reordenacao', 'Pacotes chegando fora de ordem (reordenação)', (okb >= 0.7 && !has('asym')) ? 'media' : 'baixa', ['lento'],
+        'Segmentos da mesma conexão estão chegando em ordem diferente da que foram enviados, e não foram reenviados. Isso indica que os pacotes seguem caminhos ou filas com atrasos diferentes antes do ponto de captura. Não é, por si só, perda de pacotes.',
+        [ev('ooo'), 'A classificação usou evidência forte ou média em ' + Math.round(okb * 100) + '% dos casos (timestamp TCP, ACKs duplicados ou IP ID).', has('dupack') ? 'ACKs duplicados aparecem junto: reordenação gera ACKs duplicados e, se passar de 3, pode disparar retransmissões desnecessárias.' : ''],
+        ['Hipótese 1: balanceamento por pacote (ECMP, LAG ou load-balancer sem hash por fluxo). Confira o método de balanceamento em show etherchannel load-balance e show ip cef <destino> internal.',
+          'Hipótese 2: caminhos paralelos com atrasos diferentes (dois enlaces WAN, Wi-Fi mais cabo). Compare o RTT por caminho.',
+          'Hipótese 3: várias filas ou QoS reordenando por classe. Veja show policy-map interface <x>.',
+          'Hipótese 4: captura feita no próprio host com offload de segmentação (TSO/GRO). Capture com offload desligado ou em outro ponto antes de concluir.',
+          'Para decidir: capture também do outro lado do caminho. Se lá os pacotes estão em ordem, a reordenação nasce no meio; se também estão fora de ordem, nasce antes.'],
+        ['show etherchannel load-balance', 'show ip cef <destino> internal', 'show policy-map interface <x>'], refs(['ooo', 'dupack']),
+        'Reordenação moderada é normal e inofensiva. Só vale investigar se for frequente (vários por cento dos segmentos) ou se vier junto de lentidão relatada.', 'tcp.analysis.out_of_order');
     }
     if (has('zerowin')) {
       dx('janela', 'Receptor lento: janela TCP chegando a zero', ((R.tcp && (R.tcp.zeroWindow >= 3 || R.tcp.zeroWindowStallSec >= 3)) ? 'alta' : 'media'), ['lento', 'servico'],
@@ -1094,7 +1385,12 @@
     if (R.duration > 0 && R.duration < 5) limits.push('A captura tem só ' + (Math.round(R.duration * 10) / 10) + ' s. Regras baseadas em taxa e repetição têm pouco poder em janelas tão curtas.');
     if (R.packets > 0 && R.packets < 200) limits.push('São poucos pacotes (' + R.packets + '). Padrões estatísticos podem não aparecer.');
     if (R.lostSeg >= 5) limits.push('Há ' + R.lostSeg + ' saltos de sequência TCP sem o segmento anterior: o ponto de captura pode estar perdendo quadros (SPAN sobrecarregado) e isso distorce a análise.');
-    if (R.truncatedFile) limits.push('O arquivo está cortado no final: o que veio depois não foi analisado.');
+    if (byId.asym) limits.push('Captura assimétrica: em boa parte dos fluxos TCP só um sentido foi capturado. Sem ACKs, janelas e RTT, a classificação de retransmissão e reordenação tem menos evidência.');
+    if (byId.tunnel) limits.push('Há tráfego em túnel (GRE, VXLAN, IP-in-IP ou IPsec) que não foi analisado por dentro.');
+    if (byId.capdup) limits.push('Há pacotes duplicados na captura (provável SPAN em dois sentidos). Eles foram descartados da conta de retransmissões, mas outras ferramentas podem contá-los.');
+    if (byId.holeunk) limits.push('Alguns segmentos que preencheram lacunas não puderam ser classificados como reordenação ou retransmissão por falta de evidência.');
+    if (R.truncatedFile) limits.push('O arquivo está cortado: foram analisados somente os registros anteriores ao corte.');
+    else if (R.partialFile) limits.push('Análise parcial: ' + R.fileIssue);
     if (R.counts && byId.snaplen) limits.push('Muitos pacotes foram gravados truncados (snaplen), então a análise de DNS e DHCP fica limitada.');
     limits.push('A captura vê um ponto da rede. Ela mostra o que passou ali, não o que aconteceu antes ou depois.');
     limits.push('Tráfego criptografado (TLS, VPN, SSH) só aparece nas camadas 2 a 4. Problemas de aplicação não são visíveis aqui.');
@@ -1142,5 +1438,6 @@
     return L.join('\n');
   }
 
-  return { open: open, decode: decode, createAnalyzer: createAnalyzer, analyze: analyze, toText: toText, diagnose: diagnose, SYMPTOMS: SYMPTOMS, LINK_NAMES: LINK_NAMES };
+  return { MAX_CAPTURE_BYTES: MAX_CAPTURE_BYTES, open: open, decode: decode, createAnalyzer: createAnalyzer, analyze: analyze, toText: toText, diagnose: diagnose, SYMPTOMS: SYMPTOMS, LINK_NAMES: LINK_NAMES,
+    comandoTshark: comandoTshark, filtroTerminalOk: filtroTerminalOk, _filtroTipado: { ehV4: ehV4, ehV6: ehV6, ehPorta: ehPorta, termoIP: termoIP, termoPorta: termoPorta, filtroE: filtroE } };
 });

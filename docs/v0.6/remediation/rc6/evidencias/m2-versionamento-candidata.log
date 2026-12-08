@@ -1,0 +1,21 @@
+PASS [N] INT-03: tentativa r1 continua aprovada quando o banco ativo passa a ser uma revisão que removeu uma questão dela
+PASS [N] INT-03: mesma nota da r1 antes e depois de existir a r2 (nenhuma recorreção automática)
+PASS [N] INT-03: tentativa nova usa a revisão ativa e é corrigida pelo próprio banco; r1 e r2 convivem
+PASS [N] INT-03: tentativa r1 aberta continua retomável com o banco r1 e a ordem histórica (sem reinterpretar a resposta)
+PASS [N] INT-03: revisão desconhecida ou indeterminada não é corrigida nem retomada; cópias de revisões diferentes não se misturam
+PASS [N] INT-02: a retenção protege a primeira aprovação r1 mesmo com o banco ativo r2 e 60 reprovações r2 depois
+PASS [N] INT-02: retenção, Merge, exportação, importação e recarga preservam a aprovação (aprovação 7.2)
+PASS [R] AD-E1: mesmo instante, respostas diferentes: nada de "maior índice"; a questão volta a sem resposta e o conflito fica em cq
+PASS [N] AD-E1: cópias legadas abertas (sem horários) com respostas diferentes registram o conflito em cq, sem perder a evidência
+PASS [R] AD-E1: duas entregas divergentes da mesma tentativa: conflito explícito; só aprova se todas as cópias aprovam
+PASS [R] AD-E1: entregas com fins diferentes também ficam em conflito (horário não é prova de precedência)
+PASS [N] AD-E1: cópias da MESMA entrega que só diferem nos horários de resposta não são conflito
+PASS [N] AD-E1: encerrada vence aberta, inclusive edição posterior à entrega; conflito limitado a 3 cópias extras
+PASS [N] AD-E1: outras aprovações não afetadas pelo conflito continuam valendo
+PASS [R] AD-E1 (Central): duas cópias divergentes da tentativa final: conflito; só aprova se todas aprovam
+PASS [N] AD-E1: campos de conflito malformados são descartados no saneamento (sem enfraquecer a validação)
+PASS [N] CON-01: backup antigo (antes de trocar a resposta) combinado depois não desfaz a troca, em qualquer ordem e repetido
+PASS [N] CON-01: backup de antes da entrega não reabre a tentativa; backup do formato legado (sem at) também não
+PASS [N] CON-01: Replace voluntário substitui mesmo com tentativas mais recentes (exclusão legítima não é impedida)
+
+19 passaram, 0 falharam

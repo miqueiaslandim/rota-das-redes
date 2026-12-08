@@ -6,54 +6,71 @@
 window.AUTHOR = { name: 'Miqueias Landim', url: 'https://www.linkedin.com/in/miqueias-landim-507817291', role: 'Profissional de redes, CCNA, estudando o ENCOR' };
 window.RECURSOS_DATA = '30/11/2026';
 
+/* Vocabulário do catálogo de cursos (0.6). "nao-confirmado" é um estado próprio: não vira "sim" nem "não" por suposição.
+   Os níveis indicam o momento de estudo, não equivalência com certificações. */
+window.CURSO_NIVEIS = [['iniciante', 'Iniciante'], ['associado', 'Associado'], ['profissional', 'Profissional'], ['especialista', 'Especialista']];
+window.CURSO_CERT = [['com', 'Com certificado de conclusão'], ['sem', 'Sem certificado'], ['nao-confirmado', 'Certificado não confirmado']];
+window.CURSO_VOUCHER = [['integral', 'Voucher integral'], ['desconto', 'Com desconto em prova'], ['nao', 'Sem voucher'], ['nao-confirmado', 'Voucher não confirmado']];
+/* filtros combináveis: cada campo vazio significa "qualquer" */
+window.filtrarCursos = function (lista, f) {
+  f = f || {};
+  return lista.filter(function (c) {
+    if (f.nivel && (c.niveis || []).indexOf(f.nivel) < 0) return false;
+    if (f.cert && c.certStatus !== f.cert) return false;
+    if (f.voucher && c.voucher !== f.voucher) return false;
+    return true;
+  });
+};
+
 window.CURSOS = [
-  { id: 'nicbr', name: 'NIC.br + Cisco: CCNAv7 em 3 módulos', by: 'NIC.br (Comitê Gestor da Internet no Brasil)', cost: 'Gratuito', ok: true,
+  { id: 'nicbr', niveis: ['iniciante', 'associado'], certStatus: 'com', conferido: '30/11/2026', name: 'NIC.br + Cisco: CCNAv7 em 3 módulos', by: 'NIC.br (Comitê Gestor da Internet no Brasil)', cost: 'Gratuito', ok: true,
     cert: 'Certificado de conclusão. Exige nota final de 70% ou mais.',
     voucher: 'nao-confirmado', voucherTxt: 'Não encontrei informação de voucher ou desconto de exame. Trate como curso com certificado, sem voucher.',
     desc: 'Três cursos em sequência (Introdução às Redes; Switching, Routing and Wireless Essentials; Enterprise Networking, Security and Automation). Aulas em português na plataforma NetAcad, práticas no Packet Tracer e acompanhamento por um instrutor do NIC.br no fórum de dúvidas. Carga estimada de 70 horas por módulo. O custeio vem dos recursos do registro de domínios .br.',
     note: 'As turmas abrem por janelas de inscrição. Veja no site quais estão abertas. O conteúdo é o do CCNAv7: compare com o blueprint atual do exame antes de provar.',
     links: [['Cursos online do NIC.br', 'https://cursoseventos.nic.br/cursos/cursosonline/'], ['Módulo 1: Introdução às Redes', 'https://cursoseventos.nic.br/curso/curso-ccna-intro-cisco-nicbr/'], ['Módulo 3: Enterprise Networking, Security and Automation', 'https://cursoseventos.nic.br/curso/curso-ccna-ensa-cisco-nicbr/']] },
-  { id: 'netacad', name: 'Cisco Networking Academy (NetAcad)', by: 'Cisco', cost: 'Gratuito (cursos self-paced)', ok: true,
+  { id: 'netacad', niveis: ['iniciante', 'associado'], certStatus: 'com', conferido: '30/11/2026', name: 'Cisco Networking Academy (NetAcad)', by: 'Cisco', cost: 'Gratuito (cursos self-paced)', ok: true,
     cert: 'Certificado de conclusão e, na maioria dos cursos, selo digital (badge). Não é uma certificação Cisco.',
     voucher: 'desconto', voucherTxt: 'Existe um processo oficial de pedido de desconto em exame Cisco pelo próprio NetAcad. Regras e percentual variam conforme o curso e a época: confira no portal. Não é voucher gratuito.',
     desc: 'Cursos oficiais de redes, segurança, programação e mais, no seu ritmo, com atividades no Packet Tracer. É a porta de entrada do Packet Tracer gratuito.',
     note: 'No Brasil, a ABRedes é parceira do programa e faz aulas ao vivo de apresentação.',
-    links: [['NetAcad', 'https://www.netacad.com'], ['Skills for All (cursos gratuitos, versão simplificada)', 'https://www.skillsforall.com']] },
-  { id: 'encor-gratis', name: "ENCOR gratuito: Networking Academy + vídeos no YouTube", by: "Cisco · Jeremy's IT Lab · David Bombal", cost: 'Gratuito (conteúdo). A prova ENCOR é paga.', ok: true,
+    links: [['NetAcad', 'https://www.netacad.com'], ['Cursos de redes no NetAcad (o antigo Skills for All foi incorporado em 2024)', 'https://www.netacad.com/networking']] },
+  { id: 'encor-gratis', niveis: ['profissional'], certStatus: 'nao-confirmado', conferido: '30/11/2026', name: "ENCOR gratuito: Networking Academy + vídeos no YouTube", by: "Cisco · Jeremy's IT Lab · David Bombal", cost: 'Gratuito (conteúdo). A prova ENCOR é paga.', ok: true,
     cert: 'A Networking Academy costuma emitir certificado de conclusão: confira no curso. A certificação Cisco só vem com a prova.',
     voucher: 'nao-confirmado', voucherTxt: 'Não confirmei voucher gratuito para o ENCOR. O NetAcad tem um processo oficial de pedido de desconto em exame; confira as regras no portal.',
     desc: 'Para estudar o ENCOR sem comprar livro: o curso CCNP Enterprise: Core Networking da Networking Academy, o curso ENCOR do Jeremy\'s IT Lab (vídeos, flashcards e labs gratuitos), o curso de 9 horas do David Bombal e os tópicos oficiais da Cisco.',
     note: 'Limites: o curso do Jeremy está em andamento, o do David Bombal segue o blueprint anterior e a matrícula no curso da Networking Academy pode depender de uma Academia parceira. Confira sempre o blueprint v1.2.',
     links: [['Curso ENCOR na Networking Academy', 'https://www.netacad.com/courses/networking/ccnp-enterprise-core-networking'], ["Jeremy's IT Lab (YouTube)", 'https://www.youtube.com/c/JeremysITLab/playlists'], ['Flashcards e labs do Jeremy', 'https://jeremysitlab.com/encor-files'], ['Curso do David Bombal', 'https://www.classcentral.com/course/youtube-free-ccnp-350-401-encor-complete-course-80201'], ['Tópicos oficiais do ENCOR', 'https://learningnetwork.cisco.com/s/encor-exam-topics']] },
-  { id: 'juniper', name: 'Juniper Open Learning', by: 'Juniper Networks', cost: 'Gratuito (treinamento)', ok: true,
+  { id: 'juniper', niveis: ['associado'], certStatus: 'nao-confirmado', conferido: '02/12/2026', fonte: ['Juniper: opções de treinamento (Open Learning)', 'https://www.juniper.net/us/en/training/purchase-options.html'], name: 'Juniper Open Learning', by: 'Juniper Networks', cost: 'Gratuito (treinamento)', ok: true,
     cert: 'O treinamento é gratuito. A certificação (por exemplo JNCIA-Junos) exige passar na prova, que é paga.',
-    voucher: 'desconto', voucherTxt: 'Ao concluir o treinamento e passar na avaliação do programa, você recebe voucher de 75% de desconto na prova de certificação, segundo a Juniper.',
+    voucher: 'desconto', voucherTxt: 'Segundo a Juniper, quem conclui os módulos do Open Learning e passa no teste de avaliação do voucher (70% ou mais) recebe um voucher de 75% de desconto na prova de certificação, válido para a prova on-line supervisionada e limitado a um por certificação. Não é voucher integral.',
+
     desc: 'Treinamento gratuito de nível associado e depois de especialista, com desconto no exame. Há uma série gratuita de 7 horas para quem já tem CCNA ou conhecimento equivalente migrar para o Junos. Boa para quem quer um segundo fabricante no currículo.',
     note: 'Regras do desconto mudam por programa. Leia as condições no portal antes de começar.',
     links: [['Treinamento e certificação Juniper', 'https://www.juniper.net/us/en/training/'], ['Migrando do CCNA para o JNCIA-Junos (7 h)', 'https://learningportal.juniper.net/juniper/user_activity_info.aspx?id=12097']] },
-  { id: 'fortinet', name: 'Fortinet NSE 1, 2 e 3', by: 'Fortinet', cost: 'Gratuito (cursos self-paced)', ok: true,
-    cert: 'Os níveis NSE 1 a 3 têm avaliação online e dão credencial de fundamentos/associado. Exige criar conta.',
+  { id: 'fortinet', niveis: ['iniciante'], certStatus: 'com', conferido: '02/12/2026', fonte: ['Fortinet: programa de certificação NSE', 'https://www.fortinet.com/nse-training'], name: 'Fortinet: Certified Fundamentals e Certified Associate (NSE 1 a 3)', by: 'Fortinet', cost: 'Gratuito (cursos self-paced)', ok: true,
+    cert: 'Os níveis NSE 1 e 2 levam ao Fortinet Certified Fundamentals e o NSE 3 (FortiGate Operator) ao Fortinet Certified Associate, segundo a Fortinet. Exige criar conta. Os laboratórios práticos são vendidos à parte.',
     voucher: 'nao-confirmado', voucherTxt: 'Os níveis iniciais são gratuitos por si só. Não confirmei voucher para níveis superiores.',
     desc: 'Segurança de rede e firewall: do conceito ao FortiGate Operator. Complementa bem a trilha de redes para quem trabalha com perímetro.',
     note: '',
     links: [['Treinamento gratuito Fortinet', 'https://www.fortinet.com/training/cybersecurity-professionals.html']] },
-  { id: 'ciscou', name: 'Cisco U. (conteúdos gratuitos)', by: 'Cisco', cost: 'Parte gratuita, parte paga', ok: true,
+  { id: 'ciscou', niveis: ['associado', 'profissional'], certStatus: 'nao-confirmado', conferido: '30/11/2026', name: 'Cisco U. (conteúdos gratuitos)', by: 'Cisco', cost: 'Parte gratuita, parte paga', ok: true,
     cert: 'Conteúdos gratuitos selecionados, com trilhas e laboratórios. A trilha completa de preparação para o CCNA fica em planos pagos.',
     voucher: 'nao-confirmado', voucherTxt: 'Há pacotes pagos de trilha com voucher incluso. O que é gratuito não dá voucher.',
     desc: 'Plataforma oficial da Cisco com trilhas alinhadas aos blueprints dos exames, vídeos e laboratórios. Vale usar a parte gratuita para testar o formato.',
     note: 'O que é gratuito muda com o tempo. Veja o selo "Free" em cada título.',
     links: [['Cisco U.', 'https://u.cisco.com']] },
-  { id: 'jeremy', name: "Jeremy's IT Lab: curso de CCNA completo", by: "Jeremy's IT Lab", cost: 'Gratuito', ok: true,
+  { id: 'jeremy', niveis: ['associado'], certStatus: 'sem', conferido: '30/11/2026', name: "Jeremy's IT Lab: curso de CCNA completo", by: "Jeremy's IT Lab", cost: 'Gratuito', ok: true,
     cert: 'Sem certificado.',
     voucher: 'nao', voucherTxt: 'Sem voucher.',
     desc: 'Curso de CCNA completo em inglês, em vídeo, muito usado por quem estuda para a prova.',
     note: 'Confirme no site se o curso já foi atualizado para o blueprint vigente.',
     links: [['jeremysitlab.com', 'https://www.jeremysitlab.com']] },
-  { id: 'practical', name: 'Practical Networking (Ed Harmoush)', by: 'Practical Networking', cost: 'Gratuito (artigos e vídeos)', ok: true,
+  { id: 'practical', niveis: ['iniciante', 'associado'], certStatus: 'sem', conferido: '30/11/2026', name: 'Practical Networking (Ed Harmoush)', by: 'Practical Networking', cost: 'Gratuito (artigos e vídeos)', ok: true,
     cert: 'Sem certificado.', voucher: 'nao', voucherTxt: 'Sem voucher.',
     desc: 'Explica fundamentos (modelo OSI na prática, como o tráfego atravessa a internet, switching) com clareza. Em inglês, ótimo para quem sente que decorou sem entender.',
     note: '', links: [['practicalnetworking.net', 'https://www.practicalnetworking.net']] },
-  { id: 'ipspace', name: 'ipSpace.net: conteúdo gratuito', by: 'Ivan Pepelnjak', cost: 'Gratuito (blog, artigos e vídeos selecionados)', ok: true,
+  { id: 'ipspace', niveis: ['profissional', 'especialista'], certStatus: 'sem', conferido: '30/11/2026', name: 'ipSpace.net: conteúdo gratuito', by: 'Ivan Pepelnjak', cost: 'Gratuito (blog, artigos e vídeos selecionados)', ok: true,
     cert: 'Sem certificado.', voucher: 'nao', voucherTxt: 'Sem voucher.',
     desc: 'Arquitetura, BGP, data center, automação e nuvem, independente de fabricante. Material para quem já passou do CCNA e quer entender o porquê das decisões de projeto.',
     note: 'O site também tem cursos pagos. A parte gratuita é grande.', links: [['Conteúdo gratuito', 'https://www.ipspace.net/Content'], ['Blog', 'https://blog.ipspace.net']] }
@@ -68,7 +85,7 @@ window.CANAIS = {
     { name: 'Bóson Treinamentos: Curso de Redes', desc: 'Curso de redes do básico ao avançado, em playlist.', note: 'A playlist tem alguns anos. Confira a data dos vídeos.', url: 'https://www.youtube.com/playlist?list=PLucm8g_ezqNpGh95n-OdEk06ity7YYfvU', ok: true, tag: 'Fundamentos' },
     { name: 'Simplificando Redes: do zero ao domínio técnico', desc: 'Playlist para entender como a internet funciona, sem decoreba.', note: '', url: 'https://www.youtube.com/playlist?list=PLigQ9zMmlIqJk-c92NnMWLEJnma-1n6mF', ok: true, tag: 'Fundamentos' },
     { name: 'Prof. Luiz Arthur Feitosa dos Santos', desc: 'Redes de computadores, sistemas operacionais e cibersegurança, em aulas de professor universitário.', note: '', url: 'https://www.youtube.com/channel/UCZ8CxnmDckt4tbIbLAC0rag', ok: true, tag: 'Academia' },
-    { name: 'DlteC: blog gratuito', desc: 'Escola especializada em Cisco. Os cursos são pagos, mas o blog tem artigos e vídeos curtos de VLAN, roteamento e Packet Tracer.', note: 'É uma empresa de treinamento: o conteúdo gratuito convive com oferta comercial.', url: 'https://www.dltec.com.br/blog', ok: true, tag: 'Cisco' },
+    { name: 'DlteC: canal no YouTube', desc: 'Escola especializada em Cisco. Os cursos são pagos, mas o canal oficial tem vídeos gratuitos.', note: 'É uma empresa de treinamento: o conteúdo gratuito convive com oferta comercial. O antigo blog saiu do ar.', url: 'https://www.youtube.com/@DLTECdobrasil', ok: true, tag: 'Cisco' },
     { name: 'NIC.br: cursos e notícias de redes', desc: 'Divulga os cursos gratuitos e as turmas abertas.', note: '', url: 'https://www.nic.br/noticia/na-midia/curso-gratuito-ccnav7-enterprise-networking-security-and-automation-parceria-nic-br-e-cisco-a-distancia/', ok: true, tag: 'Cursos' }
   ],
   brMore: { text: 'Outros nomes brasileiros citados no Guia de Redes, uma lista mantida pela comunidade (não conferi esses canais um a um): Hardware Redes Brasil.', url: 'https://github.com/arthurspk/guiaderedes', label: 'Abrir o Guia de Redes' },

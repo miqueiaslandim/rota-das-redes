@@ -1,0 +1,19 @@
+PASS M1 pré-condição: envelope da rc.5 (esquema 3), sem cópias
+PASS M1 NF aprovada antes da migração (rótulo da versão nova)
+PASS M1 abrir não grava nem copia
+PASS M1 a primeira gravação usa o esquema 4
+PASS M1 cópia antes-de-migrar única e idêntica ao texto bruto anterior
+PASS M1 6.2: legados consistentes com r1; inconsistentes indeterminados
+PASS M1 NF continua aprovada depois da migração
+PASS M1 AN continua aprovada depois da migração
+PASS M1 marca final do RDR-NT preservada (tentativa registrada e aprovada)
+PASS M2 Meu progresso lista a cópia antes-de-migrar
+PASS M2 Baixar entrega exatamente o texto bruto anterior
+PASS M3 rc.5 avisa versão mais nova (somente leitura)
+PASS M3 a ação na rc.5 não grava por cima do esquema 4
+PASS M4 depois de apagar, NF sem aprovação
+PASS M4 restaurar a cópia baixada devolve a aprovação NF
+PASS M4 e a do RDR-NT
+
+16 verificacoes, 0 falhas
+EXIT_MIGRACAO=0

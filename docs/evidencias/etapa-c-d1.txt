@@ -1,0 +1,20 @@
+Etapas C e D (parte 1) — aparência, acessibilidade WCAG 2.2, Meu progresso, Conquistas e reconhecimentos RDR
+Data: 2026-12-02 · branch claude/beta-evolution · Chromium (Playwright) local
+
+Node: 20/20 arquivos de teste passaram  (novo: rdr.test.js, 10 verificações)
+UI: 14/14 arquivos + tema_test (31 verificações) e conquistas_test (45 verificações).
+
+Acessibilidade: os testes com axe passaram a incluir as regras wcag21a e wcag22aa (antes: wcag2a, wcag2aa,
+wcag21aa, best-practice). Isso encontrou e corrigiu quatro problemas reais:
+- botão de XP com rótulo diferente do texto visível (WCAG 2.5.3);
+- botões "Fixar evidência" e "Fixar" (logs) com rótulo diferente do texto e que não era atualizado depois do clique;
+- botões de zoom da topologia passando por baixo do topo fixo quando a topologia ficava "grudada" na rolagem
+  (alvo encoberto, WCAG 2.5.8): a topologia deixou de ser fixa na rolagem;
+- texto pequeno do emblema RDR com opacidade reduzida (contraste).
+Temas: claro, escuro, alto contraste e "seguir o aparelho", testados com axe nos três temas, 1280 e 390 px.
+
+Privacidade do nome no selo (conquistas_test, com nome fictício): não vai para localStorage, sessionStorage,
+IndexedDB, URL, console, rede, nome do arquivo, texto de compartilhamento nem backup exportado; some ao sair
+da página e ao recarregar.
+Limite: a elegibilidade é calculada no navegador com dados que a pessoa controla; o selo é registro pessoal,
+não comprovante (dito na página de cada RDR).

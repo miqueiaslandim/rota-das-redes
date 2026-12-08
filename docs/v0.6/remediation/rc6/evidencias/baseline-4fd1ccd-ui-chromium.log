@@ -1,0 +1,60 @@
+# árvore=/home/claude/rc6-lab/base url=http://127.0.0.1:8001/index.html início=2026-12-06T07:35:26-03:00
+PASS acessibilidade_test.py  (4 s)
+PASS axe3_test.py  (57 s)
+PASS beta_test.py  (9 s)
+PASS conquistas_test.py  (7 s)
+PASS csp_test.py  (5 s)
+  .. SKIP cabeçalhos: servidor sem _headers (use tools/servir-pacote.py para testar o pacote)
+FAIL desafio_test.py  (44 s)
+  >> Traceback (most recent call last):
+        ^^^^^^^^^^^^^^^^^^^^^
+    ...<11 lines>...
+        )
+        ^
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_sync_base.py", line 115, in _sync
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_locator.py", line 165, in click
+    return await self._frame._click(self._selector, strict=True, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_frame.py", line 594, in _click
+    await self._channel.send("click", self._timeout, locals_to_params(locals()))
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 76, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 632, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator("#rdr-run .opt").first
+    - locator resolved to <button id="dq-o0" class="opt" type="button" aria-pressed="false">…</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+
+PASS metodo_test.py  (19 s)
+PASS nav_test.py  (14 s)
+PASS noc2_test.py  (14 s)
+PASS noc_history_test.py  (1 s)
+PASS noc_test.py  (9 s)
+PASS pcap_merito_test.py  (1 s)
+PASS persist_test.py  (52 s)
+PASS privacy_test.py  (3 s)
+PASS progress_migration_test.py  (1 s)
+PASS progress_storage_test.py  (14 s)
+PASS tema_test.py  (3 s)
+PASS ui2_test.py  (20 s)
+PASS ui3_test.py  (8 s)
+PASS ui4_test.py  (10 s)
+PASS ui5_test.py  (17 s)
+PASS ui_test.py  (24 s)
+PASS xp_feedback_test.py  (6 s)
+
+22/23 arquivos de UI passaram
+EXIT_UI=1
+FIM 2026-12-06T07:42:52-03:00

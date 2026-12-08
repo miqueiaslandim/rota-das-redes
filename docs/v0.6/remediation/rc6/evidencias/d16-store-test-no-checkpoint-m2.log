@@ -1,0 +1,7 @@
+# D-16 · tests/node/store.test.js (com a asserção nova de cota) sobre o código do checkpoint M2 (59a28f1)
+PASS cota: avisa, mantém o estado em memória
+PASS cota: o que já estava salvo não foi destruído
+PASS cota liberada: o próximo salvamento recupera
+FAIL cota: não apaga cópias para gravar; falha, mantém o envelope anterior e as 3 cópias intactas {"s":{"mode":"rw","persisted":true,"reason":null,"rev":2,"epoch":"genesis","mirrorFailed":false,"backupKey":null,"detail":null,"excedeLimite":false,"changedByOthers":false,"message":""},"b":1}
+FAIL cota liberada depois: grava o estado pendente e as cópias continuam {"s2":{"mode":"rw","persisted":true,"reason":null,"rev":3,"epoch":"genesis","mirrorFailed":false,"backupKey":null,"detail":null,"excedeLimite":false,"changedByOthers":false,"message":""},"b":1}
+79/81 verificações de armazenamento

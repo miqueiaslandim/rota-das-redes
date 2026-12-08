@@ -1,0 +1,86 @@
+# desafio_test.py direto · HEAD 4647eeb8d1307a2fb15f859a587e9d6f2f012f54 · 2026-12-06T16:54:38-03:00
+PASS sem pré-requisitos: em preparação, sem botão de início
+PASS pré-requisitos cumpridos: desafio disponível e explicado antes de começar
+PASS sem selo antes do desafio
+PASS prova aberta: questão 1 de 20
+PASS tentativa gravada aberta, 20 questões, sem respostas
+PASS sem correção, explicação ou XP durante a prova
+PASS a alternativa escolhida recebe o foco (teclado)
+PASS recarregar: tentativa em andamento com 3 respostas
+PASS retoma a mesma prova na próxima sem resposta
+PASS voltar mostra a resposta dada, sem revelar se está certa
+PASS axe sem violações: prova em andamento 1280
+PASS duplo clique: uma única entrega
+PASS aprovado: 19 de 20 (95%) e reconhecimento obtido
+PASS feedback por competência com o que revisar e link para a trilha
+PASS o resultado não mostra o gabarito das questões
+PASS selo liberado depois da aprovação
+PASS o desafio não deu XP
+PASS nenhuma requisição de rede durante o desafio
+PASS axe sem violações: resultado aprovado 1280
+PASS sem erros de página
+PASS claro 390: ao iniciar, o foco vai para o enunciado
+PASS claro 390: responder pelo teclado
+PASS claro 390: alternativa em foco não fica sob o topo fixo (WCAG 2.4.11)
+PASS claro 390: sem rolagem horizontal
+PASS axe sem violações: prova claro 390
+PASS claro: entrega incompleta reprova e explica
+PASS claro: pode tentar de novo
+PASS axe sem violações: resultado claro 390
+PASS escuro 390: ao iniciar, o foco vai para o enunciado
+PASS escuro 390: responder pelo teclado
+PASS escuro 390: alternativa em foco não fica sob o topo fixo (WCAG 2.4.11)
+PASS escuro 390: sem rolagem horizontal
+PASS axe sem violações: prova escuro 390
+PASS escuro: entrega incompleta reprova e explica
+PASS escuro: pode tentar de novo
+PASS axe sem violações: resultado escuro 390
+PASS contraste 390: ao iniciar, o foco vai para o enunciado
+PASS contraste 390: responder pelo teclado
+PASS contraste 390: alternativa em foco não fica sob o topo fixo (WCAG 2.4.11)
+PASS contraste 390: sem rolagem horizontal
+PASS axe sem violações: prova contraste 390
+PASS contraste: entrega incompleta reprova e explica
+PASS contraste: pode tentar de novo
+PASS axe sem violações: resultado contraste 390
+PASS rdr-nf: todas as questões cabem em 320 px
+PASS rdr-np: todas as questões cabem em 320 px
+PASS rdr-an: todas as questões cabem em 320 px
+Traceback (most recent call last):
+  File "/home/claude/miqueiaslandim/rota-das-redes/tests/ui/desafio_test.py", line 150, in <module>
+    a1.locator("#rdr-run .opt").first.click()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/site-packages/playwright/sync_api/_generated.py", line 18032, in click
+    self._sync(
+    ~~~~~~~~~~^
+        self._impl_obj.click(
+        ^^^^^^^^^^^^^^^^^^^^^
+    ...<11 lines>...
+        )
+        ^
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_sync_base.py", line 115, in _sync
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_locator.py", line 165, in click
+    return await self._frame._click(self._selector, strict=True, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_frame.py", line 594, in _click
+    await self._channel.send("click", self._timeout, locals_to_params(locals()))
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 76, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 632, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator("#rdr-run .opt").first
+    - locator resolved to <button id="dq-o0" class="opt" type="button" aria-pressed="false">…</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+

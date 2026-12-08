@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rota das Redes</title>
 <meta name="description" content="Trilha gratuita de estudos de redes em português: fundamentos, CCNA, ENCOR e especialista, com quiz, laboratórios com diagramas, cursos gratuitos e analisador de capturas PCAP. Uma iniciativa de Miqueias Landim.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Crect x='2' y='6' width='36' height='4' rx='2' fill='%230F1B2A'/%3E%3Ccircle cx='6' cy='8' r='5' fill='%2312875A'/%3E%3Ccircle cx='16' cy='8' r='5' fill='%231F63D6'/%3E%3Ccircle cx='26' cy='8' r='5' fill='%23D9610A'/%3E%3Ccircle cx='36' cy='8' r='5' fill='%23B5235F'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<script src="js/tema.js"></script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <a class="skip" href="#app">Ir para o conteúdo</a>
 <header class="topbar">
   <div class="topbar-in">
-    <a class="brand" href="#trilha" aria-label="Rota das Redes, início">
+    <a class="brand" href="#inicio" aria-label="Rota das Redes, início">
       <svg class="mark" viewBox="0 0 40 16" width="40" height="16" aria-hidden="true">
         <rect x="2" y="6" width="36" height="4" rx="2" fill="currentColor"/>
         <circle cx="6" cy="8" r="5" fill="var(--l1)" stroke="var(--bg)" stroke-width="2"/>
@@ -26,7 +27,7 @@
     </a>
     <nav class="tabs" id="tabs" aria-label="Seções"></nav>
   </div>
-  <div class="xpwrap"><div id="xp"></div></div>
+  <div class="xpwrap"><div id="xp"></div><div id="aparencia"></div></div>
 </header>
 <div id="toasts" class="toasts" role="status"></div>
 <main id="app" tabindex="-1"><p class="boot">Carregando a trilha…</p></main>
@@ -34,13 +35,24 @@
   <p>Uma iniciativa e ideia de <a href="https://www.linkedin.com/in/miqueias-landim-507817291" target="_blank" rel="noopener noreferrer">Miqueias Landim</a>, para a comunidade de redes do Brasil. Projeto aberto e gratuito, construído com a ajuda do Claude, da Anthropic.</p>
   <p class="fine">Cisco, CCNA, CCNP e CCIE são marcas da Cisco Systems, Inc. Este projeto não é afiliado nem endossado pela Cisco. O conteúdo é material de apoio: confirme sempre os blocos de exame na página oficial.</p>
 </footer>
-<noscript><p style="padding:24px">Esta página precisa de JavaScript para funcionar.</p></noscript>
+<noscript><p class="noscript">Esta página precisa de JavaScript para funcionar.</p></noscript>
+<script src="js/config.js"></script>
 <script src="js/net.js"></script>
 <script src="js/trainer.js"></script>
 <script src="js/gamify.js"></script>
+<script src="js/store.js"></script>
+<script src="js/icones.js"></script>
 <script src="js/topo.js"></script>
 <script src="js/pcap.js"></script>
+<script src="js/sim-core.js"></script>
+<script src="js/sim-show.js"></script>
+<script src="js/sim-cli.js"></script>
+<script src="js/sim-incidents.js"></script>
+<script src="js/sim-session.js"></script>
 <script src="js/progress.js"></script>
+<script src="js/rdr.js"></script>
+<script src="js/data-desafios.js"></script>
+<script src="js/data-desafios-r2.js"></script>
 <script src="js/data-trilha.js"></script>
 <script src="js/data-plano.js"></script>
 <script src="js/data-quiz.js"></script>
@@ -48,9 +60,12 @@
 <script src="js/data-commands.js"></script>
 <script src="js/data-topos.js"></script>
 <script src="js/data-recursos.js"></script>
+<script src="js/data-provas.js"></script>
 <script src="js/view-recursos.js"></script>
 <script src="js/view-pcap.js"></script>
+<script src="js/fixacao.js"></script>
 <script src="js/view-metodo.js"></script>
+<script src="js/view-noc.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

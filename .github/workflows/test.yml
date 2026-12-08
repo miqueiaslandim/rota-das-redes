@@ -1,0 +1,117 @@
+name: Testes
+
+on:
+  push:
+    branches: [main, "claude/**", codex/v0.6-remediation]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Node (dados, logica, PCAP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Instalar scapy (so para gerar a captura grande)
+        run: pip install scapy==2.6.1
+      - run: npm ci --ignore-scripts
+      - run: npm run test:node
+
+  tshark:
+    name: PCAP com TShark real e zsh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Instalar TShark e zsh (pacotes do Ubuntu)
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tshark zsh
+          tshark --version | head -1
+          zsh --version
+      - name: Linhas do tshark que o site exibe, executadas no TShark real em bash e zsh (26 casos obrigatórios)
+        run: RR_EXIGIR_ZSH=1 bash tests/integracao/validar-pcap-local.sh
+      - name: Contrato da linha do tshark, agora também com zsh (D-06)
+        run: node tests/node/pcap-cql01.test.js
+
+  ui:
+    name: Interface (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      RR_BROWSER: ${{ matrix.browser }}
+      RR_URL: http://127.0.0.1:8000/index.html
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: npm ci --ignore-scripts
+      # Playwright 1.65.3 (WebKit 27.2, revisão 2388): versão das últimas rodadas verdes nos três motores.
+      # Com 1.62.0 (WebKit 26.5, revisão 2336), a emulação offline do WebKit faz toda leitura de Blob/File
+      # falhar com NotReadableError, inclusive de um Blob sintético; o mesmo ocorre no código anterior à
+      # remediação. Diagnóstico: docs/v0.6/remediation/rc3/DIAGNOSTICO-WEBKIT.md
+      - run: pip install playwright==1.65.3 scapy==2.6.1
+      - run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/ensure-fixtures.js
+      - name: Servir o site
+        run: nohup python -m http.server 8000 >/dev/null 2>&1 &
+      - name: Testes de interface
+        run: python tests/run-ui.py
+      # 0.6.0-rc.5: integridade das avaliações com as versões publicadas anteriores na MESMA origem
+      # (cada uma num caminho do mesmo servidor). Busca só os quatro commits, sem credenciais.
+      - name: Integridade entre versões na mesma origem
+        run: |
+          git fetch --no-tags --depth=1 origin aaac2e036cdc4aebbf05e6d050c9b4adacfa294a ae05359130467302d2ec1a4a29a35713f23a6936 62595e34919de7279ed715f7f768916b4b834b57 700dd2053f93146e7c72780ba83dda01bc284c8e
+          raiz="$(mktemp -d)"
+          for p in b05:aaac2e036cdc4aebbf05e6d050c9b4adacfa294a rc2:ae05359130467302d2ec1a4a29a35713f23a6936 rc3:62595e34919de7279ed715f7f768916b4b834b57 rc4:700dd2053f93146e7c72780ba83dda01bc284c8e; do
+            mkdir -p "$raiz/${p%%:*}" && git archive "${p#*:}" | tar -x -C "$raiz/${p%%:*}"
+          done
+          ln -s "$GITHUB_WORKSPACE" "$raiz/atual"
+          nohup python -m http.server 8950 --directory "$raiz" >/dev/null 2>&1 &
+          sleep 1
+          python tests/integracao/versoes_reais.py http://127.0.0.1:8950 atual rc4 rc3 rc2 b05
+      - name: Pacote beta servido com os cabeçalhos (CSP, noindex) e testes sobre ele
+        run: |
+          node tools/empacotar.js beta --url https://rota-das-redes-beta.pages.dev
+          pacote="dist/rota-das-redes-beta-$(node -p "require('./package.json').version")"
+          extraido="$(mktemp -d)"
+          unzip -q "$pacote.zip" -d "$extraido"
+          manifesto="$(realpath "$pacote.sha256")"
+          (cd "$extraido" && sha256sum -c "$manifesto")
+          nohup python tools/servir-pacote.py "$extraido" 8790 >/dev/null 2>&1 &
+          sleep 1
+          for f in csp_ ui_test noc_test conquistas pcap_merito privacy beta_test desafio_test; do RR_URL=http://127.0.0.1:8790/ RR_REQUIRE_HEADERS=1 python tests/run-ui.py "$f" || exit 1; done
+      - name: Capturas de tela (se falhar)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screenshots-${{ matrix.browser }}
+          path: tests/.out
+          if-no-files-found: ignore

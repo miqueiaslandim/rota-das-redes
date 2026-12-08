@@ -1,0 +1,31 @@
+PASS R1 aprovação registrada pelo fluxo real
+PASS R1 com 50 tentativas (1 aprovada + 49) a aprovação continua
+FAIL R1 após a 51ª tentativa e recarga a aprovação continua :: ('nao-aprovado', 51)
+PASS R1 histórico continua limitado
+FAIL R2 a troca de resposta da aba A não é desfeita pela aba B :: [0, 0, 0]
+PASS R3 rc3 (aba antiga aberta depois da aprovação): desafios preservados
+FAIL R4 rc3 (depois): marca final do RDR-NT preservada
+PASS R3 rc3 (depois): aprovação RDR-NF continua na versão nova
+PASS R3 rc3 (depois): a versão antiga não gravou por cima (rev/esquema)
+FAIL R3 rc3 (aba antiga aberta antes da aprovação): desafios preservados
+FAIL R4 rc3 (antes): marca final do RDR-NT preservada
+FAIL R3 rc3 (antes): aprovação RDR-NF continua na versão nova :: disponivel
+FAIL R3 rc3 (antes): a versão antiga não gravou por cima (rev/esquema) :: (23, 31, 2)
+PASS R3 rc2 (aba antiga aberta depois da aprovação): desafios preservados
+FAIL R4 rc2 (depois): marca final do RDR-NT preservada
+PASS R3 rc2 (depois): aprovação RDR-NF continua na versão nova
+PASS R3 rc2 (depois): a versão antiga não gravou por cima (rev/esquema)
+FAIL R3 rc2 (aba antiga aberta antes da aprovação): desafios preservados
+FAIL R4 rc2 (antes): marca final do RDR-NT preservada
+FAIL R3 rc2 (antes): aprovação RDR-NF continua na versão nova :: disponivel
+FAIL R3 rc2 (antes): a versão antiga não gravou por cima (rev/esquema) :: (23, 31, 2)
+PASS R3 b05 (aba antiga aberta depois da aprovação): desafios preservados
+FAIL R4 b05 (depois): marca final do RDR-NT preservada
+PASS R3 b05 (depois): aprovação RDR-NF continua na versão nova
+PASS R3 b05 (depois): a versão antiga não gravou por cima (rev/esquema)
+FAIL R3 b05 (aba antiga aberta antes da aprovação): desafios preservados
+FAIL R4 b05 (antes): marca final do RDR-NT preservada
+FAIL R3 b05 (antes): aprovação RDR-NF continua na versão nova :: disponivel
+FAIL R3 b05 (antes): a versão antiga não gravou por cima (rev/esquema) :: (23, 30, 2)
+
+29 verificacoes, 17 falhas

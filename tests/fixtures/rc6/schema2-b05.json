@@ -1,0 +1,35 @@
+{
+ "nome": "schema2-b05",
+ "gravadoPor": "b05",
+ "schema": 2,
+ "descricao": "Estado sintético gravado pelo código literal da versão b05 (tests/fixtures/stores-antigas/b05).",
+ "chaves": {
+  "rota-das-redes:v2": "{\"app\":\"rota-das-redes\",\"schema\":2,\"rev\":1,\"epoch\":\"genesis\",\"savedAt\":\"2026-12-05T15:00:00.000Z\",\"v1sig\":\"160cf949\",\"data\":{\"labs\":{\"lab1\":true,\"lab2\":true,\"lab3\":true},\"tickets\":{\"t-f1-01\":true},\"qh\":{\"q101\":1,\"q102\":0,\"q103\":1},\"trlv\":{\"1\":30},\"pcapN\":2,\"noc\":{\"inc-ospf-filial\":{\"attempts\":{\"nt-ospf-aval-0001\":{\"score\":78,\"rubric\":3,\"mode\":\"avaliacao\",\"blind\":true,\"restored\":true,\"rootCorrected\":true,\"understood\":true,\"validated\":true,\"closedAt\":1796378400000,\"outcome\":\"resolvido\"}}},\"inc-bgp-parceiro\":{\"attempts\":{\"nt-bgp-aval-0001\":{\"score\":82,\"rubric\":3,\"mode\":\"avaliacao\",\"blind\":false,\"restored\":true,\"rootCorrected\":true,\"understood\":true,\"validated\":true,\"closedAt\":1796382000000,\"outcome\":\"resolvido\"}}}},\"trainer\":{\"answered\":40,\"correct\":35,\"streak\":2,\"best\":9},\"quiz\":{\"best\":{\"quiz-1\":8}},\"placement\":null,\"gm\":{\"xp\":500,\"badges\":{},\"once\":{},\"bestQuizStreak\":0,\"redeemed\":0,\"perfect\":0,\"pcaps\":0,\"days\":0,\"lastDay\":\"\",\"dayStreak\":0,\"bestDayStreak\":0,\"sound\":false}}}",
+  "rota-das-redes:v1": "{\"labs\":{\"lab1\":true,\"lab2\":true,\"lab3\":true},\"tickets\":{\"t-f1-01\":true},\"qh\":{\"q101\":1,\"q102\":0,\"q103\":1},\"trlv\":{\"1\":30},\"pcapN\":2,\"noc\":{\"inc-ospf-filial\":{\"attempts\":{\"nt-ospf-aval-0001\":{\"score\":78,\"rubric\":3,\"mode\":\"avaliacao\",\"blind\":true,\"restored\":true,\"rootCorrected\":true,\"understood\":true,\"validated\":true,\"closedAt\":1796378400000,\"outcome\":\"resolvido\"}}},\"inc-bgp-parceiro\":{\"attempts\":{\"nt-bgp-aval-0001\":{\"score\":82,\"rubric\":3,\"mode\":\"avaliacao\",\"blind\":false,\"restored\":true,\"rootCorrected\":true,\"understood\":true,\"validated\":true,\"closedAt\":1796382000000,\"outcome\":\"resolvido\"}}}},\"trainer\":{\"answered\":40,\"correct\":35,\"streak\":2,\"best\":9},\"quiz\":{\"best\":{\"quiz-1\":8}},\"placement\":null,\"gm\":{\"xp\":500,\"badges\":{},\"once\":{},\"bestQuizStreak\":0,\"redeemed\":0,\"perfect\":0,\"pcaps\":0,\"days\":0,\"lastDay\":\"\",\"dayStreak\":0,\"bestDayStreak\":0,\"sound\":false}}"
+ },
+ "esperadoBaseline": {
+  "xp": 500,
+  "desafios": {
+   "rdr-nf": {
+    "encerradas": [],
+    "aberta": null,
+    "aprovada": null
+   },
+   "rdr-np": {
+    "encerradas": [],
+    "aberta": null,
+    "aprovada": null
+   },
+   "rdr-an": {
+    "encerradas": [],
+    "aberta": null,
+    "aprovada": null
+   },
+   "rdr-nt": {
+    "encerradas": [],
+    "aberta": null,
+    "aprovada": null
+   }
+  }
+ }
+}

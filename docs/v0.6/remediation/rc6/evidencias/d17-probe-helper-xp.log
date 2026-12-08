@@ -1,0 +1,13 @@
+# D-17 · helper xp() de tests/ui/ui2_test.py sob quota (gravação impedida) · probe: rc6-scripts/probe_xp_helper.py · 2026-12-06T12:59:04-03:00
+== código candidata · helper novo
+controle (gravação ok): xp() = 0
+RESULTADO: xp() falhou sem a gravação, como exigido: TimeoutError
+== código candidata · helper anterior
+controle (gravação ok): xp() = 0
+RESULTADO: xp() falhou sem a gravação, como exigido: TimeoutError
+== código bce82ba(pre-TEC-01) · helper novo
+controle (gravação ok): xp() = 0
+RESULTADO: xp() falhou sem a gravação, como exigido: TimeoutError
+== código bce82ba(pre-TEC-01) · helper anterior
+controle (gravação ok): xp() = 0
+RESULTADO: xp() devolveu 10 sem a gravação (helper fraco)

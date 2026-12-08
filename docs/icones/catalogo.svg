@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 260" font-family="system-ui, sans-serif">
+<style>.ic-b{fill:#fff;stroke:#0F1B2A;stroke-width:2.2;stroke-linejoin:round}.ic-d{fill:none;stroke:#0F1B2A;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ic-p{fill:#0F1B2A}text{font-size:13px;fill:#0F1B2A}.k{font-size:11px;fill:#536173;font-family:ui-monospace,monospace}</style>
+<rect width="100%" height="100%" fill="#F4F6F9"/>
+<g transform="translate(85,50)">
+<circle r="20" class="ic-b"/>
+<path d="M-4 -4L-13 -13M-7.7 -12.4L-13 -13L-12.4 -7.7M4 4L13 13M7.7 12.4L13 13L12.4 7.7M13 -13L4 -4M4.6 -9.3L4 -4L9.3 -4.6M-13 13L-4 4M-4.6 9.3L-4 4L-9.3 4.6" class="ic-d"/>
+</g><text x="85" y="94" text-anchor="middle">Roteador</text><text class="k" x="85" y="110" text-anchor="middle">router</text>
+<g transform="translate(255,50)">
+<rect x="-23" y="-14" width="46" height="28" rx="5" class="ic-b"/>
+<path d="M-14 -5L14 -5M9.8 -1.6L14 -5L9.8 -8.4M14 5L-14 5M-9.8 1.6L-14 5L-9.8 8.4" class="ic-d"/>
+</g><text x="255" y="94" text-anchor="middle">Switch</text><text class="k" x="255" y="110" text-anchor="middle">switch</text>
+<g transform="translate(425,50)">
+<rect x="-23" y="-14" width="46" height="28" rx="5" class="ic-b"/>
+<path d="M-17 -5L-3 -5M-7.2 -1.6L-3 -5L-7.2 -8.4M-3 5L-17 5M-12.8 1.6L-17 5L-12.8 8.4M9 8L9 -8M11.9 -4.4L9 -8L6.1 -4.4M17 -8V8" class="ic-d"/>
+</g><text x="425" y="94" text-anchor="middle">Switch multicamada</text><text class="k" x="425" y="110" text-anchor="middle">l3switch</text>
+<g transform="translate(595,50)">
+<rect x="-21" y="-16" width="42" height="32" rx="3" class="ic-b"/>
+<path d="M-21 -5.5H21M-21 5.5H21M-7 -16V-5.5M7 -16V-5.5M0 -5.5V5.5M-14 -5.5V5.5M14 -5.5V5.5M-7 5.5V16M7 5.5V16" class="ic-d"/>
+</g><text x="595" y="94" text-anchor="middle">Firewall</text><text class="k" x="595" y="110" text-anchor="middle">firewall</text>
+<g transform="translate(85,170)">
+<rect x="-14" y="-21" width="28" height="42" rx="3" class="ic-b"/>
+<path d="M-14 -7H14M-14 7H14M-8 -14H2M-8 0H2M-8 14H2" class="ic-d"/>
+<circle cx="8" cy="-14" r="1.6" class="ic-p"/>
+<circle cx="8" cy="0" r="1.6" class="ic-p"/>
+<circle cx="8" cy="14" r="1.6" class="ic-p"/>
+</g><text x="85" y="214" text-anchor="middle">Servidor</text><text class="k" x="85" y="230" text-anchor="middle">server</text>
+<g transform="translate(255,170)">
+<rect x="-19" y="-17" width="38" height="26" rx="3" class="ic-b"/>
+<path d="M-13 -11H13V3H-13Z" class="ic-d"/>
+<path d="M-4 9L-6 16H6L4 9M-10 16H10" class="ic-d"/>
+</g><text x="255" y="214" text-anchor="middle">Estação de trabalho</text><text class="k" x="255" y="230" text-anchor="middle">pc</text>
+<g transform="translate(425,170)">
+<rect x="-16" y="4" width="32" height="12" rx="4" class="ic-b"/>
+<path d="M-6 -4A9 9 0 0 1 6 -4M-11 -9A16 16 0 0 1 11 -9M-16 -14A23 23 0 0 1 16 -14" class="ic-d"/>
+<circle cx="0" cy="10" r="1.8" class="ic-p"/>
+</g><text x="425" y="214" text-anchor="middle">Ponto de acesso sem fio</text><text class="k" x="425" y="230" text-anchor="middle">ap</text>
+<g transform="translate(595,170)">
+<path d="M-20 12C-29 12 -29 -1 -19 -2C-19 -15 -1 -19 6 -8C18 -12 28 -1 20 12Z" class="ic-b ic-nuvem"/>
+</g><text x="595" y="214" text-anchor="middle">Rede externa</text><text class="k" x="595" y="230" text-anchor="middle">cloud</text>
+</svg>

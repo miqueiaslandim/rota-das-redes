@@ -1,0 +1,12 @@
+PASS [K] pré-condição: a intercalação reproduz a leitura desatualizada (B cria a sua tentativa sem ver a de A)
+FAIL [R] CON-02 (A iniciou antes): depois da propagação, uma única tentativa aberta gravada e a mesma nas duas abas :: gravadas: dsf-aba-a-0001,dsf
+FAIL [R] CON-02 (B iniciou antes): depois da propagação, uma única tentativa aberta gravada e a mesma nas duas abas :: gravadas: dsf-aba-a-0001,dsf
+FAIL [R] CON-02 (mesmo instante (desempate pelo id)): depois da propagação, uma única tentativa aberta gravada e a mesma nas duas abas :: gravadas:
+FAIL [R] CON-02: a ordem de chegada dos eventos não muda o resultado (B recebe antes de A) :: Expected values to be strictly deep-equal:
+FAIL [R] CON-02: recarregar as duas abas mantém uma única tentativa aberta (estado gravado) :: Expected values to be strictly deep-equal:
+FAIL [N] aberta COM resposta nunca é descartada; só a aberta vazia concorrente sai :: Expected values to be strictly deep-equal:
+PASS [K] duas abertas com respostas (sem Web Locks, por exemplo) são mantidas: nenhuma resposta é descartada
+PASS [K] tentativas encerradas e tentativas em conflito (cf) não são afetadas
+PASS [K] abertas não retomáveis (revisão indeterminada ou outra versão de critérios) não competem: a nova tentativa vazia fica
+PASS [K] a combinação continua comutativa, associativa e idempotente com abertas vazias concorrentes
+5 passaram, 6 falharam

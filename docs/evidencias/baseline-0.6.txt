@@ -1,0 +1,19 @@
+Baseline 0.6 — suíte executada sobre aaac2e0 (branch claude/beta-evolution recém-criada), Chromium local, 02/12/2026
+
+== Node
+16/16 arquivos de teste passaram
+
+== Interface
+PASS axe3_test.py  (53 s)
+PASS beta_test.py  (9 s)
+PASS metodo_test.py  (22 s)
+PASS noc2_test.py  (18 s)
+PASS noc_test.py  (11 s)
+PASS persist_test.py  (50 s)
+PASS privacy_test.py  (3 s)
+PASS ui2_test.py  (20 s)
+PASS ui3_test.py  (8 s)
+PASS ui4_test.py  (10 s)
+PASS ui5_test.py  (17 s)
+PASS ui_test.py  (22 s)
+12/12 arquivos de UI passaram

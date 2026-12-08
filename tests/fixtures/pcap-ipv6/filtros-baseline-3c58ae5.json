@@ -1,0 +1,3614 @@
+{
+ "pcap-basic/arp.pcap": {
+  "achados": [
+   [
+    "ipconflict",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "dad",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "arpnoreply",
+    "arp.isgratuitous == 0 && arp.opcode == 1"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "ip-dup",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "",
+    "alcance-arp",
+    "arp.isgratuitous == 0 && arp.opcode == 1"
+   ],
+   [
+    "",
+    "ip-dup",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "",
+    "alcance-arp",
+    "arp.isgratuitous == 0 && arp.opcode == 1"
+   ],
+   [
+    "lento",
+    "ip-dup",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "lento",
+    "alcance-arp",
+    "arp.isgratuitous == 0 && arp.opcode == 1"
+   ],
+   [
+    "cai",
+    "ip-dup",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "cai",
+    "alcance-arp",
+    "arp.isgratuitous == 0 && arp.opcode == 1"
+   ],
+   [
+    "servico",
+    "ip-dup",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "servico",
+    "alcance-arp",
+    "arp.isgratuitous == 0 && arp.opcode == 1"
+   ],
+   [
+    "nome",
+    "ip-dup",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "nome",
+    "alcance-arp",
+    "arp.isgratuitous == 0 && arp.opcode == 1"
+   ],
+   [
+    "semip",
+    "ip-dup",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "semip",
+    "alcance-arp",
+    "arp.isgratuitous == 0 && arp.opcode == 1"
+   ],
+   [
+    "seg",
+    "ip-dup",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "seg",
+    "alcance-arp",
+    "arp.isgratuitous == 0 && arp.opcode == 1"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: arp.duplicate-address-detected",
+   "   Filtro no Wireshark: arp.duplicate-address-detected",
+   "   Filtro no Wireshark: arp.isgratuitous == 0 && arp.opcode == 1"
+  ]
+ },
+ "pcap-basic/clean-be.pcap": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/clean-be.pcapng": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/clean-nano.pcap": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/clean-nano.pcapng": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/clean-spb.pcapng": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/clean.pcap": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/clean.pcapng": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/dhcp.pcap": {
+  "achados": [
+   [
+    "rogue-dhcp",
+    "dhcp.option.dhcp == 2"
+   ],
+   [
+    "dhcp-noreply",
+    "dhcp.option.dhcp == 1"
+   ],
+   [
+    "dhcp-nak",
+    "dhcp.option.dhcp == 6"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "dhcp-rogue",
+    "dhcp.option.dhcp == 2"
+   ],
+   [
+    "",
+    "dhcp-sem-oferta",
+    "dhcp.option.dhcp == 1"
+   ],
+   [
+    "",
+    "dhcp-rogue",
+    "dhcp.option.dhcp == 2"
+   ],
+   [
+    "",
+    "dhcp-sem-oferta",
+    "dhcp.option.dhcp == 1"
+   ],
+   [
+    "lento",
+    "dhcp-rogue",
+    "dhcp.option.dhcp == 2"
+   ],
+   [
+    "lento",
+    "dhcp-sem-oferta",
+    "dhcp.option.dhcp == 1"
+   ],
+   [
+    "cai",
+    "dhcp-rogue",
+    "dhcp.option.dhcp == 2"
+   ],
+   [
+    "cai",
+    "dhcp-sem-oferta",
+    "dhcp.option.dhcp == 1"
+   ],
+   [
+    "servico",
+    "dhcp-rogue",
+    "dhcp.option.dhcp == 2"
+   ],
+   [
+    "servico",
+    "dhcp-sem-oferta",
+    "dhcp.option.dhcp == 1"
+   ],
+   [
+    "nome",
+    "dhcp-rogue",
+    "dhcp.option.dhcp == 2"
+   ],
+   [
+    "nome",
+    "dhcp-sem-oferta",
+    "dhcp.option.dhcp == 1"
+   ],
+   [
+    "semip",
+    "dhcp-rogue",
+    "dhcp.option.dhcp == 2"
+   ],
+   [
+    "semip",
+    "dhcp-sem-oferta",
+    "dhcp.option.dhcp == 1"
+   ],
+   [
+    "seg",
+    "dhcp-rogue",
+    "dhcp.option.dhcp == 2"
+   ],
+   [
+    "seg",
+    "dhcp-sem-oferta",
+    "dhcp.option.dhcp == 1"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: dhcp.option.dhcp == 2",
+   "   Filtro no Wireshark: dhcp.option.dhcp == 1",
+   "   Filtro no Wireshark: dhcp.option.dhcp == 6"
+  ]
+ },
+ "pcap-basic/dns.pcap": {
+  "achados": [
+   [
+    "dnstunnel",
+    "dns.qry.name.len > 60"
+   ],
+   [
+    "nxdomain",
+    "dns.flags.rcode == 3"
+   ],
+   [
+    "dnsnoreply",
+    "dns"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "",
+    "dns-tunel",
+    "dns.qry.name.len > 60"
+   ],
+   [
+    "",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "",
+    "dns-tunel",
+    "dns.qry.name.len > 60"
+   ],
+   [
+    "lento",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "lento",
+    "dns-tunel",
+    "dns.qry.name.len > 60"
+   ],
+   [
+    "cai",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "cai",
+    "dns-tunel",
+    "dns.qry.name.len > 60"
+   ],
+   [
+    "servico",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "servico",
+    "dns-tunel",
+    "dns.qry.name.len > 60"
+   ],
+   [
+    "nome",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "nome",
+    "dns-tunel",
+    "dns.qry.name.len > 60"
+   ],
+   [
+    "semip",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "semip",
+    "dns-tunel",
+    "dns.qry.name.len > 60"
+   ],
+   [
+    "seg",
+    "dns-tunel",
+    "dns.qry.name.len > 60"
+   ],
+   [
+    "seg",
+    "dns",
+    "dns.flags.rcode != 0"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: dns.qry.name.len > 60",
+   "   Filtro no Wireshark: dns.flags.rcode == 3",
+   "   Filtro no Wireshark: dns"
+  ]
+ },
+ "pcap-basic/dupack.pcap": {
+  "achados": [
+   [
+    "retrans",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "dupack",
+    "tcp.analysis.duplicate_ack"
+   ],
+   [
+    "fastretr",
+    "tcp.analysis.fast_retransmission || tcp.analysis.duplicate_ack"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.retransmission",
+   "   Filtro no Wireshark: tcp.analysis.duplicate_ack",
+   "   Filtro no Wireshark: tcp.analysis.fast_retransmission || tcp.analysis.duplicate_ack"
+  ]
+ },
+ "pcap-basic/empty-valid.pcap": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/fhrp.pcap": {
+  "achados": [
+   [
+    "ipconflict",
+    "arp.duplicate-address-detected"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "arp-fhrp",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "",
+    "arp-fhrp",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "lento",
+    "arp-fhrp",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "cai",
+    "arp-fhrp",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "servico",
+    "arp-fhrp",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "nome",
+    "arp-fhrp",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "semip",
+    "arp-fhrp",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "seg",
+    "arp-fhrp",
+    "arp.duplicate-address-detected"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: arp.duplicate-address-detected"
+  ]
+ },
+ "pcap-basic/garbage.pcap": {
+  "erro": "Formato não reconhecido. Envie um arquivo .pcap ou .pcapng (o mais comum no Wireshark e no tcpdump)."
+ },
+ "pcap-basic/icmp.pcap": {
+  "achados": [
+   [
+    "pmtud",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "unreach",
+    "icmp.type == 3"
+   ],
+   [
+    "ttlex",
+    "icmp.type == 11"
+   ],
+   [
+    "redirect",
+    "icmp.type == 5"
+   ],
+   [
+    "pingsweep-10.0.0.88",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "",
+    "alcance-icmp",
+    "icmp.type == 3"
+   ],
+   [
+    "",
+    "rota-loop",
+    "icmp.type == 11"
+   ],
+   [
+    "",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "",
+    "alcance-icmp",
+    "icmp.type == 3"
+   ],
+   [
+    "",
+    "rota-loop",
+    "icmp.type == 11"
+   ],
+   [
+    "",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "lento",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "lento",
+    "rota-loop",
+    "icmp.type == 11"
+   ],
+   [
+    "lento",
+    "alcance-icmp",
+    "icmp.type == 3"
+   ],
+   [
+    "lento",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "cai",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "cai",
+    "alcance-icmp",
+    "icmp.type == 3"
+   ],
+   [
+    "cai",
+    "rota-loop",
+    "icmp.type == 11"
+   ],
+   [
+    "cai",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "servico",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "servico",
+    "alcance-icmp",
+    "icmp.type == 3"
+   ],
+   [
+    "servico",
+    "rota-loop",
+    "icmp.type == 11"
+   ],
+   [
+    "servico",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "nome",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "nome",
+    "alcance-icmp",
+    "icmp.type == 3"
+   ],
+   [
+    "nome",
+    "rota-loop",
+    "icmp.type == 11"
+   ],
+   [
+    "nome",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "semip",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "semip",
+    "alcance-icmp",
+    "icmp.type == 3"
+   ],
+   [
+    "semip",
+    "rota-loop",
+    "icmp.type == 11"
+   ],
+   [
+    "semip",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "seg",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "seg",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "seg",
+    "alcance-icmp",
+    "icmp.type == 3"
+   ],
+   [
+    "seg",
+    "rota-loop",
+    "icmp.type == 11"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: icmp.type == 3 && icmp.code == 4",
+   "   Filtro no Wireshark: icmp.type == 3",
+   "   Filtro no Wireshark: icmp.type == 11",
+   "   Filtro no Wireshark: icmp.type == 5",
+   "   Filtro no Wireshark: icmp.type == 8 && ip.src == 10.0.0.88"
+  ]
+ },
+ "pcap-basic/loop.pcap": {
+  "achados": [
+   [
+    "loop",
+    "eth.dst == ff:ff:ff:ff:ff:ff"
+   ],
+   [
+    "bstorm",
+    "eth.dst == ff:ff:ff:ff:ff:ff"
+   ],
+   [
+    "arpnoreply",
+    "arp.isgratuitous == 0 && arp.opcode == 1"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "loop2",
+    "eth.dst == ff:ff:ff:ff:ff:ff"
+   ],
+   [
+    "",
+    "loop2",
+    "eth.dst == ff:ff:ff:ff:ff:ff"
+   ],
+   [
+    "lento",
+    "loop2",
+    "eth.dst == ff:ff:ff:ff:ff:ff"
+   ],
+   [
+    "cai",
+    "loop2",
+    "eth.dst == ff:ff:ff:ff:ff:ff"
+   ],
+   [
+    "servico",
+    "loop2",
+    "eth.dst == ff:ff:ff:ff:ff:ff"
+   ],
+   [
+    "nome",
+    "loop2",
+    "eth.dst == ff:ff:ff:ff:ff:ff"
+   ],
+   [
+    "semip",
+    "loop2",
+    "eth.dst == ff:ff:ff:ff:ff:ff"
+   ],
+   [
+    "seg",
+    "loop2",
+    "eth.dst == ff:ff:ff:ff:ff:ff"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: eth.dst == ff:ff:ff:ff:ff:ff",
+   "   Filtro no Wireshark: eth.dst == ff:ff:ff:ff:ff:ff",
+   "   Filtro no Wireshark: arp.isgratuitous == 0 && arp.opcode == 1"
+  ]
+ },
+ "pcap-basic/mtu.pcap": {
+  "achados": [
+   [
+    "retrans",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "rto",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "pmtud",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "mss",
+    "tcp.options.mss_val < 1380"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "servico",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "mtu",
+    "icmp.type == 3 && icmp.code == 4"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.retransmission",
+   "   Filtro no Wireshark: tcp.analysis.retransmission",
+   "   Filtro no Wireshark: icmp.type == 3 && icmp.code == 4",
+   "   Filtro no Wireshark: tcp.options.mss_val < 1380"
+  ]
+ },
+ "pcap-basic/poison.pcap": {
+  "achados": [
+   [
+    "ipconflict",
+    "arp.duplicate-address-detected"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "arp-spoof",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "",
+    "arp-spoof",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "lento",
+    "arp-spoof",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "cai",
+    "arp-spoof",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "servico",
+    "arp-spoof",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "nome",
+    "arp-spoof",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "semip",
+    "arp-spoof",
+    "arp.duplicate-address-detected"
+   ],
+   [
+    "seg",
+    "arp-spoof",
+    "arp.duplicate-address-detected"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: arp.duplicate-address-detected"
+  ]
+ },
+ "pcap-basic/ra.pcap": {
+  "achados": [
+   [
+    "rogue-ra",
+    "icmpv6.type == 134"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "ra",
+    "icmpv6.type == 134"
+   ],
+   [
+    "",
+    "ra",
+    "icmpv6.type == 134"
+   ],
+   [
+    "lento",
+    "ra",
+    "icmpv6.type == 134"
+   ],
+   [
+    "cai",
+    "ra",
+    "icmpv6.type == 134"
+   ],
+   [
+    "servico",
+    "ra",
+    "icmpv6.type == 134"
+   ],
+   [
+    "nome",
+    "ra",
+    "icmpv6.type == 134"
+   ],
+   [
+    "semip",
+    "ra",
+    "icmpv6.type == 134"
+   ],
+   [
+    "seg",
+    "ra",
+    "icmpv6.type == 134"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: icmpv6.type == 134"
+  ]
+ },
+ "pcap-basic/rawip.pcap": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/retrans.pcap": {
+  "achados": [
+   [
+    "retrans",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.retransmission"
+  ]
+ },
+ "pcap-basic/rst.pcap": {
+  "achados": [
+   [
+    "rst",
+    "tcp.flags.reset == 1"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "rst",
+    "tcp.flags.reset == 1"
+   ],
+   [
+    "",
+    "rst",
+    "tcp.flags.reset == 1"
+   ],
+   [
+    "lento",
+    "rst",
+    "tcp.flags.reset == 1"
+   ],
+   [
+    "cai",
+    "rst",
+    "tcp.flags.reset == 1"
+   ],
+   [
+    "servico",
+    "rst",
+    "tcp.flags.reset == 1"
+   ],
+   [
+    "nome",
+    "rst",
+    "tcp.flags.reset == 1"
+   ],
+   [
+    "semip",
+    "rst",
+    "tcp.flags.reset == 1"
+   ],
+   [
+    "seg",
+    "rst",
+    "tcp.flags.reset == 1"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.flags.reset == 1"
+  ]
+ },
+ "pcap-basic/scan.pcap": {
+  "achados": [
+   [
+    "refused",
+    "tcp.flags.reset == 1 && tcp.flags.ack == 1"
+   ],
+   [
+    "portscan-10.0.0.66",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "sweep-10.0.0.77",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "lento",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "cai",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "servico",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "nome",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "semip",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "seg",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.flags.reset == 1 && tcp.flags.ack == 1",
+   "   Filtro no Wireshark: tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66",
+   "   Filtro no Wireshark: tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+  ]
+ },
+ "pcap-basic/sll.pcap": {
+  "achados": [
+   [
+    "asym",
+    "tcp"
+   ]
+  ],
+  "diagnosticos": [],
+  "texto": [
+   "   Filtro no Wireshark: tcp"
+  ]
+ },
+ "pcap-basic/spread.pcap": {
+  "achados": [
+   [
+    "retrans",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.retransmission"
+  ]
+ },
+ "pcap-basic/stp.pcap": {
+  "achados": [
+   [
+    "stproots-VLAN nativa",
+    "stp"
+   ],
+   [
+    "stptc",
+    "stp.flags.tc == 1"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "stp",
+    "stp.flags.tc == 1"
+   ],
+   [
+    "",
+    "stp",
+    "stp.flags.tc == 1"
+   ],
+   [
+    "lento",
+    "stp",
+    "stp.flags.tc == 1"
+   ],
+   [
+    "cai",
+    "stp",
+    "stp.flags.tc == 1"
+   ],
+   [
+    "servico",
+    "stp",
+    "stp.flags.tc == 1"
+   ],
+   [
+    "nome",
+    "stp",
+    "stp.flags.tc == 1"
+   ],
+   [
+    "semip",
+    "stp",
+    "stp.flags.tc == 1"
+   ],
+   [
+    "seg",
+    "stp",
+    "stp.flags.tc == 1"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: stp",
+   "   Filtro no Wireshark: stp.flags.tc == 1"
+  ]
+ },
+ "pcap-basic/synflood.pcap": {
+  "achados": [
+   [
+    "synflood-10.0.0.100:80",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 80"
+   ],
+   [
+    "asym",
+    "tcp"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 80"
+   ],
+   [
+    "",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 80"
+   ],
+   [
+    "lento",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 80"
+   ],
+   [
+    "cai",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 80"
+   ],
+   [
+    "servico",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 80"
+   ],
+   [
+    "nome",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 80"
+   ],
+   [
+    "semip",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 80"
+   ],
+   [
+    "seg",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 80"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 80",
+   "   Filtro no Wireshark: tcp"
+  ]
+ },
+ "pcap-basic/synretr.pcap": {
+  "achados": [
+   [
+    "synretr",
+    "tcp.analysis.retransmission && tcp.flags.syn == 1"
+   ],
+   [
+    "asym",
+    "tcp"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "alcance-syn",
+    "tcp.analysis.retransmission && tcp.flags.syn == 1"
+   ],
+   [
+    "",
+    "alcance-syn",
+    "tcp.analysis.retransmission && tcp.flags.syn == 1"
+   ],
+   [
+    "lento",
+    "alcance-syn",
+    "tcp.analysis.retransmission && tcp.flags.syn == 1"
+   ],
+   [
+    "cai",
+    "alcance-syn",
+    "tcp.analysis.retransmission && tcp.flags.syn == 1"
+   ],
+   [
+    "servico",
+    "alcance-syn",
+    "tcp.analysis.retransmission && tcp.flags.syn == 1"
+   ],
+   [
+    "nome",
+    "alcance-syn",
+    "tcp.analysis.retransmission && tcp.flags.syn == 1"
+   ],
+   [
+    "semip",
+    "alcance-syn",
+    "tcp.analysis.retransmission && tcp.flags.syn == 1"
+   ],
+   [
+    "seg",
+    "alcance-syn",
+    "tcp.analysis.retransmission && tcp.flags.syn == 1"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.retransmission && tcp.flags.syn == 1",
+   "   Filtro no Wireshark: tcp"
+  ]
+ },
+ "pcap-basic/tiny.pcap": {
+  "erro": "O arquivo é pequeno demais para ser uma captura."
+ },
+ "pcap-basic/truncated.pcap": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/truncated.pcapng": {
+  "achados": [],
+  "diagnosticos": [],
+  "texto": []
+ },
+ "pcap-basic/vlan.pcap": {
+  "achados": [
+   [
+    "plain",
+    "telnet || ftp || tftp"
+   ],
+   [
+    "vlans",
+    "vlan"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "claro",
+    "telnet || ftp || tftp"
+   ],
+   [
+    "",
+    "claro",
+    "telnet || ftp || tftp"
+   ],
+   [
+    "lento",
+    "claro",
+    "telnet || ftp || tftp"
+   ],
+   [
+    "cai",
+    "claro",
+    "telnet || ftp || tftp"
+   ],
+   [
+    "servico",
+    "claro",
+    "telnet || ftp || tftp"
+   ],
+   [
+    "nome",
+    "claro",
+    "telnet || ftp || tftp"
+   ],
+   [
+    "semip",
+    "claro",
+    "telnet || ftp || tftp"
+   ],
+   [
+    "seg",
+    "claro",
+    "telnet || ftp || tftp"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: telnet || ftp || tftp",
+   "   Filtro no Wireshark: vlan"
+  ]
+ },
+ "pcap-basic/zerowin.pcap": {
+  "achados": [
+   [
+    "zerowin",
+    "tcp.analysis.zero_window"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "lento",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "cai",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "servico",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "nome",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "semip",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "seg",
+    "janela",
+    "tcp.analysis.zero_window"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.zero_window"
+  ]
+ },
+ "pcap-scenarios/fast-retransmit.pcap": {
+  "achados": [
+   [
+    "fastretr",
+    "tcp.analysis.fast_retransmission || tcp.analysis.duplicate_ack"
+   ],
+   [
+    "retrans-low",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.fast_retransmission || tcp.analysis.duplicate_ack",
+   "   Filtro no Wireshark: tcp.analysis.retransmission"
+  ]
+ },
+ "pcap-scenarios/fast-retransmit.pcapng": {
+  "achados": [
+   [
+    "fastretr",
+    "tcp.analysis.fast_retransmission || tcp.analysis.duplicate_ack"
+   ],
+   [
+    "retrans-low",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.fast_retransmission || tcp.analysis.duplicate_ack",
+   "   Filtro no Wireshark: tcp.analysis.retransmission"
+  ]
+ },
+ "pcap-scenarios/janela-zero.pcap": {
+  "achados": [
+   [
+    "zerowin",
+    "tcp.analysis.zero_window"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "lento",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "cai",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "servico",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "nome",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "semip",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "seg",
+    "janela",
+    "tcp.analysis.zero_window"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.zero_window"
+  ]
+ },
+ "pcap-scenarios/janela-zero.pcapng": {
+  "achados": [
+   [
+    "zerowin",
+    "tcp.analysis.zero_window"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "lento",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "cai",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "servico",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "nome",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "semip",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "seg",
+    "janela",
+    "tcp.analysis.zero_window"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.zero_window"
+  ]
+ },
+ "pcap-scenarios/rto.pcap": {
+  "achados": [
+   [
+    "rto",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "retrans-low",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.retransmission",
+   "   Filtro no Wireshark: tcp.analysis.retransmission"
+  ]
+ },
+ "pcap-scenarios/rto.pcapng": {
+  "achados": [
+   [
+    "rto",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "retrans-low",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.retransmission",
+   "   Filtro no Wireshark: tcp.analysis.retransmission"
+  ]
+ },
+ "pcap-scenarios/rtt-misto.pcap": {
+  "achados": [
+   [
+    "rtt",
+    "tcp.analysis.initial_rtt > 0.15"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "lento",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "cai",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "servico",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "nome",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "semip",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "seg",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.initial_rtt > 0.15"
+  ]
+ },
+ "pcap-scenarios/rtt-misto.pcapng": {
+  "achados": [
+   [
+    "rtt",
+    "tcp.analysis.initial_rtt > 0.15"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "lento",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "cai",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "servico",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "nome",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "semip",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "seg",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.initial_rtt > 0.15"
+  ]
+ },
+ "pcap-scenarios/servidor-lento-be.pcap": {
+  "achados": [
+   [
+    "slowsrv",
+    "http.time > 1 || tcp.time_delta > 1"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "lento",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "cai",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "servico",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "nome",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "semip",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "seg",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: http.time > 1 || tcp.time_delta > 1"
+  ]
+ },
+ "pcap-scenarios/servidor-lento-nano.pcap": {
+  "achados": [
+   [
+    "slowsrv",
+    "http.time > 1 || tcp.time_delta > 1"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "lento",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "cai",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "servico",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "nome",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "semip",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "seg",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: http.time > 1 || tcp.time_delta > 1"
+  ]
+ },
+ "pcap-scenarios/servidor-lento.pcap": {
+  "achados": [
+   [
+    "slowsrv",
+    "http.time > 1 || tcp.time_delta > 1"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "lento",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "cai",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "servico",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "nome",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "semip",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "seg",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: http.time > 1 || tcp.time_delta > 1"
+  ]
+ },
+ "pcap-scenarios/servidor-lento.pcapng": {
+  "achados": [
+   [
+    "slowsrv",
+    "http.time > 1 || tcp.time_delta > 1"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "lento",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "cai",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "servico",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "nome",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "semip",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "seg",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: http.time > 1 || tcp.time_delta > 1"
+  ]
+ },
+ "pcap-scenarios/transferencia-lenta.pcap": {
+  "achados": [
+   [
+    "slowxfer",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "lento",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "cai",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "servico",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "nome",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "semip",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "seg",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+  ]
+ },
+ "pcap-scenarios/transferencia-lenta.pcapng": {
+  "achados": [
+   [
+    "slowxfer",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "lento",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "cai",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "servico",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "nome",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "semip",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ],
+   [
+    "seg",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42000 && tcp.port == 80"
+  ]
+ },
+ "pcap-scenarios/tudo-junto.pcap": {
+  "achados": [
+   [
+    "zerowin",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "slowsrv",
+    "http.time > 1 || tcp.time_delta > 1"
+   ],
+   [
+    "slowxfer",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "rto",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "retrans-low",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "lento",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "lento",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "cai",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "cai",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "servico",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "servico",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "servico",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "nome",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "nome",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "semip",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "semip",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "seg",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "seg",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.zero_window",
+   "   Filtro no Wireshark: http.time > 1 || tcp.time_delta > 1",
+   "   Filtro no Wireshark: ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80",
+   "   Filtro no Wireshark: tcp.analysis.retransmission",
+   "   Filtro no Wireshark: tcp.analysis.retransmission"
+  ]
+ },
+ "pcap-scenarios/tudo-junto.pcapng": {
+  "achados": [
+   [
+    "zerowin",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "slowsrv",
+    "http.time > 1 || tcp.time_delta > 1"
+   ],
+   [
+    "slowxfer",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "rto",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "retrans-low",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "lento",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "lento",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "cai",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "cai",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "servico",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "servico",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "servico",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "nome",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "nome",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "semip",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "semip",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ],
+   [
+    "seg",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "seg",
+    "taxa-baixa",
+    "ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.zero_window",
+   "   Filtro no Wireshark: http.time > 1 || tcp.time_delta > 1",
+   "   Filtro no Wireshark: ip.addr == 10.1.1.10 && ip.addr == 10.2.2.20 && tcp.port == 42003 && tcp.port == 80",
+   "   Filtro no Wireshark: tcp.analysis.retransmission",
+   "   Filtro no Wireshark: tcp.analysis.retransmission"
+  ]
+ },
+ "pcap-scenarios/usuario-lentidao.pcap": {
+  "achados": [
+   [
+    "zerowin",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "fastretr",
+    "tcp.analysis.fast_retransmission || tcp.analysis.duplicate_ack"
+   ],
+   [
+    "slowsrv",
+    "http.time > 1 || tcp.time_delta > 1"
+   ],
+   [
+    "rtt",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "slowxfer",
+    "ip.addr == 192.0.2.10 && ip.addr == 198.51.100.20 && tcp.port == 51500 && tcp.port == 80"
+   ],
+   [
+    "rto",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "retrans-low",
+    "tcp.analysis.retransmission"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 192.0.2.10 && ip.addr == 198.51.100.20 && tcp.port == 51500 && tcp.port == 80"
+   ],
+   [
+    "",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 192.0.2.10 && ip.addr == 198.51.100.20 && tcp.port == 51500 && tcp.port == 80"
+   ],
+   [
+    "",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "lento",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "lento",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "lento",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "lento",
+    "taxa-baixa",
+    "ip.addr == 192.0.2.10 && ip.addr == 198.51.100.20 && tcp.port == 51500 && tcp.port == 80"
+   ],
+   [
+    "lento",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "cai",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "cai",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "cai",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "cai",
+    "taxa-baixa",
+    "ip.addr == 192.0.2.10 && ip.addr == 198.51.100.20 && tcp.port == 51500 && tcp.port == 80"
+   ],
+   [
+    "cai",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "servico",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "servico",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "servico",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "servico",
+    "taxa-baixa",
+    "ip.addr == 192.0.2.10 && ip.addr == 198.51.100.20 && tcp.port == 51500 && tcp.port == 80"
+   ],
+   [
+    "servico",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "nome",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "nome",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "nome",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "nome",
+    "taxa-baixa",
+    "ip.addr == 192.0.2.10 && ip.addr == 198.51.100.20 && tcp.port == 51500 && tcp.port == 80"
+   ],
+   [
+    "nome",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "semip",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "semip",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "semip",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "semip",
+    "taxa-baixa",
+    "ip.addr == 192.0.2.10 && ip.addr == 198.51.100.20 && tcp.port == 51500 && tcp.port == 80"
+   ],
+   [
+    "semip",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ],
+   [
+    "seg",
+    "app-lenta",
+    "tcp.time_delta > 1"
+   ],
+   [
+    "seg",
+    "perda",
+    "tcp.analysis.retransmission"
+   ],
+   [
+    "seg",
+    "janela",
+    "tcp.analysis.zero_window"
+   ],
+   [
+    "seg",
+    "taxa-baixa",
+    "ip.addr == 192.0.2.10 && ip.addr == 198.51.100.20 && tcp.port == 51500 && tcp.port == 80"
+   ],
+   [
+    "seg",
+    "latencia",
+    "tcp.analysis.initial_rtt > 0.15"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.analysis.zero_window",
+   "   Filtro no Wireshark: tcp.analysis.fast_retransmission || tcp.analysis.duplicate_ack",
+   "   Filtro no Wireshark: http.time > 1 || tcp.time_delta > 1",
+   "   Filtro no Wireshark: tcp.analysis.initial_rtt > 0.15",
+   "   Filtro no Wireshark: ip.addr == 192.0.2.10 && ip.addr == 198.51.100.20 && tcp.port == 51500 && tcp.port == 80",
+   "   Filtro no Wireshark: tcp.analysis.retransmission",
+   "   Filtro no Wireshark: tcp.analysis.retransmission"
+  ]
+ },
+ "sintetica/c1-v4-portscan": {
+  "achados": [
+   [
+    "portscan-10.0.0.66",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "asym",
+    "tcp"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "lento",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "cai",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "servico",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "nome",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "semip",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "seg",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66",
+   "   Filtro no Wireshark: tcp"
+  ]
+ },
+ "sintetica/c1-v4-sweep": {
+  "achados": [
+   [
+    "sweep-10.0.0.77",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ],
+   [
+    "asym",
+    "tcp"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ],
+   [
+    "",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ],
+   [
+    "lento",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ],
+   [
+    "cai",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ],
+   [
+    "servico",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ],
+   [
+    "nome",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ],
+   [
+    "semip",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ],
+   [
+    "seg",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77",
+   "   Filtro no Wireshark: tcp"
+  ]
+ },
+ "sintetica/c1-v4-pingsweep": {
+  "achados": [
+   [
+    "pingsweep-10.0.0.88",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "lento",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "cai",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "servico",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "nome",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "semip",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "seg",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: icmp.type == 8 && ip.src == 10.0.0.88"
+  ]
+ },
+ "sintetica/c1-v4-slow": {
+  "achados": [
+   [
+    "slowxfer",
+    "ip.addr == 10.0.0.1 && ip.addr == 10.0.0.2 && tcp.port == 5000 && tcp.port == 80"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 10.0.0.1 && ip.addr == 10.0.0.2 && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 10.0.0.1 && ip.addr == 10.0.0.2 && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "lento",
+    "taxa-baixa",
+    "ip.addr == 10.0.0.1 && ip.addr == 10.0.0.2 && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "cai",
+    "taxa-baixa",
+    "ip.addr == 10.0.0.1 && ip.addr == 10.0.0.2 && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "servico",
+    "taxa-baixa",
+    "ip.addr == 10.0.0.1 && ip.addr == 10.0.0.2 && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "nome",
+    "taxa-baixa",
+    "ip.addr == 10.0.0.1 && ip.addr == 10.0.0.2 && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "semip",
+    "taxa-baixa",
+    "ip.addr == 10.0.0.1 && ip.addr == 10.0.0.2 && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "seg",
+    "taxa-baixa",
+    "ip.addr == 10.0.0.1 && ip.addr == 10.0.0.2 && tcp.port == 5000 && tcp.port == 80"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: ip.addr == 10.0.0.1 && ip.addr == 10.0.0.2 && tcp.port == 5000 && tcp.port == 80"
+  ]
+ },
+ "sintetica/c1-v4-synflood": {
+  "achados": [
+   [
+    "synflood-10.0.0.9:443",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "asym",
+    "tcp"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "lento",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "cai",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "servico",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "nome",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "semip",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "seg",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443",
+   "   Filtro no Wireshark: tcp"
+  ]
+ },
+ "sintetica/c2-v6-portscan": {
+  "achados": [
+   [
+    "portscan-2001:db8::66",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66"
+   ],
+   [
+    "asym",
+    "tcp"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66"
+   ],
+   [
+    "",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66"
+   ],
+   [
+    "lento",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66"
+   ],
+   [
+    "cai",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66"
+   ],
+   [
+    "servico",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66"
+   ],
+   [
+    "nome",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66"
+   ],
+   [
+    "semip",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66"
+   ],
+   [
+    "seg",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66",
+   "   Filtro no Wireshark: tcp"
+  ]
+ },
+ "sintetica/c2-v6-sweep": {
+  "achados": [
+   [
+    "sweep-2001:db8::77",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77"
+   ],
+   [
+    "asym",
+    "tcp"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77"
+   ],
+   [
+    "",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77"
+   ],
+   [
+    "lento",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77"
+   ],
+   [
+    "cai",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77"
+   ],
+   [
+    "servico",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77"
+   ],
+   [
+    "nome",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77"
+   ],
+   [
+    "semip",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77"
+   ],
+   [
+    "seg",
+    "reconhecimento",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77",
+   "   Filtro no Wireshark: tcp"
+  ]
+ },
+ "sintetica/c2-v6-pingsweep": {
+  "achados": [
+   [
+    "pingsweep-2001:db8::88",
+    "icmp.type == 8 && ip.src == 2001:db8::88"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 2001:db8::88"
+   ],
+   [
+    "",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 2001:db8::88"
+   ],
+   [
+    "lento",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 2001:db8::88"
+   ],
+   [
+    "cai",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 2001:db8::88"
+   ],
+   [
+    "servico",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 2001:db8::88"
+   ],
+   [
+    "nome",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 2001:db8::88"
+   ],
+   [
+    "semip",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 2001:db8::88"
+   ],
+   [
+    "seg",
+    "reconhecimento",
+    "icmp.type == 8 && ip.src == 2001:db8::88"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: icmp.type == 8 && ip.src == 2001:db8::88"
+  ]
+ },
+ "sintetica/c2-v6-slow": {
+  "achados": [
+   [
+    "slowxfer",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "lento",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "cai",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "servico",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "nome",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "semip",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "seg",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+  ]
+ },
+ "sintetica/c2-v6-synflood": {
+  "achados": [
+   [
+    "synflood-2001:db8::9:443",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "asym",
+    "tcp"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "lento",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "cai",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "servico",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "nome",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "semip",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ],
+   [
+    "seg",
+    "dos",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.flags.syn == 1 && tcp.flags.ack == 0 && tcp.dstport == 443",
+   "   Filtro no Wireshark: tcp"
+  ]
+ },
+ "sintetica/c3-misto-v4-v6": {
+  "achados": [
+   [
+    "portscan-10.0.0.66",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "portscan-2001:db8::66",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66"
+   ],
+   [
+    "sweep-10.0.0.77",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77"
+   ],
+   [
+    "sweep-2001:db8::77",
+    "tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77"
+   ],
+   [
+    "slowxfer",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "asym",
+    "tcp"
+   ],
+   [
+    "pingsweep-10.0.0.88",
+    "icmp.type == 8 && ip.src == 10.0.0.88"
+   ],
+   [
+    "pingsweep-2001:db8::88",
+    "icmp.type == 8 && ip.src == 2001:db8::88"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "lento",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "lento",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "cai",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "cai",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "servico",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "servico",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "nome",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "nome",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "semip",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "semip",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ],
+   [
+    "seg",
+    "reconhecimento",
+    "tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66"
+   ],
+   [
+    "seg",
+    "taxa-baixa",
+    "ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.66",
+   "   Filtro no Wireshark: tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::66",
+   "   Filtro no Wireshark: tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 10.0.0.77",
+   "   Filtro no Wireshark: tcp.dstport == 445 && tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.src == 2001:db8::77",
+   "   Filtro no Wireshark: ip.addr == 2001:db8::a && ip.addr == 2001:db8::b && tcp.port == 5000 && tcp.port == 80",
+   "   Filtro no Wireshark: tcp",
+   "   Filtro no Wireshark: icmp.type == 8 && ip.src == 10.0.0.88",
+   "   Filtro no Wireshark: icmp.type == 8 && ip.src == 2001:db8::88"
+  ]
+ },
+ "sintetica/c4-v6-udp-dns": {
+  "achados": [
+   [
+    "nxdomain",
+    "dns.flags.rcode == 3"
+   ],
+   [
+    "dnsfail",
+    "dns.flags.rcode == 2 || dns.flags.rcode == 5"
+   ]
+  ],
+  "diagnosticos": [
+   [
+    "",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "lento",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "cai",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "servico",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "nome",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "semip",
+    "dns",
+    "dns.flags.rcode != 0"
+   ],
+   [
+    "seg",
+    "dns",
+    "dns.flags.rcode != 0"
+   ]
+  ],
+  "texto": [
+   "   Filtro no Wireshark: dns.flags.rcode == 3",
+   "   Filtro no Wireshark: dns.flags.rcode == 2 || dns.flags.rcode == 5"
+  ]
+ }
+}

@@ -75,11 +75,55 @@
   function consolation(rng) { return pick(CONSOLE, rng); }
 
   /* ---------- estado ---------- */
-  function blankGm() { return { xp: 0, badges: {}, once: {}, bestQuizStreak: 0, redeemed: 0, perfect: 0, pcaps: 0, days: 0, lastDay: '', dayStreak: 0, bestDayStreak: 0, sound: false }; }
+  function blankGm() { return { xp: 0, xpEvents: {}, badges: {}, once: {}, bestQuizStreak: 0, redeemed: 0, perfect: 0, pcaps: 0, days: 0, lastDay: '', dayStreak: 0, bestDayStreak: 0, sound: false }; }
   function ensure(S) { S.gm = Object.assign(blankGm(), S.gm || {}); return S.gm; }
 
   /* concede XP uma única vez por chave (evita ganhar marcando e desmarcando) */
   function onceKey(gm, key) { if (gm.once[key]) return false; gm.once[key] = 1; return true; }
+
+  function xpEventTotal(events) {
+    return Object.keys(events).reduce(function (total, key) { return total + events[key]; }, 0);
+  }
+
+  // Recompensas únicas usam a chave do conteúdo. Eventos repetíveis usam um subtotal por aba.
+  // Os degraus de XP de um chamado são cumulativos e compartilham uma entrada.
+  function creditXp(gm, amount, key, stream) {
+    if (key && !onceKey(gm, key)) return false;
+    var events = gm.xpEvents || (gm.xpEvents = {}), step = /^noc:([a-z0-9-]+):v2:t(5|55)$/.exec(key || '');
+    gm.xp += amount;
+    if (step) {
+      events['noc:' + step[1] + ':merito'] = Math.min(gm.xp, Number(step[2]));
+    } else if (amount > 0) {
+      if (key) events[key] = amount;
+      else events[stream] = (events[stream] || 0) + amount;
+    }
+    return true;
+  }
+
+  function legacyCredit(once, key, amount) {
+    var noc = /^(noc:[a-z0-9-]+:)merito$/.exec(key);
+    if (!noc) return once[key] ? amount : 0;
+    var p = noc[1];
+    var old = (once[p + 'atendido'] ? 10 : 0) + (once[p + 'resolvido'] ? 20 : 0) + (once[p + 'compreendeu'] ? 20 : 0);
+    var step = once[p + 'v2:t55'] ? 55 : once[p + 'v2:t5'] ? 5 : 0;
+    return Math.min(amount, Math.max(old, step));
+  }
+
+  function untrackedXp(gm, merged) {
+    var own = gm.xpEvents || {}, previous = gm.once || {};
+    var total = gm.xp - xpEventTotal(own);
+    Object.keys(merged).forEach(function (key) {
+      if (!own[key]) total -= legacyCredit(previous, key, merged[key]);
+    });
+    return Math.max(0, total);
+  }
+
+  function mergeXp(target, source) {
+    var events = Object.assign({}, target.xpEvents);
+    Object.keys(source.xpEvents || {}).forEach(function (key) { events[key] = Math.max(events[key] || 0, source.xpEvents[key]); });
+    target.xp = Math.min(1e9, Math.max(untrackedXp(target, events), untrackedXp(source, events)) + xpEventTotal(events));
+    target.xpEvents = events;
+  }
 
   function dayDiff(a, b) {
     var pa = a.split('-').map(Number), pb = b.split('-').map(Number);
@@ -128,5 +172,6 @@
     return out;
   }
 
-  return { RANKS: RANKS, BADGES: BADGES, rank: rank, xpFor: xpFor, stars: stars, praise: praise, consolation: consolation, blankGm: blankGm, ensure: ensure, onceKey: onceKey, touchDay: touchDay, dayKey: dayKey, dayDiff: dayDiff, newBadges: newBadges };
+  return { RANKS: RANKS, BADGES: BADGES, rank: rank, xpFor: xpFor, stars: stars, praise: praise, consolation: consolation, blankGm: blankGm, ensure: ensure, onceKey: onceKey,
+    creditXp: creditXp, mergeXp: mergeXp, xpEventTotal: xpEventTotal, touchDay: touchDay, dayKey: dayKey, dayDiff: dayDiff, newBadges: newBadges };
 });

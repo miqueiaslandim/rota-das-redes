@@ -1,0 +1,3 @@
+dev | selo: DEV | config: ['desenvolvimento', True, False] | seção beta: 1 | versão: Versão do site: 0.6.0-rc.3 (beta). Última revisão do conteúdo: 02/12/2026. | robots: None | marca: Rota das Redes
+beta | selo: BETA | config: ['beta', True, False] | seção beta: 1 | versão: Versão do site: 0.6.0-rc.3 (beta). Última revisão do conteúdo: 02/12/2026. | robots: noindex | marca: Rota das Redes
+producao | selo: None | config: ['producao', False, True] | seção beta: 0 | versão: Versão do site: 0.6.0-rc.3. Última revisão do conteúdo: 02/12/2026. | robots: index, follow | marca: Rota das Redes

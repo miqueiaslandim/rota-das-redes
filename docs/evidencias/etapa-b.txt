@@ -1,0 +1,20 @@
+Etapa B — Central de Operações: bancada, ícones, comentário único, rubrica 2 e XP por diferença
+Data: 2026-12-02 · branch claude/beta-evolution · Chromium (Playwright) local
+
+Node: 19/19 arquivos de teste passaram
+  novos: noc-v2.test.js (14: comentário, resultado declarado x real, rubrica 25/20/30/15/10, os 3 incidentes
+         completos a partir dos roteiros com nota >= 80 e determinística, XP +5/+50 só pela diferença, chaves
+         únicas, compatibilidade com o XP antigo, bônus +30 às cegas) e icones.test.js (7).
+  ajustados: noc.test.js e noc-consolidacao.test.js passam a ler hipóteses, diagnóstico e autonomia em
+         r.componentes (continuam calculados e sustentam a causa raiz). Mudanças de regra registradas nos testes:
+         - diagnóstico da avaliação às cegas: só escolhas estruturadas (tecnologia 8, equipamento 7 ou 3); o texto
+           livre não pontua (antes: +4 por palavra-chave);
+         - documentação: comentário único, mede só presença e completude (antes: +2 por palavra-chave na causa);
+         - XP: chute certo sem investigação registrada não dá XP (antes: +20).
+UI: noc_test (51 verificações: comentário com modelo, resultado declarado, +55 de XP na primeira resolução,
+    rubrica 2 no relatório, lado a lado no computador, alternância no celular preservando o terminal, axe),
+    noc2_test (comentário e resultado preservados na retomada) e a suíte completa (13/13) passando.
+
+Capturas antes/depois: docs/evidencias/capturas/central-*.png (ver docs/icones.md).
+Limites: a junção de XP entre abas depende do armazenamento (chaves "uma vez" unidas, XP pelo maior valor),
+coberto por persist_test; a avaliação continua local e adulterável por quem edita o navegador (ver modelo de ameaças).

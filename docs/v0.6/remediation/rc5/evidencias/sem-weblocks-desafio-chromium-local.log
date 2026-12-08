@@ -1,0 +1,3 @@
+Recorte sem Web Locks (Chromium local, 30 rodadas, duas abas respondendo ao mesmo tempo)
+Antes do wid (código de 8092449): 26/30 e 24/30 rodadas sem perda (perdas silenciosas).
+Depois (abbaabe): 30/30.

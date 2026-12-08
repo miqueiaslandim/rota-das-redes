@@ -1,0 +1,11 @@
+PASS RB1 pré-condição: esquema 4 gravado pela rc.6, com os dois rascunhos
+PASS RB1 a rc.5 não oferece retomar os rascunhos da geração do esquema 4
+PASS RB1 pré-condição: a rc.5 oferece atender o chamado
+PASS RB1 a rc.5 recusa gravar um atendimento na geração do esquema 4 (indicador "Não salvo")
+PASS RB1 a rc.5 não altera os rascunhos da Central (texto idêntico)
+PASS RB2 de volta à rc.6: o final continua retomável no lobby do final
+PASS RB2 de volta à rc.6: o rascunho comum continua retomável (1 ação)
+PASS RB3 pré-condição: a rc.5 grava o final no endereço antigo (avaliacao:<id>)
+PASS RB3 na rc.6, o final iniciado na rc.5 não aparece como rascunho comum
+PASS RB3 na rc.6, o final iniciado na rc.5 é retomável como final
+10 verificacoes, 0 falhas

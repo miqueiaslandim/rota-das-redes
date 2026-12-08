@@ -1,4 +1,4 @@
-/* Rota das Redes — aba PCAP: análise local de capturas (.pcap / .pcapng). Nada sai do navegador. */
+/* Rota das Redes — aba PCAP: análise local de capturas (.pcap / .pcapng). O arquivo é lido no navegador e o site não o envia. */
 (function () {
   'use strict';
   var W = (typeof window !== 'undefined') ? window : (globalThis.window = globalThis.window || {});
@@ -93,8 +93,9 @@
         if (isCancelled && isCancelled()) return resolve({ cancelled: true });
         var end = Date.now() + 12, rec;
         while (Date.now() < end) {
-          rec = r.next();
-          if (!rec) return resolve(A.finish({ format: r.format, link: r.link, truncated: r.truncated }));
+          rec = r.next(64);
+          if (rec === null) return resolve(r.finish(A));
+          if (rec === undefined) break;
           A.add(u8, rec); n++;
         }
         onProgress(n, t0);
@@ -122,35 +123,53 @@
     page.append(h('h1', { class: 'page-title' }, 'Analisador de captura (PCAP)'),
       h('p', { class: 'lead small' }, 'Envie um arquivo .pcap ou .pcapng e receba uma leitura dos comportamentos suspeitos: retransmissões, varredura de portas, ARP estranho, loop de camada 2, DNS com erro e mais.'));
     page.append(h('div', { class: 'explain-box' },
-      h('p', null, h('b', null, 'Privacidade: '), 'o arquivo é lido dentro do seu navegador. Nada é enviado para servidor nenhum, nem para mim. Mesmo assim, capturas reais podem conter dados sensíveis: use as de laboratório ou sanitize antes.'),
+      h('p', null, h('b', null, 'Privacidade: '), 'o arquivo é lido dentro do seu navegador e o site não envia a captura nem o resultado para servidor nenhum, nem para o projeto. Mesmo assim, capturas reais podem conter dados sensíveis: use as de laboratório ou sanitize antes.'),
       h('p', null, h('b', null, 'Honestidade: '), 'a análise é por regras (heurísticas). Ela entrega a hipótese mais bem apoiada pelos pacotes, com passos para confirmar, mas não substitui o Wireshark nem o seu julgamento. Cada ponto traz o filtro para você conferir lá.')));
     var symSel = h('select', { id: 'pc-sym', class: 'field', style: 'max-width:320px' }, W.Pcap.SYMPTOMS.map(function (x) { return h('option', { value: x[0], selected: PC.symptom === x[0] }, x[1]); }));
     symSel.addEventListener('change', function () { PC.symptom = symSel.value; ctx.rerender(true); });
     page.append(h('div', null, h('label', { class: 'lbl', for: 'pc-sym' }, 'O que o usuário relata? (opcional, ajuda a priorizar)'), symSel));
 
-    function startWith(u8, name, isSample) {
+    function startWith(bytes, name, isSample) {
       PC.phase = 'run'; PC.name = name; PC.R = null; PC.err = ''; PC.id = (PC.id || 0) + 1;
-      var my = PC.id;
+      var my = PC.id, generation = ctx.generation();
       ctx.rerender(true);
-      analyzeAsync(u8, function (n) {
-        var el = document.getElementById('pc-prog');
-        if (el) el.textContent = fmtN(n) + ' pacotes lidos…';
-      }, function () { return PC.id !== my; }).then(function (R) {
+      Promise.resolve(bytes).then(function (u8) {
+        if (PC.id !== my) return { cancelled: true };
+        return analyzeAsync(u8, function (n) {
+          var el = document.getElementById('pc-prog');
+          if (el) el.textContent = fmtN(n) + ' pacotes lidos…';
+        }, function () { return PC.id !== my; });
+      }).then(function (R) {
         if (R.cancelled || PC.id !== my) return;
         if (R.error) { PC.phase = 'error'; PC.err = R.error; ctx.rerender(true); return; }
         PC.R = R; PC.phase = 'done'; PC.sample = !!isSample;
-        var S = ctx.state();
-        S.pcapN = (S.pcapN || 0) + 1;
-        if (!isSample) { S.gm.pcaps = (S.gm.pcaps || 0) + 1; ctx.save(); ctx.award(30, 'pcap'); } else ctx.save();
-        ctx.sync();
         ctx.rerender(true);
+        if (!R.partialFile && R.decodedPackets > 0 && generation !== null && generation === ctx.generation()) {
+          return ctx.withProgressLock(function () {
+            if (generation !== ctx.generation()) return;
+            var S = ctx.state();
+            S.pcapN = (S.pcapN || 0) + 1;
+            if (!isSample) {
+              S.gm.pcaps = (S.gm.pcaps || 0) + 1;
+              if (ctx.award(30, 'pcap') === null) ctx.save();
+            } else ctx.save();
+            ctx.sync();
+          }).catch(function () {
+            ctx.toast('Não consegui registrar esta análise no progresso.');
+          });
+        }
+      }).catch(function () {
+        if (PC.id !== my) return;
+        PC.phase = 'error'; PC.err = 'Não consegui ler ou processar o arquivo.'; ctx.rerender(true);
       });
     }
     function readFile(f) {
       if (!f) return;
-      if (f.size > MAX_BYTES) { PC.phase = 'error'; PC.err = 'O arquivo tem ' + fmtBytes(f.size) + '. O limite aqui é 100 MB. Divida com: editcap -c 500000 grande.pcap parte.pcap'; ctx.rerender(true); return; }
-      PC.phase = 'run'; PC.name = f.name; ctx.rerender(true);
-      f.arrayBuffer().then(function (buf) { startWith(new Uint8Array(buf), f.name, false); }, function () { PC.phase = 'error'; PC.err = 'Não consegui ler o arquivo.'; ctx.rerender(true); });
+      if (f.size > MAX_BYTES) {
+        PC.id = (PC.id || 0) + 1;
+        PC.phase = 'error'; PC.err = 'O arquivo tem ' + fmtBytes(f.size) + '. O limite aqui é 100 MB. Divida com: editcap -c 500000 grande.pcap parte.pcap'; ctx.rerender(true); return;
+      }
+      startWith(f.arrayBuffer().then(function (buf) { return new Uint8Array(buf); }), f.name, false);
     }
 
     /* ----- zona de envio ----- */
@@ -182,7 +201,13 @@
       box.append(h('div', { class: 'card' }, h('div', { class: 'kv' },
         kv(fmtN(R.packets), 'pacotes'), kv(fmtBytes(R.bytes), 'volume'), kv(fmtDur(R.duration), 'duração'),
         kv(fmtN(Math.round(R.pps)) + ' pps', 'média'), kv(fmtBps(R.bps), 'taxa média'), kv(R.formatLabel || (R.format + ' · ' + R.linkName), 'formato · enlace'))));
-      if (R.truncatedFile) box.append(h('p', { class: 'callout' }, 'O arquivo termina no meio de um pacote (captura interrompida ou truncada). Analisei o que foi possível.'));
+      if (R.partialFile) box.append(h('p', { class: 'callout' }, (R.fileIssue || 'Parte da captura não pôde ser lida.') + ' O resumo mostra os registros lidos. Esta captura parcial não conta como atividade.'));
+      if (!R.decodedPackets) {
+        box.append(h('p', { class: 'callout' }, R.packets
+          ? 'Nenhum pacote pôde ser decodificado para análise. Esta abertura não conta como atividade.'
+          : 'Nenhum pacote nesta captura válida. Esta abertura não conta como atividade.'));
+        return box;
+      }
 
       var c = R.counts;
       box.append(h('div', { class: 'chips', 'aria-label': 'Achados por severidade' },
@@ -235,10 +260,14 @@
         d.why.length ? h('div', null, h('p', { class: 'lbl' }, 'Por que eu penso assim'), h('ul', { class: 'why' }, d.why.map(function (x) { return h('li', null, x); }))) : null,
         h('div', null, h('p', { class: 'lbl' }, 'O que fazer, em ordem'), h('ol', { class: 'steps' }, d.steps.map(function (x) { return h('li', null, x); }))),
         (d.confirm.length || d.filter) ? h('details', null, h('summary', null, 'Comandos e filtro para confirmar'),
-          h('div', { class: 'stack', style: 'margin-top:8px' }, d.confirm.map(function (c) { return ctx.codeBlock(c); }), d.filter ? h('div', null, h('p', { class: 'lbl' }, 'Filtro no Wireshark (cole na barra de filtro de exibição)'), ctx.codeBlock(d.filter), h('p', { class: 'lbl' }, 'Mesmo filtro no tshark (linha de comando do Wireshark)'), ctx.codeBlock(tsharkCmd(d.filter))) : null)) : null,
+          h('div', { class: 'stack', style: 'margin-top:8px' }, d.confirm.map(function (c) { return ctx.codeBlock(c); }), d.filter ? h('div', null, h('p', { class: 'lbl' }, 'Filtro no Wireshark (cole na barra de filtro de exibição)'), ctx.codeBlock(d.filter), tsharkBloco(d.filter, function (c) { return [h('p', { class: 'lbl' }, 'Mesmo filtro no tshark (linha de comando do Wireshark, em shell POSIX)'), ctx.codeBlock(c)]; })) : null)) : null,
         d.caution ? h('p', { class: 'callout' }, h('b', null, 'Atenção: '), d.caution) : null);
     }
-    function tsharkCmd(f) { return 'tshark -r captura.pcap -Y "' + String(f).replace(/"/g, '\\"') + '"'; }
+    /* CQL-01: a linha do tshark só aparece quando o filtro cabe no contrato de Pcap.comandoTshark; senão, um aviso curto. */
+    function tsharkBloco(f, montar) {
+      var c = W.Pcap.comandoTshark(f);
+      return c ? montar(c) : h('p', { class: 'muted tshark-omitido' }, 'Linha do tshark omitida: este filtro tem um termo fora do formato que a página passa ao terminal com segurança. Use o filtro acima no Wireshark.');
+    }
     function kv(v, l) { return h('div', null, h('b', null, v), h('span', null, l)); }
     function sevChip(k, n) { var L = { alta: 'Alta', media: 'Média', baixa: 'Baixa', info: 'Info' }[k]; return h('span', { class: 'sev ' + k }, n + ' ' + L); }
 
@@ -249,7 +278,7 @@
         h('p', null, f.detail),
         f.evidence && f.evidence.length ? h('ul', { class: 'ev' }, f.evidence.map(function (e) { return h('li', null, e); })) : null,
         f.action ? h('p', { class: 'act' }, h('b', null, 'O que fazer: '), f.action) : null,
-        f.filter ? h('div', { class: 'copyline' }, h('span', { class: 'muted' }, 'Filtro no Wireshark'), ctx.codeBlock(f.filter), h('span', { class: 'muted' }, 'ou no tshark'), ctx.codeBlock(tsharkCmd(f.filter))) : null);
+        f.filter ? h('div', { class: 'copyline' }, h('span', { class: 'muted' }, 'Filtro no Wireshark'), ctx.codeBlock(f.filter), tsharkBloco(f.filter, function (c) { return [h('span', { class: 'muted' }, 'ou no tshark (shell POSIX)'), ctx.codeBlock(c)]; })) : null);
     }
 
     function bars(rows, total) {
@@ -299,7 +328,7 @@
           h('p', { class: 'muted' }, 'Dica: depois de filtrar, use File > Export Specified Packets para salvar só o trecho relevante e enviar para cá.'),
           h('p', null, h('b', null, 'Pela linha de comando do Wireshark (tshark):')),
           ctx.codeBlock('tshark -D\ntshark -i 1 -f "host 10.0.0.5" -w captura.pcap\ntshark -r captura.pcap -Y "tcp.analysis.retransmission"\ntshark -r captura.pcap -Y "dns" -w so-dns.pcap'),
-          h('p', { class: 'muted' }, 'tshark -D lista as interfaces e seus números. -f é o filtro de captura, -Y é o filtro de exibição e -w grava o arquivo. Para capturas longas, use -b filesize:100000 -b files:10 e fique com os últimos 10 arquivos de 100 MB.'),
+          h('p', { class: 'muted' }, 'tshark -D lista as interfaces e seus números. -f é o filtro de captura, -Y é o filtro de exibição e -w grava o arquivo. Para capturas longas, use -b filesize:100000 -b files:10 e fique com os últimos 10 arquivos de 100 MB. As linhas de tshark que esta página monta a partir da captura são testadas em shells POSIX (bash e dash); no PowerShell e no cmd do Windows, as aspas podem precisar de ajuste.'),
           h('p', null, h('b', null, 'No Linux ou no servidor (tcpdump):')),
           ctx.codeBlock('sudo tcpdump -i eth0 -s 0 -w captura.pcap\nsudo tcpdump -i eth0 -s 0 -w captura.pcap host 10.0.0.5 and port 443'),
           h('p', { class: 'muted' }, 'Pare com Ctrl+C. Para limitar o tamanho, acrescente -c 100000 (100 mil pacotes). O filtro vai no fim do comando, na sintaxe de captura.'),

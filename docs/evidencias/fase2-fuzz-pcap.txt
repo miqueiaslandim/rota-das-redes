@@ -1,0 +1,12 @@
+# Fuzz do analisador de PCAP (tests/repro/fuzz_pcap.js) — 2026-12-01T05:57Z, commit 9634293
+{
+ "files": 69,
+ "ok": 10726,
+ "throw": 0,
+ "slow": 0,
+ "errs": {}
+}
+
+real	0m4.845s
+user	0m5.777s
+sys	0m0.161s

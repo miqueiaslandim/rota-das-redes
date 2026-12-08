@@ -1,0 +1,10 @@
+# tests/ui/progress_storage_test.py · intermitência PREEXISTENTE (não introduzida pela RC.6)
+Ambiente: Chrome for Testing 158.0.8127.88, Playwright Python 1.63.0, servidor http.server local.
+6 rodadas isoladas em cada árvore (mesma máquina, mesma sessão):
+  baseline 4fd1ccd ........ 3 passaram, 3 falharam
+  candidata M1 ............ 4 passaram, 2 falharam
+Erro nas falhas: Page.wait_for_function: TypeError: Cannot read properties of null (reading 'data')
+Causa (inspeção, tests/ui/progress_storage_test.py:30): o predicado JSON.parse(localStorage.getItem(k)).data lança erro
+quando a chave ainda não foi gravada, e o Playwright interrompe a espera em vez de tentar de novo.
+Classificação: intermitência de teste preexistente; resultado do arquivo = inconclusivo quando falha. Teste não alterado
+(corrigir o predicado exige concordância humana). Na suíte final do M1 (m1-ui-chromium.log) o arquivo passou.

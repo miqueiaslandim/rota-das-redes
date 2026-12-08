@@ -57,7 +57,7 @@ window.LINES = [
         go: [['treinar', 'subnet', 'Treino de subnetting (nível 1)']], res: ['rfc791', 'rfc1918', 'jeremy'] },
       { id: 'f4', title: 'Subnetting e CIDR', hours: 8,
         blurb: 'Dividir redes, calcular hosts e dominar o /24 ao /30 sem calculadora.',
-        items: ['Calcular hosts utilizáveis de qualquer prefixo', 'Achar rede, broadcast, primeiro e último host de qualquer IP/prefixo', 'Dividir uma rede em N sub-redes iguais', 'Planejar VLSM começando pelo maior bloco', 'Resolver 10 exercícios seguidos em menos de 5 minutos'],
+        items: ['Calcular quantos endereços de uma sub-rede são atribuíveis a hosts, e por que /31 (RFC 3021) e /32 são exceções', 'Achar rede, broadcast, primeiro e último host de qualquer IP/prefixo', 'Dividir uma rede em N sub-redes iguais', 'Planejar VLSM começando pelo maior bloco', 'Resolver 10 exercícios seguidos em menos de 5 minutos'],
         lab: 'Desenhe o endereçamento de uma empresa fictícia com 4 departamentos e 2 links ponto a ponto usando VLSM. Valide no planejador VLSM do site.',
         pitfalls: 'Esquecer que rede e broadcast não são utilizáveis, e alocar blocos pequenos antes dos grandes (vira desperdício e conflito).',
         go: [['treinar', 'subnet', 'Treino de subnetting'], ['treinar', 'vlsm', 'Planejador VLSM']], res: ['rfc1918', 'jeremy'] },

@@ -1,0 +1,36 @@
+# central_final_test.py · HEAD d03c339460161c42c0071ac7980ca0aa218bb060 · 2026-12-06T16:56:15-03:00
+PASS pré-condição: o rascunho final sintético resolve, compreende e valida (nota 98)
+PASS NT-02 pré-condição: a tentativa final foi gravada e aprovada (nota >= 80)
+PASS NT-02 [R] o final resolvido não altera o XP gravado (500)
+PASS NT-02 [R] o final não consome o crédito da Central deste incidente (o crédito regular continua pendente)
+PASS NT-02 [R] o relatório do final não anuncia XP
+PASS NT-02 [R] após recarregar: XP 500 no cabeçalho e no armazenamento, sem pendente; a tentativa final continua
+PASS NT-02 [R] depois do final, o modo comum ainda paga o crédito regular da Central (+55)
+PASS NT-02 [K] duas abas encerrando o mesmo final: uma única tentativa final gravada
+PASS NT-02 [R] duas abas encerrando o mesmo final: XP inalterado (500) e crédito da Central intacto
+PASS NT-02 [K] num progresso sem final, o modo comum paga exatamente a regra atual (+55: 500 → 555)
+PASS NT-01 [R] iniciar o final não apaga nem altera o rascunho comum do mesmo incidente
+PASS NT-01 [N] o rascunho final fica num endereço próprio
+PASS NT-01 [R] no lobby de avaliação, o rascunho comum continua retomável (o próprio: 1 ação registrada)
+PASS NT-01 [R] rascunho final no endereço antigo não aparece como rascunho comum
+PASS NT-01 [N] o lobby do final oferece continuar o rascunho final existente
+PASS NT-03 [R] depois do reset em outra aba, o final não é iniciado sem os pré-requisitos
+PASS NT-03 [R] nenhum rascunho final gravado na nova geração
+PASS NT-03 [K] nenhuma tentativa final gravada
+PASS NT-03 (iniciar) pré-condição: o botão do final está na tela antes do reset
+PASS NT-03 [R] (iniciar) aba sem o evento do reset: o final não abre
+PASS NT-03 [R] (iniciar) aba sem o evento do reset: aviso de pré-requisitos
+PASS NT-03 [R] (iniciar) nenhum rascunho final gravado na nova geração
+PASS NT-03 [N] armazenamento indisponível: o final não abre e o aviso diz a causa real (não os pré-requisitos)
+PASS NT-03 (continuar) pré-condição: o botão do final está na tela antes do reset
+PASS NT-03 [R] (continuar) aba sem o evento do reset: o final não abre
+PASS NT-03 [R] (continuar) aba sem o evento do reset: aviso de pré-requisitos
+PASS NT-03 [R] (continuar) nenhum rascunho final gravado na nova geração
+PASS AD-C [N] o arquivo baixado leva os dois rascunhos (comum e final) num bloco verificado, dentro de 1 MiB
+PASS AD-C [N] a prévia informa os atendimentos em andamento do arquivo
+PASS AD-C [N] Substituir restaura os dois rascunhos na nova geração
+PASS AD-C [K] restaurar não muda XP nem cria tentativas
+PASS AD-C [N] o rascunho final restaurado retoma e, ao encerrar, não dá XP
+PASS AD-C [N] Combinar mantém o rascunho local do mesmo endereço
+PASS AD-C [N] bloco de rascunhos adulterado é ignorado com aviso (o progresso continua importável)
+34 verificacoes, 0 falhas

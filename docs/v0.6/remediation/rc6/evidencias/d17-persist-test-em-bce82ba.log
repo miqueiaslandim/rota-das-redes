@@ -1,0 +1,79 @@
+# D-17 · asserções reforçadas de tests/ui/persist_test.py sobre o código anterior ao TEC-01 (bce82ba), 2026-12-06T12:59:38-03:00
+PASS corrompido (json-invalido): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (json-invalido): o v2 gravado é um envelope válido
+PASS corrompido (null): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (null): o v2 gravado é um envelope válido
+PASS corrompido (array): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (array): o v2 gravado é um envelope válido
+PASS corrompido (string): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (string): o v2 gravado é um envelope válido
+PASS corrompido (numero): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (numero): o v2 gravado é um envelope válido
+PASS corrompido (qh-string): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (qh-string): o v2 gravado é um envelope válido
+PASS corrompido (qh-null): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (qh-null): o v2 gravado é um envelope válido
+PASS corrompido (labs-array): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (labs-array): o v2 gravado é um envelope válido
+PASS corrompido (tickets-null): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (tickets-null): o v2 gravado é um envelope válido
+PASS corrompido (gm-string): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (gm-string): o v2 gravado é um envelope válido
+PASS corrompido (gm-xp-string): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (gm-xp-string): o v2 gravado é um envelope válido
+PASS corrompido (gm-xp-negativo): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (gm-xp-negativo): o v2 gravado é um envelope válido
+PASS corrompido (gm-xp-enorme): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (gm-xp-enorme): o v2 gravado é um envelope válido
+PASS corrompido (trainer-null): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (trainer-null): o v2 gravado é um envelope válido
+PASS corrompido (quiz-null): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (quiz-null): o v2 gravado é um envelope válido
+PASS corrompido (pcapN-string): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (pcapN-string): o v2 gravado é um envelope válido
+PASS corrompido (versao-futura-v1): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (versao-futura-v1): o v2 gravado é um envelope válido
+PASS corrompido (qh-ids-inexistentes): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (qh-ids-inexistentes): o v2 gravado é um envelope válido
+PASS corrompido (proto): todas as abas e uma ação de quiz funcionam, sem erro e sem NaN
+PASS corrompido (proto): o v2 gravado é um envelope válido
+PASS sem poluição de protótipo no navegador
+PASS P1: o texto original ilegível foi guardado em cópia
+PASS P1: o v1 original NÃO foi sobrescrito
+PASS P4: o aviso fala em dado ilegível, não em 'navegador bloqueou'
+PASS P1: a cópia aparece em Meu progresso para baixar
+PASS sem cópia: nenhum dado foi gravado por cima
+PASS sem cópia: avisa e oferece baixar
+PASS sem cópia: sem erros de página
+PASS esquema futuro: não gravou nem apagou nada
+PASS esquema futuro: aviso de versão mais nova
+PASS esquema futuro: mostra o progresso salvo (340 XP + o que a sessão ganhou só em memória)
+FAIL bloqueado: funciona em memória, avisa e não quebra :: ([], '10 XP', 'Nv 1\nAprendiz de cabo\n10 XP\n. Abrir conquistas')
+PASS bloqueado: ainda dá para baixar o progresso da memória
+FAIL bloqueado: XP não salvo = XP em memória; confirmado = 0 :: (0, 10, '10 XP')
+FAIL cota excedida: avisa 'cheio', mantém XP na tela e não quebra :: ('O armazenamento do navegador está cheio. O progresso novo ainda não foi salvo. Libere espaço ou baixe uma cópia do progresso. Baixar progresso', [], 'Nv 1\nAprendiz de cabo\n10 XP\n. Abrir conquistas')
+FAIL cota excedida: nada gravado; XP não salvo = XP em memória (10) :: (True, 10, 0)
+PASS cota excedida: após recarregar, o XP não gravado não aparece como confirmado nem como pendente
+PASS Meu progresso mostra o resumo atual
+PASS exporta: arquivo com app, esquema atual (4), verificação e dados
+PASS exporta: o nome do arquivo tem a data
+PASS importa: prévia compara arquivo e estado atual
+PASS importa (substituir): XP e lab restaurados e gravados
+PASS importa (combinar) repetido: XP não duplica
+PASS importa: houve cópia do estado anterior
+PASS importação inválida (texto.json): mensagem clara e nada alterado
+PASS importação inválida (outro.json): mensagem clara e nada alterado
+PASS importação inválida (futuro.json): mensagem clara e nada alterado
+PASS importação inválida (adulterado.json): mensagem clara e nada alterado
+PASS importação inválida (grande.json): mensagem clara e nada alterado
+PASS importações inválidas: sem erro de página
+PASS duas abas: as respostas ficaram gravadas mesmo se a pergunta for a mesma
+PASS duas abas: sem erros
+PASS duas abas: a aba A absorveu o que a B gravou (XP exibido = XP gravado)
+PASS duas abas: XP gravado não é a soma das duas abas (sem duplicação)
+PASS rollback: o v1 (lido pelo site antigo) tem o XP ganho depois da migração
+PASS apagar: v2 e espelho v1 ficam vazios
+PASS apagar: uma cópia do progresso anterior foi guardada
+PASS apagar: sem erros
+
+76 verificacoes, 4 falhas
